@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
-import { initialUser } from './mockData';
+import { initialUser, tasksCatalog } from './mockData';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatSession, NewSessionCommand } from './components/ChatSession';
@@ -84,6 +84,20 @@ export const App: React.FC = () => {
 
   const headerMeta = getHeaderMeta();
 
+  const handleSelectTask = (task: TaskItem) => {
+    if (task.id !== topicId) {
+      setActiveSession(null);
+      setNewSessionCommand(null);
+    }
+    setSelectedTask(task);
+    setCurrentTab('session');
+  };
+
+  const handleSelectRecentTask = (taskId: string) => {
+    const task = tasksCatalog.find((item) => item.id === taskId);
+    if (task) handleSelectTask(task);
+  };
+
   const handleStartNewSession = (tab: TabType, options?: StartSessionOptions) => {
     setCurrentTab(tab);
     setNewSessionCommand((prev) => ({
@@ -103,6 +117,8 @@ export const App: React.FC = () => {
         onOpenSettings={() => setIsSettingsOpen(true)}
         user={user}
         activeSession={activeSession}
+        activeTopicId={topicId}
+        onSelectRecentTask={handleSelectRecentTask}
       />
 
       {/* Main Content Area */}
@@ -142,14 +158,7 @@ export const App: React.FC = () => {
         )}
         {currentTab === 'library' && (
           <LibraryView
-            onSelectTask={(task) => {
-              if (task.id !== topicId) {
-                setActiveSession(null);
-                setNewSessionCommand(null);
-              }
-              setSelectedTask(task);
-              setCurrentTab("session");
-            }}
+            onSelectTask={handleSelectTask}
             onOpenNewSession={() => setIsNewSessionOpen(true)}
           />
         )}
