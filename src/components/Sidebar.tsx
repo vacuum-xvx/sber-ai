@@ -8,7 +8,6 @@ import {
   Atom, 
   Play, 
   Settings,
-  Sparkles,
   MessageSquareCode
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
@@ -92,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Библиотека задач</span>
           </button>
 
-          {/* AI Interactive Chat Hub */}
+          {/* Socratic Dialogue Session */}
           <button
             onClick={() => onSelectTab('session')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
@@ -192,8 +191,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* User Profile Footer */}
-      <div className="p-3 border-t border-gray-100 dark:border-[#262C36] bg-gray-50/50 dark:bg-[#161B22]/60">
+      {/* User Profile Footer — Clicking navigates directly to the dedicated Profile Page! */}
+      <div 
+        onClick={() => onSelectTab('profile')}
+        className={`p-3 border-t border-gray-100 dark:border-[#262C36] transition-colors cursor-pointer ${
+          currentTab === 'profile'
+            ? 'bg-[#EAF7EE] dark:bg-[#183124]'
+            : 'bg-gray-50/50 dark:bg-[#161B22]/60 hover:bg-gray-100/70 dark:hover:bg-gray-800/60'
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             {/* User Initials Circle */}
@@ -215,9 +221,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <button
-            onClick={onOpenSettings}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectTab('profile');
+            }}
             className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-            title="Настройки профиля"
+            title="Перейти в настройки профиля"
           >
             <Settings className="w-4 h-4" />
           </button>
