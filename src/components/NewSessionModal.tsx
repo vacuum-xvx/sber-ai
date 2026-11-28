@@ -1,10 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Code2, Check, Search, ArrowRight } from 'lucide-react';
 import { TabType } from '../types';
+import { demoTasks } from '../mockData';
 import { SolarIcon } from './SolarIcon';
 
 export interface StartSessionOptions {
   seed?: number;
+  topicId?: string;
   topicNote?: string;
 }
 
@@ -120,6 +122,23 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+              Демонстрационные задания
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {demoTasks.map((task) => (
+                <button key={task.id} type="button"
+                  className="min-h-11 rounded-xl border border-gray-200 px-3 py-2 text-left text-sm font-medium hover:border-[#21A038] dark:border-gray-700"
+                  onClick={() => {
+                    onStartSession('session', { topicId: task.id });
+                    onClose();
+                  }}>
+                  {task.title}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           {/* Discipline Selection */}
           <div>
             <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-2">

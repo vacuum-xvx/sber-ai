@@ -280,7 +280,9 @@ export const App: React.FC = () => {
   });
 
   const handleStartNewSession = (tab: TabType, options?: StartSessionOptions) => {
-    selectTab(tab);
+    const task = options?.topicId ? tasks.find(({ id }) => id === options.topicId) : undefined;
+    if (task) handleSelectTask(task);
+    else selectTab(tab);
     setNewSessionCommand((prev) => ({
       nonce: (prev?.nonce ?? 0) + 1,
       seed: options?.seed,

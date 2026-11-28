@@ -1,5 +1,6 @@
 from uuid import UUID, uuid4
 
+from app.ai.provider import LLMProvider
 from app.contracts.api import (
     HistoryResponse,
     MessageResponse,
@@ -37,11 +38,13 @@ class SessionService:
         message_repo: MessageRepository,
         domain: Domain | None = None,
         turn_runner: TurnRunner | None = None,
+        catalog_provider: LLMProvider | None = None,
     ) -> None:
         self._session_repo = session_repo
         self._message_repo = message_repo
         self._domain = domain
         self._turn_runner = turn_runner
+        self._catalog_runner = CatalogRunner(catalog_provider)
 
     def require_domain(self) -> Domain:
         if self._domain is None:
@@ -65,7 +68,7 @@ class SessionService:
             turn_runner = self.require_turn_runner()
         elif topic_id in EXERCISES:
             task = catalog_task(topic_id)
-            turn_runner = CatalogRunner()
+            turn_runner = self._catalog_runner
         else:
             raise ValidationAppError("Неизвестная тема занятия")
         session_id = uuid4()
@@ -179,7 +182,7 @@ class SessionService:
             raise SessionNotActiveError(session_id, stored.state.status)
 
         turn_runner = (
-            CatalogRunner()
+            self._catalog_runner
             if stored.state.task.public.topic_id in EXERCISES
             else self.require_turn_runner()
         )

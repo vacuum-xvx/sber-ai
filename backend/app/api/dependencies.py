@@ -100,6 +100,7 @@ def get_turn_runner(
 
 
 def get_session_service(
+    container: Annotated[ServiceContainer, Depends(get_container)],
     session_repo: Annotated[SessionRepository, Depends(get_session_repository)],
     message_repo: Annotated[MessageRepository, Depends(get_message_repository)],
     domain: Annotated[Domain | None, Depends(get_domain)],
@@ -110,4 +111,5 @@ def get_session_service(
         message_repo=message_repo,
         domain=domain,
         turn_runner=turn_runner,
+        catalog_provider=container.catalog_provider,
     )
