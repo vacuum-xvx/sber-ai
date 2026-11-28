@@ -10,7 +10,10 @@ import {
   TrendingUp, 
   BookOpen, 
   CheckCircle2, 
-  Calendar 
+  Calendar,
+  Code2,
+  Atom,
+  ChevronRight
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
 
@@ -27,24 +30,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Welcome Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#12161D] via-[#16221A] to-[#143B21] text-white p-6 sm:p-8 shadow-md">
-        {/* Ambient Glow */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#21A038]/20 rounded-full blur-3xl pointer-events-none" />
-        
+      {/* Welcome Hero Banner with Beautiful Sber Background */}
+      <div 
+        className="relative overflow-hidden rounded-3xl text-white p-6 sm:p-8 shadow-xl border border-white/10"
+        style={{
+          backgroundImage: `linear-gradient(135deg, rgba(12, 16, 20, 0.88) 0%, rgba(12, 16, 20, 0.72) 55%, rgba(21, 160, 56, 0.28) 100%), url('/assets/flow-mesh-005.jpg')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
         <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-medium text-emerald-300 mb-4 border border-white/10">
+          {/* Badge without emojis */}
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md text-xs font-semibold text-emerald-300 mb-4 border border-emerald-500/30">
             <Sparkles className="w-3.5 h-3.5 text-[#21A038]" />
             <span>Умный тьютор на базе GigaChat Edu</span>
           </div>
 
+          {/* Heading without emojis */}
           <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight mb-2">
-            Привет, {user.name}! 🚀
+            Привет, {user.name}!
           </h2>
-          <p className="text-gray-300 text-sm leading-relaxed mb-6">
+
+          {/* Subtitle */}
+          <p className="text-gray-200 text-sm leading-relaxed mb-6">
             Ты завершил 4 шага на этой неделе. Рекомендуем продолжить разбор алгоритма <strong className="text-white font-semibold">«Бинарный поиск»</strong> — осталось всего 3 шага до закрепления темы!
           </p>
 
+          {/* Buttons */}
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => onSelectTab('session')}
@@ -56,7 +68,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <button
               onClick={onOpenNewSession}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-sm transition-all backdrop-blur-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-sm transition-all backdrop-blur-sm cursor-pointer border border-white/15"
             >
               <span>Выбрать другую тему</span>
               <ArrowRight className="w-4 h-4" />
@@ -65,14 +77,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
+      {/* KPI Cards Grid (clean SVG icons instead of emojis) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Streak */}
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs">
           <div className="flex items-center justify-between text-gray-500 text-xs font-medium">
             <span>Учебный стрик</span>
             <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-500">
-              <Flame className="w-4 h-4 fill-amber-500" />
+              <Flame className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-bold font-display text-gray-900 dark:text-white">
@@ -80,7 +92,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
-            <span>Личный рекорд!</span>
+            <span>Личный рекорд</span>
           </div>
         </div>
 
@@ -147,7 +159,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onSelectTab('library')}
               className="text-xs text-[#21A038] hover:underline font-medium cursor-pointer"
             >
-              Смотреть все задачи →
+              Смотреть все задачи
             </button>
           </div>
 
@@ -176,26 +188,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
             </div>
 
-            {/* Recommendation 2 */}
+            {/* Recommendation 2 with Secondary Light Beam Art Background */}
             <div
               onClick={() => onSelectTab('discipline_physics')}
-              className="p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-start justify-between gap-4"
+              className="relative overflow-hidden p-4 rounded-2xl border border-blue-500/20 hover:border-blue-500 transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-start justify-between gap-4 text-white"
+              style={{
+                backgroundImage: `linear-gradient(135deg, rgba(16, 24, 40, 0.92) 0%, rgba(12, 16, 20, 0.82) 100%), url('/assets/light-beam-005.jpg')`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }}
             >
-              <div className="space-y-1">
+              <div className="space-y-1 relative z-10">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-600">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-400/30">
                     Физика
                   </span>
-                  <span className="text-xs text-gray-400 font-medium">20 мин</span>
+                  <span className="text-xs text-gray-300 font-medium">20 мин</span>
                 </div>
-                <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                <h4 className="font-semibold text-sm text-white">
                   Сила упругости и закон Гука
                 </h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-300">
                   Интерактивный симулятор деформации пружины и нахождение коэффициента жесткости k.
                 </p>
               </div>
-              <button className="p-2 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
+              <button className="p-2 rounded-xl bg-white/10 text-white hover:bg-blue-500 transition-colors flex-shrink-0 relative z-10">
                 <Play className="w-4 h-4" />
               </button>
             </div>
@@ -226,13 +243,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Disciplines Progress Overview */}
+        {/* Right Column: Disciplines Progress Overview with Gradient Accent */}
         <div className="space-y-4">
           <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
             Прогресс по предметам
           </h3>
 
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
+          <div 
+            className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4 relative overflow-hidden"
+          >
             {/* CS */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1.5">
@@ -279,7 +298,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onSelectTab('progress')}
               className="w-full mt-2 py-2 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-[#21A038] text-xs font-medium text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              Подробная аналитика навыков →
+              Подробная аналитика навыков
             </button>
           </div>
         </div>

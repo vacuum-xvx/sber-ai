@@ -8,7 +8,8 @@ import {
   Atom, 
   Play, 
   Settings,
-  Sparkles
+  Sparkles,
+  MessageSquareCode
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
 import { recentSessions } from '../mockData';
@@ -32,23 +33,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="w-64 flex-shrink-0 h-screen bg-white dark:bg-[#12161D] border-r border-gray-100 dark:border-[#262C36] flex flex-col justify-between select-none">
       {/* Top Section */}
       <div className="p-4 flex flex-col flex-1 overflow-y-auto">
-        {/* Brand Header */}
+        {/* Brand Header with Official Sber SVG Logo */}
         <div className="flex items-center gap-2.5 px-2 py-1 mb-4">
-          {/* Sber Official Green Logo Mark */}
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#21A038] to-[#00C48C] flex items-center justify-center shadow-xs">
-            <svg
-              className="w-5 h-5 text-white"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <polyline points="8.5 12.2 11 14.7 19.5 6.2" />
-            </svg>
-          </div>
+          <img
+            src="/assets/sber.svg"
+            alt="Сбер"
+            className="w-8 h-8 rounded-full shadow-xs object-contain"
+          />
           <span className="font-display font-bold text-lg tracking-tight text-gray-900 dark:text-white">
             Сбер.Тьютор
           </span>
@@ -67,7 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
 
         {/* Main Navigation */}
-        <nav className="space-y-1 mb-6">
+        <nav className="space-y-1 mb-5">
           <button
             onClick={() => onSelectTab('home')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
@@ -103,10 +94,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Bookmark className="w-4 h-4 flex-shrink-0" />
             <span>Библиотека задач</span>
           </button>
+
+          {/* AI Interactive Chat Hub */}
+          <button
+            onClick={() => onSelectTab('session')}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+              currentTab === 'session'
+                ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
+            }`}
+          >
+            <MessageSquareCode className="w-4 h-4 flex-shrink-0" />
+            <span>Диалог с тьютором</span>
+          </button>
         </nav>
 
         {/* Дисциплины */}
-        <div className="mb-6">
+        <div className="mb-5">
           <div className="px-3 mb-2 text-xs font-semibold text-gray-400 dark:text-gray-500 tracking-wide uppercase">
             Дисциплины
           </div>
@@ -130,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                 currentTab === 'discipline_physics'
                   ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
+                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
               }`}
             >
               <Atom className="w-4 h-4 flex-shrink-0" />
@@ -138,9 +142,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             <button
-              onClick={() => onSelectTab('session')}
+              onClick={() => onSelectTab('discipline_cs')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                currentTab === 'session' || currentTab === 'discipline_cs'
+                currentTab === 'discipline_cs'
                   ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
               }`}

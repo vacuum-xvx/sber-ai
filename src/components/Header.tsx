@@ -3,7 +3,7 @@ import { ChevronDown, CheckCircle2, Circle, Moon, Sun, Sparkles } from 'lucide-r
 
 interface HeaderProps {
   title: string;
-  disciplineCode: string;
+  badgeNode?: React.ReactNode;
   totalSteps?: number;
   currentStep?: number;
   isDarkMode: boolean;
@@ -20,7 +20,7 @@ const sessionStepsDetails = [
 
 export const Header: React.FC<HeaderProps> = ({
   title,
-  disciplineCode = '</>',
+  badgeNode,
   totalSteps = 5,
   currentStep = 2,
   isDarkMode,
@@ -33,7 +33,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Left: Badge + Lesson Title */}
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-mono font-bold text-sm">
-          {disciplineCode}
+          {badgeNode || '</>'}
         </div>
         <h1 className="font-display font-bold text-xl text-gray-900 dark:text-gray-100">
           {title}
@@ -42,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Progress Segmented Bar & Controls */}
       <div className="flex items-center gap-5">
-        {/* Step Progress Container matching screenshot */}
+        {/* Step Progress Container */}
         <div className="relative">
           <div className="flex items-center gap-3">
             {/* Clickable Progress Label */}
@@ -71,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
-            {/* Text Indicator */}
+            {/* Text Indicator without emojis */}
             <span className="text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
               {currentStep} из {totalSteps} шагов
             </span>
@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
                       {item.done ? (
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
                       ) : (
-                        <Circle className="w-3.5 h-3.5 text-gray-300 dark:text-gray-600" />
+                        <Circle className="w-3.5 h-3.5 text-gray-300 dark:border-gray-600" />
                       )}
                     </div>
                     <div className="flex-1">

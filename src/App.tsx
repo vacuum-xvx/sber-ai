@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
 import { TabType } from './types';
 import { initialUser } from './mockData';
 import { Sidebar } from './components/Sidebar';
@@ -28,25 +29,25 @@ export const App: React.FC = () => {
 
   const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
-  // Derive header title and badge from current tab
+  // Derive header title and badge from current tab (Clean vector icons instead of emojis)
   const getHeaderMeta = () => {
     switch (currentTab) {
       case 'session':
-        return { title: 'Бинарный поиск', badge: '</>', totalSteps: 5, currentStep: 2 };
+        return { title: 'Бинарный поиск', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'home':
-        return { title: 'Главная', badge: '🏠', totalSteps: 5, currentStep: 2 };
+        return { title: 'Главная', badge: <Home className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'progress':
-        return { title: 'Мой прогресс', badge: '📊', totalSteps: 5, currentStep: 2 };
+        return { title: 'Мой прогресс', badge: <BarChart2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'library':
-        return { title: 'Библиотека задач', badge: '🔖', totalSteps: 5, currentStep: 2 };
+        return { title: 'Библиотека задач', badge: <Bookmark className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'discipline_math':
-        return { title: 'Математика', badge: 'Σ', totalSteps: 5, currentStep: 2 };
+        return { title: 'Математика', badge: <span className="font-mono text-sm font-bold">Σ</span>, totalSteps: 5, currentStep: 2 };
       case 'discipline_physics':
-        return { title: 'Физика', badge: '⚛', totalSteps: 5, currentStep: 2 };
+        return { title: 'Физика', badge: <Atom className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'discipline_cs':
-        return { title: 'Информатика', badge: '</>', totalSteps: 5, currentStep: 2 };
+        return { title: 'Информатика', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       default:
-        return { title: 'Бинарный поиск', badge: '</>', totalSteps: 5, currentStep: 2 };
+        return { title: 'Бинарный поиск', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
     }
   };
 
@@ -68,7 +69,7 @@ export const App: React.FC = () => {
         {/* Top Header */}
         <Header
           title={headerMeta.title}
-          disciplineCode={headerMeta.badge}
+          badgeNode={headerMeta.badge}
           totalSteps={headerMeta.totalSteps}
           currentStep={headerMeta.currentStep}
           isDarkMode={isDarkMode}

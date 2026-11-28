@@ -36,25 +36,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </h3>
 
         <div className="space-y-4">
-          {/* Sber ID Linked Card */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-[#EAF7EE] to-[#DCFCE7] dark:from-[#153422] dark:to-[#174529] border border-[#21A038]/30 flex items-center justify-between">
+          {/* Official Sber ID Linked Card using Official SVG */}
+          <div className="p-4 rounded-2xl bg-[#EAF7EE] dark:bg-[#153422] border border-[#21A038]/30 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#21A038] text-white flex items-center justify-center font-bold">
-                <svg
-                  className="w-5 h-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <polyline points="8.5 12.2 11 14.7 19.5 6.2" />
-                </svg>
-              </div>
+              <img
+                src="/assets/sber-id-full.svg"
+                alt="Сбер ID"
+                className="h-7 w-auto object-contain"
+              />
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-xs text-gray-900 dark:text-white">
-                    Сбер ID подключен
+                    Аккаунт верифицирован
                   </span>
                   <ShieldCheck className="w-3.5 h-3.5 text-[#21A038]" />
                 </div>
@@ -63,7 +56,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             </div>
-            <span className="text-xs font-bold text-[#21A038] bg-white/70 dark:bg-black/30 px-2 py-1 rounded-lg">
+            <span className="text-xs font-bold text-[#21A038] bg-white dark:bg-black/40 px-2 py-1 rounded-lg border border-[#21A038]/20">
               {user.sberSpasiboBonus} бонусов
             </span>
           </div>
