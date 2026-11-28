@@ -326,7 +326,17 @@ class GigaChatProvider:
                 or not message["content"].strip()
             ):
                 raise ValueError
-            return message["content"]
+            content = message["content"].strip()
+            if content.startswith("```"):
+                content = re.sub(
+                    r"^```(?:json)?\s*|\s*```\Z",
+                    "",
+                    content,
+                    flags=re.IGNORECASE,
+                ).strip()
+            if not content:
+                raise ValueError
+            return content
         except _RejectedAccessToken:
             if self._token == token:
                 self._token = None
