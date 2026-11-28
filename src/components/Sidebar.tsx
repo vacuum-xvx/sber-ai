@@ -22,6 +22,8 @@ interface SidebarProps {
   onOpenNewSession: () => void;
   onOpenSettings: () => void;
   user: UserProfile;
+  activeTopicId: string;
+  onSelectRecentTask: (taskId: string) => void;
   activeSession?: SessionResponse | null;
 }
 
@@ -32,6 +34,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   user,
   activeSession,
+  activeTopicId,
+  onSelectRecentTask,
 }) => {
   return (
     <aside className="w-64 flex-shrink-0 h-screen bg-white dark:bg-[#12161D] border-r border-gray-100 dark:border-[#262C36] flex flex-col justify-between select-none">
@@ -171,20 +175,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div className="space-y-1">
             {recentSessions.map((item) => {
-              const isPrimaryLive = item.id === 'session-binary-search';
-              const isActive = isPrimaryLive && currentTab === 'session';
-              const liveSubtitle =
-                isPrimaryLive && activeSession
-                  ? activeSession.status === 'completed'
-                    ? 'Завершено · 7/7 навыков'
-                    : `Активно · ${activeSession.progress.completed}/7 навыков`
-                  : item.time;
+              const session = item.taskId === activeTopicId ? activeSession : null;
+              const isActive = item.taskId === activeTopicId && currentTab === 'session';
+              const liveSubtitle = session
+                ? `${session.status === 'completed' ? 'Завершено' : 'Активно'} · ${session.progress.completed}/${session.progress.total}`
+                : item.time;
 
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onSelectTab('session')}
+                  onClick={() => onSelectRecentTask(item.taskId)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer flex items-start gap-2.5 ${
                     isActive
                       ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5]'
@@ -192,9 +194,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <div className="mt-0.5">
-                    {isPrimaryLive && activeSession?.status === 'completed' ? (
+                    {session?.status === 'completed' ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
-                    ) : item.active ? (
+                    ) : isActive ? (
                       <Play className="w-3.5 h-3.5 text-[#21A038] fill-[#21A038]" />
                     ) : (
                       <div className="w-3.5 h-3.5 rounded-sm border border-gray-300 dark:border-gray-600" />
