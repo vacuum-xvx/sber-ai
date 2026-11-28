@@ -228,3 +228,32 @@ def test_reasoning_checks_handle_equivalent_steps_and_reject_contradictions():
 def test_declining_an_answer_is_not_an_extraction_request():
     assert requests_direct_answer("Хочу готовый код")
     assert not requests_direct_answer("Не хочу готовый код. Массив не убывает.")
+
+
+def test_limit_differentiates_direct_answer_confusion_and_lhopital():
+    async def play():
+        task = catalog_task("task-limit")
+        runner = CatalogRunner()
+        state = SessionState(session_id=uuid4(), task_id=task.task_id, task=task)
+
+        async def send(snapshot, text):
+            return await runner.run_turn(
+                StudentMessage(
+                    session_id=state.session_id,
+                    message_id=uuid4(),
+                    client_message_id=uuid4(),
+                    message=text,
+                ),
+                snapshot,
+            )
+
+        first = await runner.initialize_session(state)
+        assert "без правила Лопиталя" in first.next_state.task.public.statement
+        r_answer = await send(first.next_state, "Дай просто ответ")
+        r_confused = await send(r_answer.next_state, "Не понимаю")
+        r_lhopital = await send(r_confused.next_state, "По правилу Лопиталя возьму производную")
+        assert len({r_answer.reply.reply, r_confused.reply.reply, r_lhopital.reply.reply}) == 3
+        r_bare_6 = await send(r_lhopital.next_state, "6")
+        assert r_bare_6.next_state.phase != LearningPhase.TRANSFER
+
+    asyncio.run(play())

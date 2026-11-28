@@ -15,7 +15,7 @@ from app.contracts.evidence import CompletionEvidence
 from app.contracts.session import AssistanceEntry, SessionState, StudentMessage
 from app.contracts.task import PublicTaskSpec, TaskSpec
 from app.orchestration.course_exercises import COURSE_EXERCISES
-from app.orchestration.hard_cases import HARD_CASES, ReasoningExercise
+from app.orchestration.hard_cases import HARD_CASES, ReasoningExercise, limit_stage
 
 
 @dataclass(frozen=True)
@@ -76,13 +76,7 @@ EXERCISES: dict[str, Exercise | ReasoningExercise] = {
         "Тележки массой $4\\,\\text{кг}$ и $2\\,\\text{кг}$ движутся навстречу со скоростями 5 и $3\\,\\text{м}/\\text{с}$ соответственно. Каков модуль суммарного импульса в кг·м/с?",
         14,
     ),
-    "task-limit": Exercise(
-        "Чему равен предел без использования правила Лопиталя $\\displaystyle\\lim_{x\\to3}\\frac{x^2-9}{x-3}$?",
-        6,
-        "Как переписать числитель в виде произведения?",
-        "Чему равен предел без использования правила Лопиталя $\\displaystyle\\lim_{x\\to4}\\frac{x^2-16}{x-4}$?",
-        8,
-    ),
+    "task-limit": ReasoningExercise(limit_stage(3), limit_stage(4)),
     "task-integration": Exercise(
         "Вычисли определённый интеграл $\\displaystyle\\int_1^3 2x\\,dx$.",
         8,
@@ -127,7 +121,8 @@ class CatalogRunner:
         self._provider = provider
 
     async def initialize_session(self, state: SessionState) -> TurnResult:
-        if state.task.public.topic_id in HARD_CASES:
+        exercise = EXERCISES.get(state.task.public.topic_id or "")
+        if isinstance(exercise, ReasoningExercise):
             return self._reply(
                 state,
                 "initial",
@@ -196,6 +191,7 @@ class CatalogRunner:
             index = 0
         if question_ids[index] == previous:
             index = (index + 1) % len(hints)
+        state.hint_level = min(state.hint_level + 1, 5)
         return self._reply(state, question_ids[index], hints[index])
 
     async def _reasoning_turn(
@@ -224,8 +220,22 @@ class CatalogRunner:
                 ),
                 "method",
             )
+            full_id = f"reasoning.{state.phase}.{question_id}"
+            previous = state.question_history[-1] if state.question_history else ""
+            if full_id == previous and len(missing) > 1:
+                question_index = (question_index + 1) % len(missing)
+                question = missing[question_index]
+                question_id = next(
+                    (
+                        str(index)
+                        for index, check in enumerate(stage.checks)
+                        if check.question == question
+                    ),
+                    "method",
+                )
+                full_id = f"reasoning.{state.phase}.{question_id}"
             return self._reply(
-                state, f"reasoning.{state.phase}.{question_id}", question
+                state, full_id, question
             )
 
         state.hint_level = 0

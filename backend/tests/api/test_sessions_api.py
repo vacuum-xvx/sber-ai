@@ -868,14 +868,26 @@ async def test_catalog_topics_keep_separate_sessions(test_settings: Settings) ->
 
         limits = await create("task-limit")
         physics = await create("task-newton-incline")
+        quicksort = await create("task-quicksort")
         assert limits["task"]["topic_id"] == "task-limit"
         assert physics["task"]["topic_id"] == "task-newton-incline"
+        assert quicksort["task"]["topic_id"] == "task-quicksort"
         assert "наклонной плоскости" in physics["task"]["statement"]
         assert physics["task"]["statement"] != limits["task"]["statement"]
         assert physics["session_id"] != limits["session_id"]
 
         session_url = f"/api/sessions/{limits['session_id']}"
-        for answer, expected in (("6", 1), ("8", 2)):
+        bare_attempt = await client.post(
+            f"{session_url}/messages",
+            json={"message": "6", "client_message_id": str(uuid4())},
+        )
+        assert bare_attempt.status_code == 200
+        assert bare_attempt.json()["progress"] == {"completed": 0, "total": 2}
+
+        for answer, expected in (
+            ("x²−9=(x−3)(x+3). При x≠3 сокращаю общий множитель, предел равен 6.", 1),
+            ("x²−16=(x−4)(x+4). При x≠4 сокращаю общий множитель, предел равен 8.", 2),
+        ):
             response = await client.post(
                 f"{session_url}/messages",
                 json={"message": answer, "client_message_id": str(uuid4())},
@@ -887,6 +899,5 @@ async def test_catalog_topics_keep_separate_sessions(test_settings: Settings) ->
         assert restored.json()["status"] == "completed"
         unchanged = await client.get(f"/api/sessions/{physics['session_id']}")
         assert unchanged.json()["revision"] == 0
-        for retired in ("unknown", "task-linked-list", "task-quicksort", "task-newton-second"):
-            invalid = await client.post("/api/sessions", json={"topic_id": retired})
-            assert invalid.status_code == 422
+        invalid = await client.post("/api/sessions", json={"topic_id": "unknown"})
+        assert invalid.status_code == 422

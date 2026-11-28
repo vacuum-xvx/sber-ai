@@ -1,5 +1,6 @@
 import { personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { CourseProgram } from './CourseProgram';
+import { RichMessageContent } from './RichMessageContent';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { Folder, MessageCircle, Plus } from 'lucide-react';
 import { ApiError, generateClientMessageId } from '../api';
@@ -254,8 +255,8 @@ function TopicChat({ initial, onClose }: { initial: TopicDialogue; onClose: () =
               ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-gray-100 dark:bg-gray-800'}`}
             key={index}
           >
-            <p className="font-semibold">{message.role === 'tutor' ? 'Тьютор' : 'Ты'}</p>
-            <p>{message.text}</p>
+            <p className="font-semibold mb-1">{message.role === 'tutor' ? 'Тьютор' : 'Ты'}</p>
+            <RichMessageContent text={message.text} />
           </div>
         ))}
       </div>

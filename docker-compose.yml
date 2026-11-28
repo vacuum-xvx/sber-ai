@@ -22,13 +22,13 @@ services:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://aporia:change_me_local_only@postgres:5432/aporia}
       BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-http://localhost:3000}
-      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gigachat}
       GIGACHAT_CREDENTIALS: ${GIGACHAT_CREDENTIALS:-}
-      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-}
-      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-}
-      GIGACHAT_BASE_URL: ${GIGACHAT_BASE_URL:-}
-      GIGACHAT_CA_FILE: ${GIGACHAT_CA_FILE:-}
-      GIGACHAT_TIMEOUT_SECONDS: ${GIGACHAT_TIMEOUT_SECONDS:-10}
+      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
+      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-2}
+      GIGACHAT_BASE_URL: ${GIGACHAT_BASE_URL:-https://gigachat.devices.sberbank.ru/api/v1}
+      GIGACHAT_CA_FILE: ${GIGACHAT_CA_FILE:-/app/certs/all_russian_ca.pem}
+      GIGACHAT_TIMEOUT_SECONDS: ${GIGACHAT_TIMEOUT_SECONDS:-15}
       AUTH_REQUIRED: ${AUTH_REQUIRED:-false}
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-http://localhost:8000}
       AUTH_SUCCESS_URL: ${AUTH_SUCCESS_URL:-http://localhost:3000/}
@@ -41,6 +41,8 @@ services:
       SBER_ID_CERT_FILE: ${SBER_ID_CERT_FILE:-}
       SBER_ID_KEY_FILE: ${SBER_ID_KEY_FILE:-}
       SBER_ID_CA_FILE: ${SBER_ID_CA_FILE:-}
+    volumes:
+      - ./certs:/app/certs:ro
     depends_on:
       postgres:
         condition: service_healthy

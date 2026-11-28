@@ -4,6 +4,7 @@ import { Home, BarChart2, Bookmark, Code2, Atom, ArrowLeft, Menu } from 'lucide-
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
+import { expandCourseTask } from './courseTopics';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatSession } from './components/ChatSession';
@@ -53,8 +54,10 @@ const initialLocation: Location = {
   tab: 'home', task: null, builtInCourseId: null, personalCourse: null,
 };
 
+const allCatalogTasks = tasksCatalog.flatMap(expandCourseTask);
+
 function restoreLocation(location: Location): Location {
-  const task = tasksCatalog.find((item) => item.id === location.task?.id);
+  const task = allCatalogTasks.find((item) => item.id === location.task?.id);
   const builtInCourseId = tasksCatalog.some((item) => item.id === location.builtInCourseId)
     ? location.builtInCourseId : null;
   location = {
@@ -281,7 +284,7 @@ export const App: React.FC = () => {
   const handleSelectTask = (task: TaskItem) => navigate({ ...location, tab: 'session', task });
 
   const handleSelectTaskById = (taskId: string) => {
-    const task = tasks.find((item) => item.id === taskId) || tasksCatalog.find((item) => item.id === taskId);
+    const task = allCatalogTasks.find((item) => item.id === taskId) || tasks.find((item) => item.id === taskId);
     if (task) handleSelectTask(task);
   };
 
@@ -298,7 +301,7 @@ export const App: React.FC = () => {
 
   const resumeTelegram = (lesson: TelegramLesson) => {
     const topic = lesson.topic_id ?? 'task-binary-search';
-    const task = tasksCatalog.find((item) => item.id === topic);
+    const task = allCatalogTasks.find((item) => item.id === topic);
     if (!task) return;
     const key = topic === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topic}`;
     localStorage.setItem(key, lesson.session_id);

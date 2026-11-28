@@ -8,11 +8,13 @@ from app.contracts.api import (
     ProgressResponse,
     SessionResponse,
 )
-from app.contracts.enums import SessionStatus
+from app.contracts.dialogue import TutorReply
+from app.contracts.enums import LearningPhase, SessionStatus
 from app.contracts.protocols import Domain, TurnRunner
 from app.contracts.session import SessionState, StudentMessage
 from app.core.errors import ServiceUnavailableAppError, ValidationAppError
 from app.core.projections import (
+    CONCEPT_LABELS,
     format_etag,
     parse_if_match,
     project_history_response,
@@ -20,8 +22,7 @@ from app.core.projections import (
     project_progress_response,
     project_session_response,
 )
-from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
-from app.orchestration.hard_cases import HARD_CASES
+from app.orchestration.catalog import EXERCISES, CatalogRunner, Exercise, catalog_task
 from app.storage.errors import (
     IdempotencyConflictError,
     InvalidCursorError,
@@ -45,6 +46,7 @@ class SessionService:
         self._message_repo = message_repo
         self._domain = domain
         self._turn_runner = turn_runner
+        self._catalog_provider = catalog_provider
         self._catalog_runner = CatalogRunner(catalog_provider)
 
     def require_domain(self) -> Domain:
@@ -67,7 +69,7 @@ class SessionService:
         if topic_id in (None, "task-binary-search"):
             task = self.require_domain().generate_task(seed=seed)
             turn_runner = self.require_turn_runner()
-        elif topic_id in {"task-limit", "task-newton-incline"} or topic_id in HARD_CASES:
+        elif topic_id in EXERCISES:
             task = catalog_task(topic_id)
             turn_runner = self._catalog_runner
         else:
@@ -207,10 +209,16 @@ class SessionService:
                 "revision": new_revision,
             }
         )
+        final_reply = await self._maybe_enrich_reply(
+            previous_state=stored.state,
+            final_state=final_state,
+            student_text=request.message,
+            reply=turn_result.reply,
+        )
         response = project_message_response(
             final_state,
             tutor_message_id=tutor_message_id,
-            reply=turn_result.reply,
+            reply=final_reply,
         )
         etag = format_etag(new_revision)
 
@@ -220,7 +228,7 @@ class SessionService:
             had_if_match=(expected_if_match is not None),
             student_message=student_msg,
             tutor_message_id=tutor_message_id,
-            tutor_reply_text=turn_result.reply.reply,
+            tutor_reply_text=final_reply.reply,
             next_state=final_state,
             response_payload=response.model_dump(mode="json"),
             response_etag=etag,
@@ -229,3 +237,87 @@ class SessionService:
             MessageResponse.model_validate(committed_receipt.response_payload),
             committed_receipt.response_etag,
         )
+
+    async def _maybe_enrich_reply(
+        self,
+        *,
+        previous_state: SessionState,
+        final_state: SessionState,
+        student_text: str,
+        reply: TutorReply,
+    ) -> TutorReply:
+        generator = getattr(self._catalog_provider, "generate_socratic_reply", None)
+        if generator is None or reply.reply.startswith("[MOCK TEST DOUBLE]"):
+            return reply
+        if (
+            final_state.status != SessionStatus.ACTIVE
+            or (reply.security is not None and reply.security.redirected)
+        ):
+            return reply
+        entered_transfer = (
+            final_state.task.public.topic_id is not None
+            and previous_state.phase != LearningPhase.TRANSFER
+            and final_state.phase == LearningPhase.TRANSFER
+        )
+        if entered_transfer:
+            return reply
+
+        try:
+            page = await self._message_repo.list_messages(
+                final_state.session_id,
+                limit=10,
+            )
+            history = [
+                {"role": item.role, "text": item.text}
+                for item in page.items[-8:]
+            ]
+        except Exception:
+            history = []
+
+        topic_id = final_state.task.public.topic_id
+        exercise = EXERCISES.get(topic_id) if topic_id else None
+        statement = final_state.task.public.statement
+        forbidden: list[str] = []
+        if isinstance(exercise, Exercise):
+            statement = (
+                exercise.transfer
+                if final_state.phase == LearningPhase.TRANSFER
+                else exercise.statement
+            )
+            forbidden.extend([str(exercise.answer), str(exercise.transfer_answer)])
+        elif exercise is not None and final_state.phase == LearningPhase.TRANSFER:
+            statement = exercise.transfer.statement
+
+        concept_label = CONCEPT_LABELS.get(
+            final_state.current_concept,
+            final_state.current_concept.value,
+        )
+        array_info = (
+            f" Массив: {final_state.task.public.array}, цель: {final_state.task.public.target}."
+            if topic_id in (None, "task-binary-search") and final_state.task.public.array
+            else ""
+        )
+        if topic_id in (None, "task-binary-search") and final_state.task.accepted_indices:
+            forbidden.extend(str(i) for i in final_state.task.accepted_indices)
+
+        system_prompt = (
+            "Ты — Ифи, сократовский AI-тьютор платформы Aporia AI (Сбер.Тьютор).\n"
+            f"Текущая задача этой сессии: {statement}{array_info}\n"
+            f"Текущий этап: {final_state.phase.value}, фокус: {concept_label}, "
+            f"уровень помощи: H{final_state.hint_level}.\n"
+            f"Опорный педагогический вопрос, к которому нужно подвести ученика: «{reply.reply}».\n"
+            "СТРОГИЕ ПРАВИЛА:\n"
+            "1. Отвечай ТОЛЬКО в контексте текущей задачи и истории этой сессии.\n"
+            "2. Категорически запрещено давать готовый ответ, итоговое число, готовую формулу, "
+            "разложение на множители или готовый код.\n"
+            "3. Не говори прямо «неправильно» или «ошибка» — кратко отреагируй на мысль ученика "
+            "(1–2 предложения) и заверши реплику ровно одним наводящим вопросом (знак ? в конце)."
+        )
+        live_text = await generator(
+            system_prompt=system_prompt,
+            history=history,
+            student_message=student_text,
+            fallback_question=reply.reply,
+            forbidden_tokens=forbidden,
+        )
+        return reply.model_copy(update={"reply": live_text})

@@ -5,9 +5,12 @@ from uuid import uuid4
 
 import pytest
 
-from app.contracts.enums import ConceptId
+from app.contracts.enums import ConceptId, LearningPhase, SessionStatus
+from app.contracts.evaluation import Evaluation
 from app.contracts.session import SessionState, StudentMessage
-from app.domains.binary_search import generate_task, get_question_bank, validate_attempt
+from app.domains.binary_search import BinarySearchDomain, generate_task, get_question_bank, validate_attempt
+from app.orchestration.runner import TurnRunner
+from app.security import QuestionFirewall
 
 DATA = json.loads((Path(__file__).resolve().parents[3] / "evaluation/binary_search.json").read_text())
 
@@ -67,3 +70,86 @@ def test_numeric_steps():
     ]:
         check(task, concept, [good], "correct")
         check(task, concept, [bad], "incorrect")
+
+
+def test_paraphrasing_and_full_session_completion_without_500():
+    import asyncio
+
+    class PositiveEvaluator:
+        async def evaluate_message(self, message: str, state: SessionState) -> Evaluation:
+            return Evaluation(
+                intent="learning_attempt",
+                answer_quality="correct",
+                misconception=None,
+                confidence=0.95,
+            )
+
+    task = generate_task(17)
+    a, target = task.public.array, task.public.target
+    mid = (len(a) - 1) // 2
+    relation = "меньше" if a[mid] < target else "больше" if a[mid] > target else "равно"
+    bounds = (mid + 1, len(a) - 1) if a[mid] < target else (0, mid - 1)
+
+    check(task, ConceptId.SORTED_ARRAY, ["Числа расположены по возрастанию"], "correct")
+
+    runner = TurnRunner(PositiveEvaluator(), BinarySearchDomain(), QuestionFirewall())
+    state = SessionState(session_id=uuid4(), task=task, task_id=task.task_id)
+
+    async def play():
+        first = await runner.initialize_session(state)
+        current = first.next_state
+        steps = [
+            "Числа расположены по возрастанию",
+            f"Начальные границы 0 и {len(a)-1}",
+            f"Начну с середины, индекс {mid}",
+            f"На позиции {mid} значение {a[mid]} {relation} цели",
+            f"После проверки позиции {mid} оставлю интервал {bounds[0]}..{bounds[1]}",
+            "Если интервал пуст, цели нет",
+            "При повторах подойдет любой индекс цели",
+        ]
+        for text in steps:
+            res = await runner.run_turn(
+                StudentMessage(
+                    session_id=current.session_id,
+                    message_id=uuid4(),
+                    client_message_id=uuid4(),
+                    message=text,
+                ),
+                current,
+            )
+            current = res.next_state
+        assert current.phase == LearningPhase.VERIFICATION
+        assert current.status == SessionStatus.ACTIVE
+
+        sol_text = (
+            f"Индекс цели {task.accepted_indices[0]}"
+            if task.accepted_indices
+            else "Интервал пуст, цели нет в массиве"
+        )
+        ver_res = await runner.run_turn(
+            StudentMessage(
+                session_id=current.session_id,
+                message_id=uuid4(),
+                client_message_id=uuid4(),
+                message=sol_text,
+            ),
+            current,
+        )
+        current = ver_res.next_state
+        assert current.phase == LearningPhase.TRANSFER
+        assert current.status == SessionStatus.ACTIVE
+
+        trans_res = await runner.run_turn(
+            StudentMessage(
+                session_id=current.session_id,
+                message_id=uuid4(),
+                client_message_id=uuid4(),
+                message="Если массив пуст или левая граница больше правой, интервал пуст и возвращаем -1",
+            ),
+            current,
+        )
+        current = trans_res.next_state
+        assert current.status == SessionStatus.COMPLETED
+        assert current.phase == LearningPhase.COMPLETED
+
+    asyncio.run(play())

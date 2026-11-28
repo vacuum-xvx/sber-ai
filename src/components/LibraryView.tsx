@@ -1,5 +1,6 @@
 import { libraryViewNavigationKey, personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { defaultCourses } from '../courseCatalog';
+import { expandCourseTask } from '../courseTopics';
 import { CourseProgram } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
@@ -102,7 +103,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
-    const courseTasks = mainTask ? [mainTask] : [];
+    const courseTasks = mainTask ? expandCourseTask(mainTask) : [];
     return (
       <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram

@@ -37,8 +37,11 @@ class PlanReview(BaseModel):
 
 
 def parse_output[T: BaseModel](schema: type[T], raw: str) -> T:
+    cleaned = raw.strip() if isinstance(raw, str) else raw
+    if isinstance(cleaned, str) and cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```\Z", "", cleaned, flags=re.IGNORECASE).strip()
     try:
-        return schema.model_validate_json(raw)
+        return schema.model_validate_json(cleaned)
     except (ValidationError, ValueError, RecursionError):
         raise ProviderError("Invalid learning output") from None
 

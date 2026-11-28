@@ -1,7 +1,7 @@
 export const defaultCourses = [
   {
     id: 'task-binary-search',
-    title: 'Бинарный поиск',
+    title: 'Алгоритмы и структуры данных 2026',
     subtopic: 'Бинарный поиск и деление пополам',
     discipline: 'cs',
     disciplineName: 'Информатика',
@@ -12,8 +12,8 @@ export const defaultCourses = [
   },
   {
     id: 'task-limit',
-    title: 'Предел без правила Лопиталя',
-    subtopic: 'Вычисление предела функции',
+    title: 'Высшая математика: Пределы и производные',
+    subtopic: 'Вычисление пределов без правила Лопиталя',
     discipline: 'math',
     disciplineName: 'Математика',
     progressPercent: 40,
@@ -22,18 +22,50 @@ export const defaultCourses = [
     isOlympiad: false,
   },
   {
-    id: 'task-newton-incline',
-    title: 'Второй закон Ньютона',
-    subtopic: 'Наклонная плоскость и сила трения',
+    id: 'task-newton-second',
+    title: 'Классическая механика: Законы Ньютона',
+    subtopic: 'Второй закон Ньютона и силы трения',
     discipline: 'physics',
     disciplineName: 'Физика',
-    progressPercent: 0,
+    progressPercent: 100,
     pace: 'В своем темпе',
-    status: 'not_started',
+    status: 'completed',
     isOlympiad: false,
   },
+  {
+    id: 'task-quicksort',
+    title: 'AI и алгоритмы сортировки (2026)',
+    subtopic: 'Быстрая сортировка Хоара O(N log N)',
+    discipline: 'cs',
+    disciplineName: 'Информатика',
+    progressPercent: 100,
+    pace: 'В своем темпе',
+    status: 'completed',
+    isOlympiad: false,
+  },
+  {
+    id: 'task-linked-list',
+    title: 'Основы системного программирования',
+    subtopic: 'Связные списки и управление памятью',
+    discipline: 'cs',
+    disciplineName: 'Информатика',
+    progressPercent: 50,
+    pace: 'До 1 января в 00:00',
+    status: 'in_progress',
+    isOlympiad: false,
+  },
+  {
+    id: 'task-integration',
+    title: 'Олимпиадная математика и анализ',
+    subtopic: 'Интегрирование по частям',
+    discipline: 'math',
+    disciplineName: 'Математика',
+    progressPercent: 20,
+    pace: 'В своем темпе',
+    status: 'in_progress',
+    isOlympiad: true,
+  },
 ];
-
 
 export function catalogSessionStorageKey(topicId: string): string {
   return topicId === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topicId}`;

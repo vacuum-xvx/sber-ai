@@ -1,5 +1,6 @@
 import { ApiError, getSession } from '../api';
 import { catalogSessionStorageKey, defaultCourses } from '../courseCatalog';
+import { courseTopics } from '../courseTopics';
 import React, { useEffect, useState } from 'react';
 import { Play, ArrowRight, Clock, Flame, Target, Trophy } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
@@ -63,7 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(() => {
     const controller = new AbortController();
     for (const course of defaultCourses) {
-      const topicIds = [course.id];
+      const topicIds = [course.id, ...(courseTopics[course.id] ?? []).map(({ id }) => id)];
       void Promise.all(topicIds.map(async (topicId) => {
         const empty = { steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2 };
         const sessionId = localStorage.getItem(catalogSessionStorageKey(topicId));

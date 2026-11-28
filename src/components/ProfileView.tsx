@@ -292,7 +292,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         )}
       </div>
 
-      <div role="status" aria-atomic="true" className="pointer-events-none fixed inset-x-4 top-[calc(4rem+env(safe-area-inset-top))] z-40 sm:top-[calc(4.5rem+env(safe-area-inset-top))] flex justify-center">
+      <div role="status" aria-atomic="true" className="pointer-events-none fixed inset-x-4 top-[calc(4rem+env(safe-area-inset-top))] z-40 flex justify-center sm:top-[calc(4.5rem+env(safe-area-inset-top))] md:inset-x-auto md:top-auto md:right-6 md:bottom-6">
         {notice && (
           <div className="flex items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-800 shadow-lg shadow-black/10">
             {notice === 'saved' && (

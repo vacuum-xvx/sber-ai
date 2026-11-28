@@ -25,6 +25,40 @@ _EVALUATION_SCHEMA = Evaluation.model_json_schema()
 _MAX_RESPONSE_BYTES = 64 * 1024
 _REFRESH_MARGIN_SECONDS = 30
 _FILE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+_FORBIDDEN_SOCRATIC_OUTPUT = re.compile(
+    r"\b(?:ответ|решение|формула|код)\s*[:—–-]"
+    r"|\b(?:готовый|эталонный|правильный|верный)\s+(?:ответ|код|формул\w*|решени\w*)\b"
+    r"|\b(?:неправильно|неверно|ошибка|ты\s+ошибся)\b"
+    r"|\b(?:def\s+\w+\s*\(|while\s+left\s*<=|return\s+-1|node\.next\s*=)\b"
+    r"|(?:\(\s*x\s*-\s*[234]\s*\)\s*\*?\s*\(\s*x\s*\+\s*[234]\s*\))"
+    r"|(?:\bпредел\s+(?:равен|составляет)\s+[+-]?\d+\b)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_socratic_text(
+    raw_text: str,
+    fallback_question: str,
+    forbidden_tokens: list[str] | None = None,
+) -> str:
+    cleaned = re.sub(r"<br\s*/?>", "\n", raw_text, flags=re.IGNORECASE)
+    cleaned = cleaned.replace("```", "").strip()
+    cleaned = re.sub(r"(?:\?\s*){2,}\Z", "?", cleaned)
+    cleaned = re.sub(r"\n+\?\Z", "?", cleaned).strip()
+    if (
+        not cleaned
+        or len(cleaned) > 650
+        or not cleaned.endswith("?")
+        or _FORBIDDEN_SOCRATIC_OUTPUT.search(cleaned)
+    ):
+        return fallback_question
+    if forbidden_tokens:
+        lowered = cleaned.casefold()
+        for token in forbidden_tokens:
+            tok = token.strip().casefold()
+            if tok and re.search(rf"(?:ответ|равен|получится|будет|=)\s*{re.escape(tok)}\b", lowered):
+                return fallback_question
+    return cleaned
 
 
 class _RejectedAccessToken(ProviderError):
@@ -84,6 +118,70 @@ class GigaChatProvider:
             schema=_EVALUATION_SCHEMA,
             max_tokens=256,
         )
+
+    async def generate_socratic_reply(
+        self,
+        *,
+        system_prompt: str,
+        history: list[dict[str, str]],
+        student_message: str,
+        fallback_question: str,
+        forbidden_tokens: list[str] | None = None,
+    ) -> str:
+        messages = [
+            {"role": "system", "content": system_prompt},
+            *[
+                {
+                    "role": "assistant" if item.get("role") == "tutor" else "user",
+                    "content": str(item.get("text", "")),
+                }
+                for item in history[-8:]
+                if item.get("text")
+            ],
+            {"role": "user", "content": student_message},
+        ]
+        body = json.dumps(
+            {
+                "model": self._model,
+                "messages": messages,
+                "function_call": "none",
+                "temperature": 0.45,
+                "max_tokens": 260,
+                "stream": False,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        token = None
+        try:
+            async with asyncio.timeout(self._timeout):
+                token = await self._access_token()
+                response = await asyncio.to_thread(
+                    self._post,
+                    self._chat_url,
+                    body,
+                    {
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                    },
+                )
+            choices = response.get("choices")
+            if not isinstance(choices, list) or len(choices) != 1:
+                return fallback_question
+            message = choices[0].get("message", {})
+            content = message.get("content")
+            if not isinstance(content, str) or not content.strip():
+                return fallback_question
+            return _sanitize_socratic_text(
+                content,
+                fallback_question,
+                forbidden_tokens=forbidden_tokens,
+            )
+        except _RejectedAccessToken:
+            if self._token == token:
+                self._token = None
+            return fallback_question
+        except Exception:
+            return fallback_question
 
     async def generate_json(
         self,
