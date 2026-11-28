@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, CheckCircle2, Circle } from 'lucide-react';
 import { PublicConcept } from '../api';
+import { BrandClock } from './BrandClock';
 import { SolarIcon } from './SolarIcon';
 
 interface HeaderProps {
@@ -46,18 +47,18 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="h-16 shrink-0 border-b border-gray-100 dark:border-[#262C36] bg-white dark:bg-[#12161D] px-3 sm:px-6 flex items-center justify-between relative select-none">
       {/* Left: Badge + Lesson Title */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         {navigationToggle}
-        <div className="w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-mono font-bold text-sm flex-shrink-0">
+        <div className="hidden min-[360px]:flex w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] items-center justify-center font-mono font-bold text-sm flex-shrink-0">
           {badgeNode || '</>'}
         </div>
-        <h1 className="font-display font-bold text-lg sm:text-xl text-gray-900 dark:text-gray-100 truncate">
+        <h1 className="font-display font-bold text-base sm:text-xl text-gray-900 dark:text-gray-100 truncate">
           {title}
         </h1>
       </div>
 
       {/* Right: Progress Segmented Bar & Controls */}
-      <div className="flex items-center gap-4 sm:gap-5">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         <div className="relative">
           <div className="flex items-center gap-3">
             <button
@@ -90,8 +91,11 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
-            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
+            <span className="sr-only min-[360px]:not-sr-only text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
               {currentStep} из {totalSteps} шагов
+            </span>
+            <span aria-hidden="true" className="min-[360px]:hidden text-xs text-gray-500 dark:text-gray-400 font-medium tabular-nums">
+              {currentStep}/{totalSteps}
             </span>
           </div>
 
@@ -157,6 +161,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        <BrandClock />
 
         {/* Dark/Light mode switcher */}
         <button

@@ -1,0 +1,107 @@
+.brand-clock {
+  --clock-rim: #21a038;
+  --clock-arc: #00c48c;
+  --clock-face: #f2fbf4;
+  --clock-ink: #12461d;
+  --clock-tick: #86b798;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: stretch;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 1px;
+  border-radius: 50%;
+  background: conic-gradient(from 45deg, var(--clock-rim), var(--clock-arc), var(--clock-rim));
+}
+
+.dark .brand-clock {
+  --clock-face: #183124;
+  --clock-ink: #eaf7ee;
+  --clock-tick: #82a88e;
+}
+
+.brand-clock__dial {
+  position: relative;
+  border-radius: inherit;
+  background: var(--clock-face);
+}
+
+.brand-clock__mark,
+.brand-clock__sweep,
+.brand-clock__hand {
+  position: absolute;
+  inset: 0;
+}
+
+.brand-clock__mark::before,
+.brand-clock__hand::before {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 10px;
+  content: '';
+}
+
+.brand-clock__mark::before {
+  top: 9%;
+  width: 1px;
+  height: 7%;
+  background: var(--clock-tick);
+}
+
+.brand-clock__mark[data-cardinal='true']::before {
+  width: 2px;
+  height: 10%;
+  background: var(--clock-ink);
+}
+
+.brand-clock__hand::before {
+  bottom: 48%;
+  width: 2px;
+  height: 31%;
+  background: var(--clock-ink);
+}
+
+.brand-clock__hand--hour::before {
+  height: 22%;
+  width: 3px;
+}
+
+.brand-clock__hand--second::before {
+  bottom: 40%;
+  height: 46%;
+  width: 1px;
+  background: var(--clock-rim);
+}
+
+.brand-clock__pin {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 5px;
+  height: 5px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--clock-rim);
+}
+
+@media (max-width: 639px) {
+  .brand-clock {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-clock__sweep {
+    animation: brand-clock-sweep 950ms cubic-bezier(.22, .7, .3, 1);
+  }
+
+  .brand-clock__sweep--minute { animation-duration: 1050ms; }
+  .brand-clock__sweep--second { animation-duration: 1150ms; }
+}
+
+@keyframes brand-clock-sweep {
+  from { transform: rotate(-1turn); }
+  to { transform: rotate(0turn); }
+}
