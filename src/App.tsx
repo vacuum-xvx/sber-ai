@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
@@ -13,7 +13,6 @@ import { DisciplineView } from './components/DisciplineView';
 import { ProfileView } from './components/ProfileView';
 import { LoginView } from './components/LoginView';
 import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
-import { learningApi, type Course, type Subject } from './personalLearningApi';
 import { SolarIcon } from './components/SolarIcon';
 
 export const App: React.FC = () => {
@@ -48,34 +47,6 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     setIsAuthenticated(false);
   };
-
-  const [personalCourses, setPersonalCourses] = useState<Course[]>([]);
-  const [selectedBuiltInCourseId, setSelectedBuiltInCourseId] = useState<string | null>(null);
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    void (async () => {
-      try {
-        const math = await learningApi.courses('math', signal);
-        const [physics, cs] = await Promise.all([
-          learningApi.courses('physics', signal),
-          learningApi.courses('cs', signal),
-        ]);
-        if (!signal.aborted) setPersonalCourses([...math, ...physics, ...cs]);
-      } catch {
-        // The library can retry loading courses when opened.
-      }
-    })();
-    return () => controller.abort();
-  }, []);
-
-  const updatePersonalCourses = useCallback((subject: Subject, courses: Course[]) => {
-    setPersonalCourses((current) => [
-      ...current.filter((course) => course.subject !== subject), ...courses,
-    ]);
-  }, []);
 
   const totalSteps = activeSession?.progress.total ?? (selectedTask && topicId !== "task-binary-search" ? 2 : 7);
   const currentStep = activeSession?.progress.completed ?? 0;
@@ -145,24 +116,7 @@ export const App: React.FC = () => {
       {/* Left Sidebar — Last started dialog highlighted in green! */}
       <Sidebar
         currentTab={currentTab}
-        onSelectTab={(tab) => {
-          if (tab === 'library') {
-            setSelectedCourse(null);
-            setSelectedBuiltInCourseId(null);
-          }
-          setCurrentTab(tab);
-        }}
-        personalCourses={personalCourses}
-        onSelectBuiltInCourse={(id) => {
-          setSelectedCourse(null);
-          setSelectedBuiltInCourseId(id);
-          setCurrentTab('library');
-        }}
-        onSelectCourse={(course) => {
-          setSelectedBuiltInCourseId(null);
-          setSelectedCourse(course);
-          setCurrentTab('library');
-        }}
+        onSelectTab={setCurrentTab}
         onOpenNewSession={() => setIsNewSessionOpen(true)}
         onOpenSettings={() => setCurrentTab('profile')}
         user={user}
@@ -208,10 +162,6 @@ export const App: React.FC = () => {
         )}
         {currentTab === 'library' && (
           <LibraryView
-            key={selectedCourse?.id ?? selectedBuiltInCourseId ?? 'catalog'}
-            initialBuiltInCourseId={selectedBuiltInCourseId}
-            selectedCourse={selectedCourse}
-            onCoursesChanged={updatePersonalCourses}
             tasks={tasks}
             onSelectTab={setCurrentTab}
             onSelectTask={handleSelectTask}

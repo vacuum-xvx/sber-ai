@@ -6,33 +6,27 @@ import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
 import { courseTopics } from '../courseTopics';
 import { PersonalLearning } from './PersonalLearning';
-import type { Course, Subject } from '../personalLearningApi';
+import type { Subject } from '../personalLearningApi';
 
 interface LibraryViewProps {
-  selectedCourse: Course | null;
-  initialBuiltInCourseId: string | null;
-  onCoursesChanged: (subject: Subject, courses: Course[]) => void;
   tasks?: TaskItem[];
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
-  selectedCourse,
-  initialBuiltInCourseId,
-  onCoursesChanged,
   tasks = tasksCatalog, 
   onSelectTask,
   onSelectTab, 
 }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>(selectedCourse ? 'custom' : 'all');
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('all');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? 'math');
-  const [openCourseId, setOpenCourseId] = useState<string | null>(initialBuiltInCourseId);
+  const [subject, setSubject] = useState<Subject>('math');
+  const [openCourseId, setOpenCourseId] = useState<string | null>(null);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -93,7 +87,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 sm:p-8 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
       {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Мои курсы) */}
       <div className="flex items-center justify-between border-b border-gray-200/80 dark:border-gray-800 pb-2">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center flex-wrap gap-x-8 gap-y-2">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
@@ -103,7 +97,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Все курсы</span>
+            <span>Внешние курсы</span>
             {activeTab === 'all' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
@@ -153,11 +147,25 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <option value="cs">Информатика</option>
             </select>
           </label>
-          <PersonalLearning key={subject} subject={subject}
-            initialCourse={selectedCourse?.subject === subject ? selectedCourse : null}
-            onCoursesChanged={onCoursesChanged} />
+          <PersonalLearning key={subject} subject={subject} />
         </div>
       ) : (<>
+      {activeTab === 'all' && selectedTag === 'all' && !searchQuery.trim() && (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {([
+              { title: 'Математика', tab: 'discipline_math', description: 'Пределы, производные и интегралы' },
+              { title: 'Физика', tab: 'discipline_physics', description: 'Механика и законы Ньютона' },
+              { title: 'Информатика', tab: 'discipline_cs', description: 'Алгоритмы и структуры данных' },
+            ] as const
+          ).map(({ title, tab, description }) => (
+            <button key={tab} type="button" onClick={() => onSelectTab(tab)}
+              className="flex min-h-[148px] flex-col items-start gap-1 rounded-2xl border border-gray-200/80 bg-white p-5 text-left shadow-2xs transition-all hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
+              <span className="font-display text-sm font-bold text-gray-900 dark:text-white sm:text-[15px]">{title}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{description}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {/* Search Input Bar (matching reference) */}
       <div className="relative w-full">
         <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -198,11 +206,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         })}
       </div>
 
-      {/* Section: Курсы и планы */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-display font-bold text-gray-900 dark:text-white">
-            Курсы и планы
+            {activeTab === 'completed' ? 'Завершённые курсы' : 'Внешние курсы'}
           </h3>
           <span className="text-xs text-gray-400 font-medium">
             Найдено: {displayedCourses.length}
@@ -210,19 +217,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {activeTab === 'all' && selectedTag === 'all' && !searchQuery.trim() && (
-            [
-              { title: 'Математика', tab: 'discipline_math', description: 'Пределы, производные и интегралы' },
-              { title: 'Физика', tab: 'discipline_physics', description: 'Механика и законы Ньютона' },
-              { title: 'Информатика', tab: 'discipline_cs', description: 'Алгоритмы и структуры данных' },
-            ] as const
-          ).map(({ title, tab, description }) => (
-            <button key={tab} type="button" onClick={() => onSelectTab(tab)}
-              className="flex min-h-[148px] flex-col items-start gap-1 rounded-2xl border border-gray-200/80 bg-white p-5 text-left shadow-2xs transition-all hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
-              <span className="font-display text-sm font-bold text-gray-900 dark:text-white sm:text-[15px]">{title}</span>
-              <span className="text-xs text-gray-500 dark:text-gray-400">{description}</span>
-            </button>
-          ))}
           {displayedCourses.map((course) => {
             const isFav = !!favorites[course.id];
 

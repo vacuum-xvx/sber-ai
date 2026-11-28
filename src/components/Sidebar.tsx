@@ -1,6 +1,3 @@
-import { defaultCourses } from '../courseCatalog';
-import type { Course } from '../personalLearningApi';
-import { Folder } from 'lucide-react';
 import React from 'react';
 import {
   Plus,
@@ -19,9 +16,6 @@ import { recentSessions } from '../mockData';
 
 interface SidebarProps {
   currentTab: TabType;
-  personalCourses: Course[];
-  onSelectCourse: (course: Course) => void;
-  onSelectBuiltInCourse: (id: string) => void;
   onSelectTab: (tab: TabType) => void;
   onOpenNewSession: () => void;
   onOpenSettings: () => void;
@@ -33,9 +27,6 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
-  personalCourses,
-  onSelectCourse,
-  onSelectBuiltInCourse,
   onSelectTab,
   onOpenNewSession,
   onOpenSettings,
@@ -159,20 +150,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Code2 className="w-4 h-4 flex-shrink-0" />
               <span>Информатика</span>
             </button>
-            {defaultCourses.map((course) => (
-              <button key={course.id} type="button" onClick={() => onSelectBuiltInCourse(course.id)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/60">
-                <Folder size={16} className="shrink-0 text-[#21A038]" aria-hidden="true" />
-                <span className="truncate" title={course.title}>{course.title}</span>
-              </button>
-            ))}
-            {personalCourses.filter((course) => !['линал', 'бд'].includes(course.title.trim().toLocaleLowerCase('ru'))).map((course) => (
-              <button key={course.id} type="button" onClick={() => onSelectCourse(course)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/60">
-                <Folder size={16} className="shrink-0 text-[#21A038]" aria-hidden="true" />
-                <span className="truncate" title={course.title}>{course.title}</span>
-              </button>
-            ))}
           </div>
         </div>
 
