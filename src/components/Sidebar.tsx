@@ -1,16 +1,19 @@
 import React from 'react';
-import { 
-  Plus, 
-  Home, 
-  BarChart2, 
-  Bookmark, 
-  Code2, 
-  Atom, 
-  Play, 
+import {
+  Plus,
+  Home,
+  BarChart2,
+  Bookmark,
+  Code2,
+  Atom,
+  Play,
   Settings,
-  MessageSquareCode
+  Sparkles,
+  MessageSquareCode,
+  CheckCircle2,
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
+import { SessionResponse } from '../api';
 import { recentSessions } from '../mockData';
 
 interface SidebarProps {
@@ -19,6 +22,7 @@ interface SidebarProps {
   onOpenNewSession: () => void;
   onOpenSettings: () => void;
   user: UserProfile;
+  activeSession?: SessionResponse | null;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -27,12 +31,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenNewSession,
   onOpenSettings,
   user,
+  activeSession,
 }) => {
   return (
     <aside className="w-64 flex-shrink-0 h-screen bg-white dark:bg-[#12161D] border-r border-gray-100 dark:border-[#262C36] flex flex-col justify-between select-none">
       {/* Top Section */}
       <div className="p-4 flex flex-col flex-1 overflow-y-auto">
-        {/* Brand Header with Official Sber SVG Logo (Without AI badge) */}
+        {/* Brand Header with Official Sber SVG Logo */}
         <div className="flex items-center gap-2.5 px-2 py-1 mb-4">
           <img
             src="/assets/sber.svg"
@@ -46,6 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Primary Action Button: + Новое занятие */}
         <button
+          type="button"
           onClick={onOpenNewSession}
           className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#21A038] hover:bg-[#1a832d] active:scale-[0.98] text-white font-medium text-sm transition-all shadow-xs hover:shadow-md cursor-pointer mb-5"
         >
@@ -56,6 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Main Navigation */}
         <nav className="space-y-1 mb-5">
           <button
+            type="button"
             onClick={() => onSelectTab('home')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
               currentTab === 'home'
@@ -68,6 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectTab('progress')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
               currentTab === 'progress'
@@ -80,6 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectTab('library')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
               currentTab === 'library'
@@ -91,8 +100,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Библиотека задач</span>
           </button>
 
-          {/* Socratic Dialogue Session */}
+          {/* AI Interactive Chat Hub */}
           <button
+            type="button"
             onClick={() => onSelectTab('session')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
               currentTab === 'session'
@@ -112,6 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div className="space-y-1">
             <button
+              type="button"
               onClick={() => onSelectTab('discipline_math')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                 currentTab === 'discipline_math'
@@ -126,6 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => onSelectTab('discipline_physics')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                 currentTab === 'discipline_physics'
@@ -138,6 +150,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => onSelectTab('discipline_cs')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                 currentTab === 'discipline_cs'
@@ -157,11 +170,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Последние занятия
           </div>
           <div className="space-y-1">
-            {recentSessions.map((session) => {
-              const isActive = session.id === 'session-binary-search' && currentTab === 'session';
+            {recentSessions.map((item) => {
+              const isPrimaryLive = item.id === 'session-binary-search';
+              const isActive = isPrimaryLive && currentTab === 'session';
+              const liveSubtitle =
+                isPrimaryLive && activeSession
+                  ? activeSession.status === 'completed'
+                    ? 'Завершено · 7/7 навыков'
+                    : `Активно · ${activeSession.progress.completed}/7 навыков`
+                  : item.time;
+
               return (
                 <button
-                  key={session.id}
+                  key={item.id}
+                  type="button"
                   onClick={() => onSelectTab('session')}
                   className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer flex items-start gap-2.5 ${
                     isActive
@@ -170,7 +192,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <div className="mt-0.5">
-                    {session.active ? (
+                    {isPrimaryLive && activeSession?.status === 'completed' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
+                    ) : item.active ? (
                       <Play className="w-3.5 h-3.5 text-[#21A038] fill-[#21A038]" />
                     ) : (
                       <div className="w-3.5 h-3.5 rounded-sm border border-gray-300 dark:border-gray-600" />
@@ -178,10 +202,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-xs truncate leading-snug">
-                      {session.title}
+                      {item.title}
                     </div>
-                    <div className="text-[10px] text-gray-400 mt-0.5">
-                      {session.time}
+                    <div className="text-[10px] text-gray-400 mt-0.5 truncate">
+                      {liveSubtitle}
                     </div>
                   </div>
                 </button>
@@ -191,18 +215,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* User Profile Footer — Clicking navigates directly to the dedicated Profile Page! */}
-      <div 
-        onClick={() => onSelectTab('profile')}
-        className={`p-3 border-t border-gray-100 dark:border-[#262C36] transition-colors cursor-pointer ${
-          currentTab === 'profile'
-            ? 'bg-[#EAF7EE] dark:bg-[#183124]'
-            : 'bg-gray-50/50 dark:bg-[#161B22]/60 hover:bg-gray-100/70 dark:hover:bg-gray-800/60'
-        }`}
-      >
+      {/* User Profile Footer */}
+      <div className="p-3 border-t border-gray-100 dark:border-[#262C36] bg-gray-50/50 dark:bg-[#161B22]/60">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* User Initials Circle */}
             <div className="w-9 h-9 rounded-full bg-[#D1F2D9] dark:bg-[#154622] text-[#12461D] dark:text-[#8FE0A5] flex items-center justify-center font-bold text-xs flex-shrink-0 border border-[#21A038]/30">
               {user.initials}
             </div>
@@ -210,11 +226,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="font-semibold text-xs text-gray-900 dark:text-gray-100 truncate">
                 {user.name}
               </div>
-              <div className="text-[11px] text-gray-400 truncate flex items-center gap-1.5">
+              <div className="text-[11px] text-gray-400 truncate flex items-center gap-1">
                 <span>{user.role}</span>
                 <span className="w-1 h-1 rounded-full bg-[#21A038]" />
-                <span className="text-[#21A038] font-semibold text-[11px]">
-                  {user.sberSpasiboBonus} XP
+                <span className="text-[#21A038] font-medium flex items-center">
+                  <Sparkles className="w-2.5 h-2.5 mr-0.5" /> {user.sberSpasiboBonus}
                 </span>
               </div>
             </div>
@@ -222,12 +238,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectTab('profile');
-            }}
+            onClick={onOpenSettings}
             className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-            title="Перейти в настройки профиля"
+            title="Настройки профиля"
           >
             <Settings className="w-4 h-4" />
           </button>

@@ -13,7 +13,7 @@ from app.contracts.api import (
     SessionResponse,
 )
 from app.contracts.dialogue import TutorMessage, TutorReply
-from app.contracts.enums import ConceptId, ConceptStatus
+from app.contracts.enums import ConceptId, ConceptStatus, LearningPhase
 from app.contracts.session import SessionState
 from app.contracts.task import PublicTaskSpec
 from app.core.errors import ValidationAppError
@@ -48,6 +48,10 @@ def parse_if_match(header_value: str | None) -> int | None:
 def _project_concepts(
     state: SessionState,
 ) -> tuple[list[PublicConcept], ConceptId | None, Progress]:
+    if state.task.public.topic_id is not None:
+        completed = {LearningPhase.TRANSFER: 1, LearningPhase.COMPLETED: 2}
+        return [], None, Progress(completed=completed.get(state.phase, 0), total=2)
+
     status_by_concept = {
         entry.concept_id: entry.status for entry in state.concepts
     }
@@ -108,6 +112,7 @@ def project_session_response(
     progress_view = project_progress_response(state)
     public_task = PublicTaskSpec(
         task_id=state.task.public.task_id,
+        topic_id=state.task.public.topic_id,
         statement=state.task.public.statement,
         array=list(state.task.public.array),
         target=state.task.public.target,
