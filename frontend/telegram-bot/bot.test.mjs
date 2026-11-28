@@ -248,14 +248,16 @@ test("Telegram подтверждает кнопки, удаляет их соо
   ]);
   assert.equal(methods[0][1].reply_markup.is_persistent, true);
   assert.match(methods[1][1].text, /Математика/u);
+  assert.deepEqual(methods[1][1].reply_markup, { remove_keyboard: true });
   assert.deepEqual(methods[2][1], { chat_id: 10, message_id: 41 });
   assert.equal(methods[3][1].reply_parameters.message_id, 42);
-  assert.equal(methods[4][1].reply_markup, undefined);
+  assert.deepEqual(methods[4][1].reply_markup, { remove_keyboard: true });
   assert.equal(methods[4][1].reply_parameters.message_id, 42);
   assert.match(methods[4][1].text, /теореме Пифагора/u);
   assert.deepEqual(methods[5][1], { chat_id: 10, message_id: 94 });
   assert.deepEqual(methods[5][1], methods[6][1]);
   assert.match(methods[7][1].text, /Выбери предмет/u);
+  assert.deepEqual(methods[7][1].reply_markup, methods[0][1].reply_markup);
   assert.deepEqual(methods[8][1], { chat_id: 10, message_id: 43 });
 });
 
@@ -269,8 +271,12 @@ test("короткий ход использует один вызов отпр�
     }
     calls.push([method, params]);
     return { message_id: 21 };
-  }, { turn: async () => ({ text: "Почему ты выбрал этот шаг?" }), subjectMenu: true }), (error) => error === stop);
+  }, {
+    turn: async () => ({ session: { subject: "math", task: "Предел" }, text: "Почему ты выбрал этот шаг?" }),
+    subjectMenu: true,
+  }), (error) => error === stop);
   assert.deepEqual(calls.map(([method]) => method), ["sendMessage"]);
+  assert.deepEqual(calls[0][1].reply_markup, { remove_keyboard: true });
   assert.equal(calls[0][1].reply_parameters.message_id, 20);
 });
 
@@ -378,6 +384,7 @@ test("привязка Telegram возобновляет общий разбор
   }), (error) => error === stop);
   assert.deepEqual(order, ["link", "read"]);
   assert.match(messages[0][1].text, /Аккаунт на сайте привязан/u);
+  assert.deepEqual(messages[0][1].reply_markup, { remove_keyboard: true });
   assert.ok(!messages[0][1].text.includes(code));
   assert.deepEqual(messages[1], ["deleteMessage", { chat_id: 10, message_id: 20 }]);
 });
@@ -512,7 +519,15 @@ test("общий адаптер восстанавливает последни�
   const restored = createBackendTutor(api, local);
   const resumed = await restored(initial.session, "/continue");
   assert.match(resumed.text, /2 из 7[\s\S]+правая граница/u);
+  const topics = await restored(initial.session, "/topics");
+  assert.match(topics.text, /Выбери предмет/u);
+  assert.deepEqual(topics.session, initial.session);
   assert.match((await restored(initial.session, "Она меньше.")).text, /осталось проверить/u);
+  api.post = async () => ({ status: "completed" });
+  const solved = await restored(initial.session, "Моё обоснование.");
+  assert.deepEqual(solved.session, { ...initial.session, completed: true });
+  snapshot.status = "completed";
+  assert.deepEqual((await restored(initial.session, "/continue")).session, solved.session);
 });
 
 test("после перезапуска бот повторно доставляет сохранённый ответ и удаляет прежнюю фразу", async () => {
@@ -539,5 +554,6 @@ test("после перезапуска бот повторно доставля
   }), (error) => error === stop);
   assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "deleteMessage"]);
   assert.equal(calls[0][1].text, "Разбор завершён.");
+  assert.ok(calls[0][1].reply_markup.keyboard.flat().includes("↻ Новая задача"));
   assert.deepEqual(calls[1][1], { chat_id: 10, message_id: 91 });
 });

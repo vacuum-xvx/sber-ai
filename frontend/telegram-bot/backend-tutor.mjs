@@ -26,6 +26,7 @@ export function createBackendTutor(api, localTurn) {
   return async (session, input, event) => {
     const text = input.trim();
     const [command, subject] = text.split(/[@\s]+/u);
+    if (command === "/topics") return localTurn(session, text);
     if (command === "/reset" || (command === "/subject" && subject !== "cs")) {
       return localTurn(session?.sharedId ? undefined : session, input);
     }
@@ -57,7 +58,7 @@ export function createBackendTutor(api, localTurn) {
     }
 
     const snapshot = await api.get(session.sharedId);
-    if (snapshot.status === "completed") return { session, text: complete };
+    if (snapshot.status === "completed") return { session: { ...session, completed: true }, text: complete };
     if (command === "/progress") return { session, text: progressText(snapshot) };
     if (!text || resume || (text.startsWith("/") && command !== "/hint")) {
       const question = await lastQuestion(api, snapshot);
@@ -73,6 +74,7 @@ export function createBackendTutor(api, localTurn) {
       const refreshed = await api.get(session.sharedId);
       result = await api.post(session.sharedId, message, refreshed.revision, event);
     }
-    return { session, text: result.status === "completed" ? complete : result.reply };
+    if (result.status === "completed") return { session: { ...session, completed: true }, text: complete };
+    return { session, text: result.reply };
   };
 }

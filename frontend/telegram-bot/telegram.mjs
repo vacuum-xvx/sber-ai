@@ -50,6 +50,7 @@ const subjectKeyboard = {
   is_persistent: true,
   resize_keyboard: true,
 };
+const removeKeyboard = { remove_keyboard: true };
 const thoughts = [
   "💭 Хороший вопрос иногда начинается с паузы.",
   "💭 Поищем самый маленький шаг, с которого всё станет яснее.",
@@ -83,6 +84,13 @@ function readUpdate(update, subjectMenu) {
   };
 }
 
+function keyboardFor(input, session) {
+  const [command] = input.trim().toLowerCase().split(/[@\s]+/u);
+  return command === "/topics" || session?.completed || !(session?.subject || session?.task || session?.sharedId)
+    ? subjectKeyboard
+    : removeKeyboard;
+}
+
 async function acknowledge(call, callbackId) {
   try {
     await call("answerCallbackQuery", { callback_query_id: callbackId });
@@ -91,10 +99,9 @@ async function acknowledge(call, callbackId) {
   }
 }
 
-async function deliver(call, prepared, response, subjectMenu, eraseId) {
+async function deliver(call, prepared, response, eraseId) {
   if (!prepared.delivered) {
-    const refreshKeyboard = subjectMenu && !prepared.thought && prepared.progressId == null;
-    await call("sendMessage", refreshKeyboard ? { ...response, reply_markup: subjectKeyboard } : response);
+    await call("sendMessage", response);
     prepared.delivered = true;
   }
   await prepared.thought;
@@ -142,7 +149,7 @@ async function workWithThought(call, prepared, run, event, updateId, waitMs) {
 }
 
 function backendUnavailable() {
-  return { text: "Не удалось сохранить этот ход. Отправь реплику ещё раз." };
+  return { text: "Не удалось сохранить этот ход. Отправь реплику ещё раз.", keepKeyboard: true };
 }
 
 async function saveTurn(store, event, updateId, context, result, progressId) {
@@ -166,7 +173,7 @@ async function prepareTurn(call, options, event, updateId, prepared) {
       const text = error.status === 409
         ? "Этот чат или аккаунт уже привязан."
         : error.status === 410 ? "Ссылка истекла. Создай новую в аккаунте на сайте." : "Привязка сейчас недоступна. Попробуй ещё раз.";
-      return { text };
+      return { text, keepKeyboard: true };
     }
   }
   let context;
@@ -174,7 +181,7 @@ async function prepareTurn(call, options, event, updateId, prepared) {
     context = store ? await store.read(chatId, updateId) : { state: sessions.get(chatId) };
     if (context.receipt) {
       prepared.progressId = context.receipt.progress_id;
-      return { text: context.receipt.reply };
+      return { text: context.receipt.reply, session: context.state };
     }
 
     const run = () => turn(context.state ?? undefined, input, { chatId, updateId });
@@ -192,12 +199,13 @@ async function prepareTurn(call, options, event, updateId, prepared) {
 
     const receipt = await saveTurn(store, event, updateId, context, result, prepared.progressId);
     prepared.progressId ??= receipt.progress_id;
-    return { text: receipt.reply };
+    return { ...result, text: receipt.reply };
   } catch {
     console.error("Не удалось обработать или сохранить учебную реплику.");
     return store ? backendUnavailable() : {
       session: context?.state,
       text: "Не удалось подобрать вопрос. Попробуй отправить сообщение ещё раз.",
+      keepKeyboard: true,
     };
   }
 }
@@ -213,11 +221,14 @@ async function processUpdate(call, options, event, updateId, prepared) {
     const response = {
       chat_id: chatId,
       text: prepared.result.text,
+      ...(options.subjectMenu && !prepared.result.keepKeyboard
+        ? { reply_markup: keyboardFor(input, prepared.result.session) }
+        : {}),
       ...(incomingMessageId === undefined || event.eraseId != null || input.trimStart().startsWith("/") ? {} : {
         reply_parameters: { message_id: incomingMessageId, allow_sending_without_reply: true },
       }),
     };
-    await deliver(call, prepared, response, options.subjectMenu, event.eraseId);
+    await deliver(call, prepared, response, event.eraseId);
     if (!options.store) {
       if (prepared.result.session) options.sessions.set(chatId, prepared.result.session);
       else options.sessions.delete(chatId);

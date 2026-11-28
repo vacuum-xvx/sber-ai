@@ -122,11 +122,14 @@ export function createSocraticTutor(classify, onError = () => {}) {
     const [command, subjectOption] = text.toLowerCase().split(/[@\s]+/u);
 
     if (command === "/reset") return { text: menuText };
+    if (["/start", "/continue", "/help"].includes(command) && session?.subject && !session.task) {
+      return { session, text: subjects[session.subject].intro };
+    }
     if (command === "/start" && !session?.task) return { session, text: welcomeText };
     if (command === "/subject" && Object.hasOwn(subjects, subjectOption)) {
       const subject = subjects[subjectOption];
       if (session?.subject === subjectOption && session.task && !session.completed) {
-        return { session, text: "Продолжаем текущую задачу. Для новой нажми «Новая задача»." };
+        return { session, text: "Продолжаем текущую задачу. Для новой отправь /reset." };
       }
       return {
         session: { subject: subjectOption, recent: [] },
