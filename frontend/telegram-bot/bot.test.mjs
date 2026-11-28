@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createBackendClient } from "./backend-client.mjs";
+import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider } from "./gigachat.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
@@ -196,7 +198,7 @@ test("смена предмета сбрасывает задачу и вклю�
   assert.equal(step.session.subject, "physics");
 });
 
-test("Telegram показывает клавиатуру чата и редактирует то же сообщение после ожидания", async (t) => {
+test("Telegram отправляет ответ и удаляет только свою временную фразу без дублирования ответа", async (t) => {
   t.mock.method(console, "error", () => {});
   const methods = [];
   const privateChat = { id: 10, type: "private" };
@@ -207,7 +209,7 @@ test("Telegram показывает клавиатуру чата и редак�
     { update_id: 4, message: { chat: privateChat, message_id: 43, text: "↻ Новая задача" } },
   ];
   const stop = new Error("Конец имитации");
-  let edits = 0;
+  let deletions = 0;
   const call = async (method, params) => {
     if (method === "getUpdates") {
       assert.deepEqual(params.allowed_updates, ["message", "callback_query"]);
@@ -216,9 +218,8 @@ test("Telegram показывает клавиатуру чата и редак�
     }
     methods.push([method, params]);
     if (method === "sendMessage") return { message_id: 90 + methods.length };
-    if (method === "editMessageText") {
-      if (++edits === 1) throw Object.assign(new Error("Временная ошибка"), { status: 503 });
-      throw Object.assign(new Error("Ответ уже показан"), { status: 400, notModified: true });
+    if (method === "deleteMessage" && ++deletions === 1) {
+      throw Object.assign(new Error("Временная ошибка"), { status: 503 });
     }
   };
   const tutor = createSocraticTutor(async () => assessment("step focus"));
@@ -226,13 +227,13 @@ test("Telegram показывает клавиатуру чата и редак�
     subjectMenu: true,
     retry: async () => {},
     turn: (session, text) => {
-      if (text.startsWith("Что за")) assert.match(methods.at(-1)[1].text, /Подбираю вопрос/u);
+      if (text.startsWith("Что за")) assert.match(methods.at(-1)[1].text, /^💭/u);
       return tutor(session, text);
     },
   }), (error) => error === stop);
 
   assert.deepEqual(methods.map(([method]) => method), [
-    "sendMessage", "sendMessage", "sendMessage", "editMessageText", "editMessageText", "sendMessage",
+    "sendMessage", "sendMessage", "sendMessage", "sendMessage", "deleteMessage", "deleteMessage", "sendMessage",
   ]);
   assert.deepEqual(methods[0][1].reply_markup.keyboard.flat(), [
     "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача",
@@ -241,12 +242,12 @@ test("Telegram показывает клавиатуру чата и редак�
   assert.match(methods[1][1].text, /Математика/u);
   assert.equal(methods[2][1].reply_parameters.message_id, 42);
   assert.equal(methods[2][1].reply_markup, undefined);
-  assert.equal(methods[3][1].message_id, 93);
-  assert.equal(methods[3][1].chat_id, 10);
   assert.equal(methods[3][1].reply_markup, undefined);
+  assert.equal(methods[3][1].reply_parameters.message_id, 42);
   assert.match(methods[3][1].text, /теореме Пифагора/u);
-  assert.deepEqual(methods[3][1], methods[4][1]);
-  assert.match(methods[5][1].text, /Выбери предмет/u);
+  assert.deepEqual(methods[4][1], { chat_id: 10, message_id: 93 });
+  assert.deepEqual(methods[4][1], methods[5][1]);
+  assert.match(methods[6][1].text, /Выбери предмет/u);
 });
 
 test("следующий вопрос уточняет часть ответа ученика, отмеченную при оценке", async () => {
@@ -323,12 +324,88 @@ test("клиент Telegram отправляет JSON и скрывает ток
   });
 
   assert.deepEqual(await call("sendMessage", { chat_id: 10, text: "Вопрос?" }), { message_id: 123 });
-  fetchMock.mock.mockImplementation(async () => Response.json({
-    ok: false, error_code: 400, description: "Bad Request: message is not modified",
-  }, { status: 400 }));
-  await assert.rejects(call("editMessageText"), { status: 400, notModified: true });
   fetchMock.mock.mockImplementation(async (url) => {
     throw new Error(`Failed to fetch ${url}`);
   });
   await assert.rejects(call("getUpdates"), { message: "Telegram Bot API вернул ошибку 503." });
+});
+
+test("клиент хранилища изолирует ключ чата и сохраняет идемпотентный ID хода в общей сессии", async () => {
+  const requests = [];
+  const key = "local-test-key-from-environment-only";
+  const api = createBackendClient({ TELEGRAM_BACKEND_KEY: key }, async (url, options) => {
+    requests.push({ url, ...options });
+    return Response.json({ revision: 1, reply: "Что видно в массиве?" });
+  });
+  await api.store.read(152131, 77);
+  await api.store.save(152131, 77, 1, "ученик", { session: { sharedId: "s1" }, text: "Вопрос?" }, 41);
+  await api.sessions.post("s1", "Мой шаг", 1, { chatId: 152131, updateId: 77 });
+  await api.sessions.post("s1", "Мой шаг", 2, { chatId: 152131, updateId: 77 });
+
+  assert.match(requests[0].url.pathname, /^\/internal\/telegram\/chats\/[a-f0-9]{64}$/);
+  assert.ok(!requests[0].url.pathname.includes("152131"));
+  assert.equal(requests[0].headers.Authorization, `Bearer ${key}`);
+  assert.equal(JSON.parse(requests[1].body).progress_id, 41);
+  assert.equal(requests[2].headers.Authorization, undefined);
+  assert.equal(requests[2].headers["If-Match"], '"1"');
+  const id = JSON.parse(requests[2].body).client_message_id;
+  assert.match(id, /^[a-f0-9-]{36}$/);
+  assert.equal(JSON.parse(requests[3].body).client_message_id, id);
+});
+
+test("общий адаптер восстанавливает последний вопрос и прогресс из API веба", async () => {
+  const snapshot = {
+    session_id: "s1",
+    task: { statement: "Найди позицию", array: [1, 4, 8], target: 4 },
+    first_message: { reply: "Что тебе известно?" },
+    revision: 3,
+    status: "active",
+    progress: { completed: 2, total: 7 },
+  };
+  const api = {
+    start: async () => snapshot,
+    get: async () => snapshot,
+    history: async (_id, cursor) => cursor === null
+      ? { messages: [], next_cursor: "more" }
+      : { messages: [{ role: "tutor", text: "Как изменилась правая граница?" }], next_cursor: null },
+    post: async (_id, text, revision) => {
+      assert.equal(text, "Она меньше.");
+      assert.equal(revision, 3);
+      return { status: "active", reply: "Какое значение осталось проверить?" };
+    },
+  };
+  const local = createSocraticTutor(async () => assessment("step focus"));
+  const initial = await createBackendTutor(api, local)(undefined, "/practice");
+  assert.match(initial.text, /Что тебе известно/u);
+  const restored = createBackendTutor(api, local);
+  const resumed = await restored(initial.session, "/continue");
+  assert.match(resumed.text, /2 из 7[\s\S]+правая граница/u);
+  assert.match((await restored(initial.session, "Она меньше.")).text, /осталось проверить/u);
+});
+
+test("после перезапуска бот повторно доставляет сохранённый ответ и удаляет прежнюю фразу", async () => {
+  const stop = new Error("Конец имитации");
+  const calls = [];
+  const update = { update_id: 22, message: { chat: { id: 10, type: "private" }, message_id: 21, text: "Мой ответ" } };
+  const store = {
+    read: async (chatId, updateId) => {
+      assert.deepEqual([chatId, updateId], [10, 22]);
+      return { revision: 4, state: { completed: true }, receipt: { reply: "Разбор завершён.", progress_id: 91 } };
+    },
+    save: async () => assert.fail("Повторная запись сохранённой реплики"),
+  };
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      if (params.offset === 23) throw stop;
+      return [update];
+    }
+    calls.push([method, params]);
+  }, {
+    store,
+    subjectMenu: true,
+    turn: async () => assert.fail("Повторная оценка сохранённой реплики"),
+  }), (error) => error === stop);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "deleteMessage"]);
+  assert.equal(calls[0][1].text, "Разбор завершён.");
+  assert.deepEqual(calls[1][1], { chat_id: 10, message_id: 91 });
 });

@@ -1,4 +1,6 @@
 import { createInterface } from "node:readline";
+import { createBackendClient } from "./backend-client.mjs";
+import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider, GigaChatError } from "./gigachat.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
@@ -23,11 +25,21 @@ async function main() {
   if (mode === "--telegram") {
     const call = createTelegramApi(process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "");
     const mock = option === "--mock";
-    const turn = mock ? mockTurn : createSocraticTutor(createGigaChatProvider(process.env), (error) => {
+    if (mock) {
+      console.log("Запуск Telegram-бота в режиме мока.");
+      await pollTelegram(call, { turn: mockTurn });
+      return;
+    }
+    const backend = createBackendClient(process.env);
+    const tutor = createSocraticTutor(createGigaChatProvider(process.env), (error) => {
       console.error(error instanceof GigaChatError ? error.message : "Ошибка классификации GigaChat.");
     });
-    console.log(mock ? "Запуск Telegram-бота в режиме мока." : "Запуск Telegram-бота с GigaChat.");
-    await pollTelegram(call, { turn, subjectMenu: !mock });
+    console.log("Запуск Telegram-бота с общим бэкендом.");
+    await pollTelegram(call, {
+      turn: createBackendTutor(backend.sessions, tutor),
+      store: backend.store,
+      subjectMenu: true,
+    });
     return;
   }
   await runConsole();

@@ -1,8 +1,10 @@
 # Aporia AI в Telegram
 
-Отправь `/start`, чтобы открыть клавиатуру чата с кнопками «Математика», «Физика», «Информатика» и «Новая задача». После выбора можно прислать условие или назвать тему. Контекст каждого личного чата хранится до перезапуска. Команда `/hint` помогает с текущим шагом, а «Новая задача» и `/reset` сбрасывают разбор. [Клавиатура чата в Telegram Bot API](https://core.telegram.org/bots/api#replykeyboardmarkup)
+Отправь `/start`, чтобы открыть клавиатуру чата с кнопками «Математика», «Физика», «Информатика» и «Новая задача». После выбора можно прислать условие или назвать тему. История и текущий этап сохраняются в PostgreSQL. `/start` и `/continue` снова показывают текущий вопрос. Команда `/progress` показывает этап или количество подтверждённых навыков. «Новая задача» и `/reset` начинают новый разбор. [Клавиатура чата в Telegram Bot API](https://core.telegram.org/bots/api#replykeyboardmarkup)
 
-После текстовой реплики бот отправляет «Подбираю вопрос…» и заменяет его ответом. Следующий вопрос зависит от предложенного шага. Например, если ученик сложил длины катетов, бот просит сравнить длины и площади квадратов на рисунке. Когда ученик обосновал решение, бот предлагает короткую проверку на другом примере. Успешная проверка завершает разбор. [Редактирование сообщений в Telegram Bot API](https://core.telegram.org/bots/api#editmessagetext)
+Пока тьютор выбирает вопрос, бот показывает короткую философскую реплику. Он публикует ответ отдельным сообщением и сразу удаляет временную реплику. Анимация удаления зависит от клиента Telegram. [Удаление сообщений в Telegram Bot API](https://core.telegram.org/bots/api#deletemessage)
+
+Во время свободного разбора следующий вопрос зависит от предложенного шага. Например, если ученик сложил длины катетов, бот просит сравнить длины и площади квадратов на рисунке. Когда ученик обосновал решение, бот предлагает короткую проверку на другом примере. Успешная проверка завершает разбор.
 
 ## Запуск без токена
 
@@ -16,13 +18,24 @@ node frontend/telegram-bot/bot.mjs
 
 ## Запуск в Telegram
 
-Для запуска нужны `TELEGRAM_BOT_TOKEN` и `GIGACHAT_CREDENTIALS` из локального окружения. Команда ниже читает `.env` в корне проекта. Оставляй изменения с ключами локально.
+Для запуска нужны `TELEGRAM_BOT_TOKEN`, `GIGACHAT_CREDENTIALS` и доступ к общему FastAPI. В локальном игнорируемом `.env.telegram-runtime` задай `TELEGRAM_BACKEND_KEY` с отдельным случайным значением длиной от 32 символов, `TELEGRAM_BACKEND_MODULE` с абсолютным путём к `frontend/telegram-bot/backend/telegram_backend.py` и `TELEGRAM_GIGACHAT_CA_FILE` с абсолютным путём к PEM-файлу сертификатов Минцифры. Бэкенд и бот читают один и тот же ключ. Сохрани его между перезапусками, чтобы бот узнавал существующие чаты.
 
-Укажи путь к PEM-файлу с сертификатами Минцифры через `NODE_EXTRA_CA_CERTS` перед запуском Node.js. Пример для PowerShell. [Сертификаты для GigaChat API](https://developers.sber.ru/docs/ru/gigachat/certificates)
+Для общего бэкенда используй Compose-файл актуальной `main` и добавь `frontend/telegram-bot/compose.backend.yml` вторым файлом. Если `main` открыта в отдельном checkout, в первой строке укажи его путь. Из корня проекта в PowerShell выполни:
+
+```powershell
+$sharedCompose = 'C:\путь\к\main\docker-compose.yml'
+$composeArgs = @('--env-file', '.env', '--env-file', '.env.telegram-runtime', '-f', $sharedCompose, '-f', 'frontend/telegram-bot/compose.backend.yml')
+docker compose @composeArgs build backend
+docker compose @composeArgs up -d --wait postgres
+docker compose @composeArgs run --rm --no-deps backend alembic upgrade head
+docker compose @composeArgs up -d backend
+```
+
+Затем запусти бот с тем же PEM-файлом. Для подключения к другому экземпляру FastAPI укажи в локальном окружении `TELEGRAM_BACKEND_URL`. По умолчанию используется `http://127.0.0.1:8000`. [Сертификаты для GigaChat API](https://developers.sber.ru/docs/ru/gigachat/certificates)
 
 ```powershell
 $env:NODE_EXTRA_CA_CERTS = 'C:\путь\к\сертификатам\gigachat-ca.pem'
-node --env-file=.env frontend/telegram-bot/bot.mjs --telegram
+node --env-file=.env --env-file=.env.telegram-runtime frontend/telegram-bot/bot.mjs --telegram
 ```
 
 По умолчанию используется `GigaChat-2-Max` и scope `GIGACHAT_API_PERS`. Настройки `GIGACHAT_MODEL`, `GIGACHAT_SCOPE`, `GIGACHAT_BASE_URL` и `GIGACHAT_TIMEOUT_SECONDS` поддерживаются через окружение. Для оценки нужна модель со структурированным выводом. Бот кэширует OAuth-токен до истечения срока и повторяет запрос один раз при HTTP 401. [Авторизация GigaChat API](https://developers.sber.ru/docs/ru/gigachat/api/reference/rest/post-token) · [Структурированные ответы](https://developers.sber.ru/docs/ru/gigachat/guides/structured-output)
@@ -37,9 +50,9 @@ node --env-file=.env frontend/telegram-bot/bot.mjs --telegram --mock
 
 ## Связь с веб-приложением
 
-Обработчик хода передаётся в Telegram-транспорт отдельно. GigaChat получает предмет, тему, условие, последний ответ и до двух предыдущих ходов. Модель возвращает оценку хода или конкретный аспект для уточнения по схеме с закрытым списком вариантов. Тьютор выбирает текст из банка вопросов. При ошибке API или неизвестном типе бот задаёт запасной вопрос по теме и сохраняет этап разбора.
+Команда `/practice` запускает общую практику бинарного поиска через публичный API веб-приложения. У неё единая с FastAPI история, ревизия и карта семи навыков. Формулировки, которые принимает предметный валидатор, и доступные этапы зависят от общего модуля бинарного поиска.
 
-Telegram пока ведёт разбор самостоятельно по трём предметам. Сессионный API веб-приложения рассчитан на модуль бинарного поиска. Для совместного хранения прогресса и предметной проверки Telegram-адаптеру понадобится интеграция с `POST /api/sessions` и `POST /api/sessions/{session_id}/messages`. [Архитектура проекта](../../docs/architecture.md) · [Контракты API](../../docs/contracts.md)
+Свободный разбор задачи сохраняет историю и снимок в той же базе через закрытый маршрут FastAPI. Сохраняется выбранный предмет и текущий шаг, включая ожидающую проверку на другом примере. Бэкенд связывает личный чат с сессией по хешированному идентификатору. Повторная доставка одного обновления Telegram возвращает сохранённый ответ. Telegram и веб пока не связывают учётные записи учеников. [Архитектура проекта](../../docs/architecture.md) · [Контракты API](../../docs/contracts.md)
 
 ## Проверка
 

@@ -3,11 +3,10 @@ import { mockTurn } from "./mock-tutor.mjs";
 import { subjects } from "./subjects.mjs";
 
 class TelegramError extends Error {
-  constructor(status, retryAfter, notModified = false) {
+  constructor(status, retryAfter) {
     super(`Telegram Bot API вернул ошибку ${status}.`);
     this.status = status;
     this.retryAfter = retryAfter;
-    this.notModified = notModified;
   }
 }
 
@@ -36,10 +35,7 @@ export function createTelegramApi(token) {
       throw new TelegramError(503);
     }
     if (!response.ok || !body?.ok) {
-      const notModified = method === "editMessageText" &&
-        typeof body?.description === "string" &&
-        body.description.startsWith("Bad Request: message is not modified");
-      throw new TelegramError(body?.error_code ?? response.status, body?.parameters?.retry_after, notModified);
+      throw new TelegramError(body?.error_code ?? response.status, body?.parameters?.retry_after);
     }
     return body.result;
   };
@@ -54,6 +50,13 @@ const subjectKeyboard = {
   is_persistent: true,
   resize_keyboard: true,
 };
+const thoughts = [
+  "💭 Хороший вопрос иногда начинается с паузы.",
+  "💭 Поищем самый маленький шаг, с которого всё станет яснее.",
+  "💭 Что меняется, если посмотреть на задачу под другим углом?",
+  "💭 Даже сомнение может подсказать, куда смотреть дальше.",
+  "💭 Иногда путь к пониманию начинается с одного «почему».",
+];
 
 function readUpdate(update, subjectMenu) {
   const callback = update.callback_query;
@@ -71,6 +74,7 @@ function readUpdate(update, subjectMenu) {
   return {
     chatId: message.chat.id,
     input,
+    studentText: text,
     incomingMessageId: message.message_id,
   };
 }
@@ -84,20 +88,36 @@ async function acknowledge(call, callbackId) {
 }
 
 async function deliver(call, prepared, response, subjectMenu) {
-  if (prepared.progressId !== undefined) {
+  if (!prepared.delivered) {
+    const refreshKeyboard = subjectMenu && prepared.progressId == null;
+    await call("sendMessage", refreshKeyboard ? { ...response, reply_markup: subjectKeyboard } : response);
+    prepared.delivered = true;
+  }
+  if (prepared.progressId != null) {
     try {
-      await call("editMessageText", { ...response, message_id: prepared.progressId });
-      return;
+      await call("deleteMessage", { chat_id: response.chat_id, message_id: prepared.progressId });
     } catch (error) {
-      if (error.notModified) return;
-      if (error.status !== 400) throw error;
-      prepared.progressId = undefined;
+      if (error.status !== 400 && error.status !== 403) throw error;
     }
   }
-  await call("sendMessage", subjectMenu ? { ...response, reply_markup: subjectKeyboard } : response);
 }
 
-export async function pollTelegram(call, { retry = delay, turn = mockTurn, subjectMenu = false } = {}) {
+function backendUnavailable() {
+  return { text: "Не удалось сохранить этот ход. Отправь реплику ещё раз." };
+}
+
+async function saveTurn(store, event, updateId, context, result, progressId) {
+  const { chatId, studentText, input } = event;
+  try {
+    return await store.save(chatId, updateId, context.revision, studentText ?? input, result, progressId);
+  } catch (error) {
+    const recovered = await store.read(chatId, updateId);
+    if (recovered.receipt) return recovered.receipt;
+    throw error;
+  }
+}
+
+export async function pollTelegram(call, { retry = delay, turn = mockTurn, subjectMenu = false, store } = {}) {
   const sessions = new Map();
   let offset = 0;
   let prepared;
@@ -110,6 +130,7 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
         const event = update.callback_query && !subjectMenu ? null : readUpdate(update, subjectMenu);
         if (event) {
           const { chatId, input, callbackId, incomingMessageId } = event;
+          const updateId = update.update_id;
           if (prepared?.updateId !== update.update_id) {
             prepared = { updateId: update.update_id };
           }
@@ -119,35 +140,56 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
               prepared.acknowledged = true;
             }
             if (!prepared.result) {
-              if (subjectMenu && !callbackId && input.trim() && !input.trimStart().startsWith("/")) {
+              let context;
+              try {
+                context = store ? await store.read(chatId, updateId) : { state: sessions.get(chatId) };
+              } catch {
+                console.error("Не удалось прочитать сессию Telegram из бэкенда.");
+                prepared.result = backendUnavailable();
+              }
+              if (context?.receipt) {
+                prepared.progressId = context.receipt.progress_id;
+                prepared.result = { text: context.receipt.reply };
+              }
+              if (!prepared.result && subjectMenu && !callbackId && input.trim() && !input.trimStart().startsWith("/")) {
                 const progress = await call("sendMessage", {
                   chat_id: chatId,
-                  text: "⏳ Подбираю вопрос…",
+                  text: thoughts[updateId % thoughts.length],
                   ...(incomingMessageId === undefined ? {} : {
                     reply_parameters: { message_id: incomingMessageId, allow_sending_without_reply: true },
                   }),
                 });
                 prepared.progressId = progress?.message_id;
               }
-              try {
-                prepared.result = await turn(sessions.get(chatId), input);
-              } catch {
-                console.error("Не удалось обработать учебную реплику.");
-                prepared.result = {
-                  session: sessions.get(chatId),
-                  text: "Не удалось подобрать вопрос. Попробуй отправить сообщение ещё раз.",
-                };
+              if (!prepared.result) {
+                try {
+                  prepared.result = await turn(context.state ?? undefined, input, { chatId, updateId });
+                  if (store) {
+                    const receipt = await saveTurn(store, event, updateId, context, prepared.result, prepared.progressId);
+                    prepared.result = { text: receipt.reply };
+                    prepared.progressId = receipt.progress_id;
+                  }
+                } catch {
+                  console.error("Не удалось обработать или сохранить учебную реплику.");
+                  prepared.result = store ? backendUnavailable() : {
+                    session: context.state,
+                    text: "Не удалось подобрать вопрос. Попробуй отправить сообщение ещё раз.",
+                  };
+                }
               }
             }
             const result = prepared.result;
             const response = {
               chat_id: chatId,
               text: result.text,
+              ...(prepared.progressId == null || incomingMessageId === undefined ? {} : {
+                reply_parameters: { message_id: incomingMessageId, allow_sending_without_reply: true },
+              }),
             };
             await deliver(call, prepared, response, subjectMenu);
-            if (result.session) {
+            if (!store && result.session) {
               sessions.set(chatId, result.session);
-            } else {
+            } else if (!store) {
               sessions.delete(chatId);
             }
           } catch (error) {
