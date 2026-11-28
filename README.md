@@ -63,6 +63,24 @@ Frontend — http://localhost:3000. Backend — http://localhost:8000. Liveness 
 
 Точные версии — в backend/uv.lock. Для применения миграций внутри запущенного Compose используй make migrate. Ревизии прикладной схемы добавляются в Sprint 1.
 
+### Вход через Сбер ID и Telegram
+
+1. Укажи в `.env` публичный origin бэкенда в `AUTH_PUBLIC_URL`, адрес приложения после входа в `AUTH_SUCCESS_URL` и origin фронтенда в `BACKEND_CORS_ORIGINS`. Используй HTTPS и размещай API и фронтенд на одном сайте. Для локальной разработки доступен HTTP на loopback.
+2. В BotFather открой настройки Login Widget бота, зарегистрируй callback `<AUTH_PUBLIC_URL>/api/auth/telegram/callback` и заполни `TELEGRAM_CLIENT_ID` и `TELEGRAM_CLIENT_SECRET`. Для этого клиента нужен алгоритм RS256. [Telegram Login](https://core.telegram.org/bots/telegram-login)
+3. На портале Сбер ID зарегистрируй callback `<AUTH_PUBLIC_URL>/api/auth/sber/callback`. Заполни `SBER_ID_CLIENT_ID`, `SBER_ID_CLIENT_SECRET` и укажи контур `SBER_ID_ENVIRONMENT` (`sandbox` или `production`). Если контур возвращает другой `iss`, задай точное значение через `SBER_ID_ISSUER`. Укажи пути к PEM-файлам через `SBER_ID_CERT_FILE` и `SBER_ID_KEY_FILE`, при необходимости добавь CA через `SBER_ID_CA_FILE`. [Подключение Сбер ID](https://developers.sber.ru/docs/ru/sberid/service/overview)
+4. Примени `make migrate` внутри запущенного Compose или `uv run --locked alembic upgrade head` из `backend` при запуске на хосте. Установи `AUTH_REQUIRED=true` и перезапусти бэкенд, когда вход настроен. По умолчанию режим гостевой. При включённой защите старые гостевые учебные сессии остаются в БД и недоступны через API.
+
+Для Сбер ID в Docker задай пути внутри контейнера и подключи каталог с сертификатами в локальном Compose override. Пользователю контейнера `10001` нужен доступ на чтение ключа и сертификата.
+
+```yaml
+services:
+  backend:
+    volumes:
+      - ./secrets/sber-id:/run/secrets/sber-id:ro
+```
+
+При настройке обратного прокси исключи query string callback-маршрутов из access log. Контракт входа и учебных маршрутов описан в [docs/contracts.md](docs/contracts.md).
+
 ## Frontend Development
 
     cd frontend

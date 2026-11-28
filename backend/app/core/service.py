@@ -59,6 +59,8 @@ class SessionService:
     async def create_session(
         self,
         seed: int | None = None,
+        *,
+        owner_id: UUID | None = None,
     ) -> tuple[SessionResponse, str]:
         domain = self.require_domain()
         turn_runner = self.require_turn_runner()
@@ -89,6 +91,7 @@ class SessionService:
             state=persisted_state,
             first_message_id=first_message_id,
             first_message_reply=first_reply,
+            owner_id=owner_id,
         )
         response = project_session_response(
             stored.state,

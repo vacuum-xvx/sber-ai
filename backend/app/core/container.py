@@ -7,7 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
 from app.contracts.protocols import Domain, Evaluator, SocraticFirewall, TurnRunner
+from app.core.auth import AuthProviders
 from app.core.errors import ServiceUnavailableAppError
+from app.storage.auth import AuthRepository
 from app.storage.database import create_engine, create_session_factory
 from app.storage.repositories import MessageRepository, SessionRepository
 
@@ -132,6 +134,8 @@ class ServiceContainer:
     owns_engine: bool
     session_repo: SessionRepository
     message_repo: MessageRepository
+    auth_repo: AuthRepository
+    auth_providers: AuthProviders
     domain: Domain | None = None
     turn_runner: TurnRunner | None = None
 
@@ -174,6 +178,7 @@ def build_container(
     domain: Domain | None = None,
     turn_runner: TurnRunner | None = None,
 ) -> ServiceContainer:
+    auth_providers = AuthProviders(settings)
     owns_engine = engine is None
     resolved_engine = engine if engine is not None else create_engine(settings)
     session_factory = create_session_factory(resolved_engine)
@@ -183,6 +188,8 @@ def build_container(
         owns_engine=owns_engine,
         session_repo=SessionRepository(session_factory),
         message_repo=MessageRepository(session_factory),
+        auth_repo=AuthRepository(session_factory),
+        auth_providers=auth_providers,
         domain=domain,
         turn_runner=turn_runner,
     )
