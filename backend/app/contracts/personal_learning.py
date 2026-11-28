@@ -47,6 +47,7 @@ class Material(LearningInput):
 class CourseCreate(LearningInput):
     subject: Subject
     title: Title
+    material: Material | None = None
 
 
 class CoursePlanUpdate(LearningInput):

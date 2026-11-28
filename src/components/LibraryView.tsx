@@ -1,33 +1,21 @@
+import { CourseProgram } from './CourseProgram';
 import React, { useState } from 'react';
-import { 
-  Search, 
-  Heart, 
-  Plus, 
-  X, 
-  Upload, 
-  Check, 
-  BookOpen, 
-  Clock 
-} from 'lucide-react';
+import { Search, Heart } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
-import { SolarIcon } from './SolarIcon';
-import { FileDropZone } from './FileDropZone';
+import { PersonalLearning } from './PersonalLearning';
+import type { Subject } from '../personalLearningApi';
 
 interface LibraryViewProps {
   tasks?: TaskItem[];
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
-  onOpenNewSession: () => void;
-  onAddFileTasks?: (fileName: string) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
   tasks = tasksCatalog, 
   onSelectTask,
   onSelectTab, 
-  onOpenNewSession,
-  onAddFileTasks,
 }) => {
   const [activeTab, setActiveTab] = useState<'in_progress' | 'completed' | 'custom'>('in_progress');
   const [searchQuery, setSearchQuery] = useState('');
@@ -35,7 +23,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [subject, setSubject] = useState<Subject>('math');
+  const [openCourseId, setOpenCourseId] = useState<string | null>(null);
 
   // Courses data adapted to the clean reference format (T-Academy style)
   const defaultCourses = [
@@ -112,35 +101,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const handleFileUpload = (file: { name: string; size: string; type: 'plan' | 'notes' }) => {
-    if (onAddFileTasks) {
-      onAddFileTasks(file.name);
-    }
-    setIsUploadOpen(false);
-    setActiveTab('custom');
-  };
-
-  const handleOpenCourse = (course: any) => {
-    const matchedTask = tasks.find((t) => t.id === course.id) || {
-      id: course.id,
-      title: course.title,
-      discipline: course.discipline,
-      disciplineName: course.disciplineName,
-      complexity: 'Базовый',
-      timeEstimate: '20 мин',
-      status: course.status,
-      progressPercent: course.progressPercent,
-      tags: [course.disciplineName],
-      description: course.subtopic,
-    };
-
-    if (onSelectTask) {
-      onSelectTask(matchedTask as TaskItem);
-    } else {
-      onSelectTab('session');
-    }
-  };
-
   // Filter courses by tab, search, and tag
   const displayedCourses = defaultCourses.filter((course) => {
     const matchesTab =
@@ -172,9 +132,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return matchesTab && matchesSearch && matchesTag;
   });
 
+  const openCourse = defaultCourses.find((course) => course.id === openCourseId);
+  if (openCourse) {
+    const courseTasks = tasks.filter((task) => task.id === openCourse.id);
+    return (
+      <div className="flex-1 overflow-y-auto p-6 sm:p-8">
+        <CourseProgram
+          title={openCourse.title}
+          topics={courseTasks.map((task) => task.title)}
+          onBack={() => setOpenCourseId(null)}
+          onTopic={(index) => onSelectTask ? onSelectTask(courseTasks[index]) : onSelectTab('session')}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 sm:p-8 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
-      {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Ваши файлы) */}
+      {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Мои курсы) */}
       <div className="flex items-center justify-between border-b border-gray-200/80 dark:border-gray-800 pb-2">
         <div className="flex items-center gap-8">
           <button
@@ -216,40 +191,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Ваши файлы</span>
+            <span>Мои курсы</span>
             {activeTab === 'custom' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsUploadOpen(!isUploadOpen)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-700 hover:border-[#21A038] text-xs font-semibold text-gray-800 dark:text-gray-200 shadow-2xs transition-all cursor-pointer active:scale-95"
-        >
-          <SolarIcon name="cloud-upload-bold" className="w-4 h-4 text-[#21A038]" />
-          <span>Загрузить план или файл</span>
-        </button>
       </div>
 
-      {/* File Drop Drawer if opened */}
-      {isUploadOpen && (
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-[#21A038]/40 shadow-xl relative animate-in slide-in-from-top-2 duration-200">
-          <button
-            onClick={() => setIsUploadOpen(false)}
-            className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <FileDropZone
-            onFileUploaded={handleFileUpload}
-            title="Загрузи программу курса или методичку"
-            subtitle="ИИ автоматически сформирует пошаговые модули в каталог курсов"
-          />
+      {activeTab === 'custom' ? (
+        <div className="space-y-4">
+          <label className="block text-sm font-medium">
+            Предмет
+            <select className="ml-3 rounded-xl border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-600"
+              value={subject} onChange={(event) => setSubject(event.target.value as Subject)}>
+              <option value="math">Математика</option>
+              <option value="physics">Физика</option>
+              <option value="cs">Информатика</option>
+            </select>
+          </label>
+          <PersonalLearning key={subject} subject={subject} />
         </div>
-      )}
-
+      ) : (<>
       {/* Search Input Bar (matching reference) */}
       <div className="relative w-full">
         <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -309,19 +273,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             return (
               <div
                 key={course.id}
-                onClick={() => handleOpenCourse(course)}
-                className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-200/80 dark:border-gray-800 hover:border-[#21A038] dark:hover:border-[#21A038] shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between min-h-[148px] group"
+                className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-200/80 dark:border-gray-800 hover:border-[#21A038] dark:hover:border-[#21A038] shadow-2xs transition-all flex flex-col justify-between min-h-[148px]"
               >
                 {/* Top Row: Title & Favorite Heart */}
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <button type="button" className="text-left"
+                    onClick={() => setOpenCourseId(course.id)}>
                     <h4 className="font-display font-bold text-sm sm:text-[15px] text-gray-900 dark:text-white leading-snug group-hover:text-[#21A038] transition-colors">
                       {course.title}
                     </h4>
                     <p className="text-xs text-gray-400 mt-1 line-clamp-1">
                       {course.subtopic}
                     </p>
-                  </div>
+                  </button>
 
                   <button
                     type="button"
@@ -360,6 +324,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           })}
         </div>
       </div>
+      </>)}
     </div>
   );
 };

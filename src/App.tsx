@@ -19,7 +19,7 @@ export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<TabType>('session');
   const [user, setUser] = useState(initialUser);
-  const [tasks, setTasks] = useState<TaskItem[]>(tasksCatalog);
+  const tasks = tasksCatalog;
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
@@ -50,38 +50,6 @@ export const App: React.FC = () => {
 
   const totalSteps = activeSession?.progress.total ?? (selectedTask && topicId !== "task-binary-search" ? 2 : 7);
   const currentStep = activeSession?.progress.completed ?? 0;
-
-  const handleAddFileTasks = (fileName: string) => {
-    const base = fileName.replace(/\.[^.]+$/, '');
-    const shortFile = fileName.length > 14 ? fileName.slice(0, 11) + '…' : fileName;
-    const newTasks: TaskItem[] = [
-      {
-        id: 'custom-' + Date.now() + '-1',
-        title: `${base}: Теория и формулы`,
-        discipline: 'cs',
-        disciplineName: shortFile,
-        complexity: 'Базовый',
-        timeEstimate: '15 мин',
-        status: 'not_started',
-        progressPercent: 0,
-        tags: ['Конспект', base],
-        description: `Адаптивный разбор определений, извлеченных из документа ${fileName}.`,
-      },
-      {
-        id: 'custom-' + Date.now() + '-2',
-        title: `${base}: Практические алгоритмы`,
-        discipline: 'cs',
-        disciplineName: shortFile,
-        complexity: 'Средний',
-        timeEstimate: '25 мин',
-        status: 'not_started',
-        progressPercent: 0,
-        tags: ['Практика', base],
-        description: `Решение типовых задач и доказательство формул по материалам документа.`,
-      },
-    ];
-    setTasks((prev) => [...newTasks, ...prev]);
-  };
 
   // Derive header title and badge from current tab (Clean context, NO sidebar repetitions!)
   const getHeaderMeta = () => {
@@ -197,8 +165,6 @@ export const App: React.FC = () => {
             tasks={tasks}
             onSelectTab={setCurrentTab}
             onSelectTask={handleSelectTask}
-            onOpenNewSession={() => setIsNewSessionOpen(true)}
-            onAddFileTasks={handleAddFileTasks}
           />
         )}
         {currentTab === 'discipline_math' && (

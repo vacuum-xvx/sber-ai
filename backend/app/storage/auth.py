@@ -1,6 +1,6 @@
 from datetime import timedelta
 from hashlib import sha256
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -103,6 +103,18 @@ class AuthRepository:
                         expires_at=func.now() + LOGIN_SESSION_TTL,
                     )
                 )
+
+    async def guest_owner(self, token: str, *, create: bool) -> UUID | None:
+        identity = {"provider": "guest", "issuer": "aporia", "subject": _hash(token)}
+        with _translate_db_errors():
+            async with self._session_factory.begin() as db:
+                if create:
+                    await db.execute(
+                        insert(UserRecord)
+                        .values(user_id=uuid4(), **identity)
+                        .on_conflict_do_nothing(constraint="uq_users_identity")
+                    )
+                return await db.scalar(select(UserRecord.user_id).filter_by(**identity))
 
     async def find_user(self, token: str) -> CurrentUserResponse | None:
         statement = (
