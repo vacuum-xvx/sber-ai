@@ -8,7 +8,7 @@ import tls from 'tls';
 import crypto from 'crypto';
 
 function loadEnvMap(): Record<string, string> {
-  const envPath = path.resolve(import.meta.dirname, '.env');
+  const envPath = path.resolve(process.cwd(), '.env');
   if (!fs.existsSync(envPath)) return {};
   const map: Record<string, string> = {};
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
@@ -62,7 +62,7 @@ function gigaChatPlugin(): Plugin {
   return {
     name: 'gigachat-socratic-api',
     configureServer(server) {
-      server.middlewares.use('/api/socratic-chat', async (req, res) => {
+      server.middlewares.use('/socratic-llm/chat', async (req, res) => {
         if (req.method !== 'POST') {
           res.statusCode = 405;
           res.end(JSON.stringify({ ok: false, error: 'Method not allowed' }));
@@ -128,13 +128,21 @@ function gigaChatPlugin(): Plugin {
               verifiedStepsCount = 0,
               planStep = 2,
               lessonPlan = [],
+              taskArray,
+              taskTarget,
+              currentConcept,
               history = [],
               studentMessage = '',
             } = payload;
 
+            const arrayDesc = Array.isArray(taskArray)
+              ? `[${taskArray.join(', ')}]`
+              : '[2, 5, 8, 12, 17, 23, 31]';
+            const targetDesc = taskTarget !== undefined && taskTarget !== null ? String(taskTarget) : '17';
+
             const topicContext =
               topic === 'binary_search'
-                ? 'Тема: Бинарный поиск в отсортированном массиве [2, 5, 8, 12, 17, 23, 31], ищем 17.'
+                ? `Тема: Бинарный поиск в отсортированном массиве ${arrayDesc}, ищем цель ${targetDesc}.${currentConcept ? ` Текущий навык: ${currentConcept}.` : ''}`
                 : 'Тема: Вычисление предела lim(x→2) (x²−4)/(x−2) строго БЕЗ правила Лопиталя и производных.';
 
             const planText = Array.isArray(lessonPlan) && lessonPlan.length

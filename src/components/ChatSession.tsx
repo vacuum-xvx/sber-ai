@@ -30,6 +30,14 @@ import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { SolarIcon } from './SolarIcon';
 import { IfiAvatar } from './IfiAvatar';
 import { RichMessageContent } from './RichMessageContent';
+import {
+  createInitialSessionState,
+  LESSON_PLANS,
+  runOutputFirewall,
+  runSocraticTurn,
+  SocraticSessionState,
+  STRICT_POLICY,
+} from '../engine/socraticEngine';
 
 const SESSION_STORAGE_KEY = 'aporia_session_id';
 const MAX_ATTACHMENT_CHARS = 3500;
@@ -113,6 +121,9 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   const [isCreatingNew, setIsCreatingNew] = useState<boolean>(false);
   const [isTyping, setIsTyping] = useState<boolean>(false);
   const [celebrateTutor, setCelebrateTutor] = useState<boolean>(false);
+  const [localEngineState, setLocalEngineState] = useState<SocraticSessionState>(() =>
+    createInitialSessionState('binary_search')
+  );
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [infoBanner, setInfoBanner] = useState<string | null>(null);
@@ -285,7 +296,71 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       const { data, etag: nextEtag } = response;
       const progressed = data.progress.completed > prevCompleted;
       const justCompleted = data.status === 'completed';
-      const isBreakthrough = progressed || justCompleted;
+
+      // Enrich reply with live GigaChat + local Socratic Engine so tutor never gets stuck on static H5 prompts
+      const localTurn = runSocraticTurn(normalizedText, localEngineState);
+      setLocalEngineState(localTurn.nextState);
+
+      let smartReply = data.reply;
+      const isSpecialGuard =
+        data.security.redirected ||
+        localTurn.trace.firewallStatus === 'injection' ||
+        localTurn.trace.firewallStatus === 'offtopic' ||
+        localTurn.trace.firewallStatus === 'answer_extraction';
+
+      if (isSpecialGuard && !data.security.redirected) {
+        smartReply = localTurn.reply;
+      } else if (!data.security.redirected) {
+        try {
+          const gigaResp = await fetch('/socratic-llm/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              topic: isBinarySearch ? 'binary_search' : 'limit_no_lhopital',
+              hintLevel: data.hint_level,
+              phase: data.status === 'completed' ? 'completed' : 'learning',
+              consecutiveNoProgress: localTurn.nextState.consecutiveNoProgress,
+              verifiedStepsCount: data.progress.completed,
+              planStep: Math.min(5, Math.max(1, data.progress.completed + 1)),
+              lessonPlan: LESSON_PLANS[isBinarySearch ? 'binary_search' : 'limit_no_lhopital'],
+              taskArray: session.task.array,
+              taskTarget: session.task.target,
+              currentConcept: data.current_concept,
+              history: [...messages, studentMsg],
+              studentMessage: normalizedText,
+            }),
+          });
+          if (gigaResp.ok) {
+            const gigaData = await gigaResp.json();
+            if (gigaData?.ok && typeof gigaData.reply === 'string') {
+              const checked = runOutputFirewall(
+                { id: `gigachat.${Date.now()}`, text: gigaData.reply },
+                localTurn.nextState.questionHistory,
+                STRICT_POLICY,
+                localTurn.nextState.replyHistory
+              );
+              if (checked.passed) {
+                smartReply = checked.finalReply;
+                localTurn.nextState.replyHistory.push(smartReply);
+              } else {
+                smartReply = localTurn.reply;
+              }
+            } else {
+              smartReply = localTurn.reply;
+            }
+          } else {
+            smartReply = localTurn.reply;
+          }
+        } catch {
+          smartReply = localTurn.reply;
+        }
+      }
+
+      const modelPraises =
+        /^(верно|правильно|именно\s+так|точно|молодец|отлично|в\s+точку|блестяще|превосходно|супер|отличный\s+ход)/i.test(
+          smartReply.trim()
+        );
+      const isBreakthrough = progressed || justCompleted || modelPraises;
 
       const updatedSession: SessionResponse = {
         ...session,
@@ -309,7 +384,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       const tutorMsg: Message = {
         id: data.message_id,
         sender: 'tutor',
-        text: data.reply,
+        text: smartReply,
         timestamp: formatTime(),
         isUnderstandingBreakthrough: isBreakthrough,
         securityRedirected: data.security.redirected,
