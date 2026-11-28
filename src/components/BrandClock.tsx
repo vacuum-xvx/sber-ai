@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import './BrandClock.css';
 
-const dialMarks = Array.from({ length: 12 }, (_, index) => index);
+const dialMarks = [0, 90, 180, 270];
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
 const preciseTimeFormat = new Intl.DateTimeFormat('ru-RU', {
   hour: '2-digit',
@@ -43,9 +43,9 @@ export function BrandClock() {
     <time className="brand-clock" dateTime={preciseTimeFormat.format(now)} title={`Местное время · ${timeFormat.format(now)}`}>
       <span className="sr-only">Местное время {timeFormat.format(now)}</span>
       <span className="brand-clock__dial" aria-hidden="true">
-        {dialMarks.map((mark) => (
-          <span className="brand-clock__mark" data-cardinal={mark % 3 === 0} key={mark}
-            style={{ transform: `rotate(${mark * 30}deg)` }} />
+        {dialMarks.map((angle) => (
+          <span className="brand-clock__mark" key={angle}
+            style={{ transform: `rotate(${angle}deg)` }} />
         ))}
         {hands.map(({ name, angle }) => (
           <span className={`brand-clock__sweep brand-clock__sweep--${name}`} key={name}>

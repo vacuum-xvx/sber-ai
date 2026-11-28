@@ -1,30 +1,26 @@
 .brand-clock {
-  --clock-rim: #21a038;
-  --clock-arc: #00c48c;
-  --clock-face: #f2fbf4;
+  --clock-accent: #21a038;
+  --clock-border: #c7ddcd;
   --clock-ink: #12461d;
-  --clock-tick: #86b798;
-  position: relative;
+  --clock-tick: #72947c;
   display: grid;
   flex: none;
   place-items: stretch;
   inline-size: 2.75rem;
   block-size: 2.75rem;
-  padding: 1px;
+  border: 1px solid var(--clock-border);
   border-radius: 50%;
-  background: conic-gradient(from 45deg, var(--clock-rim), var(--clock-arc), var(--clock-rim));
 }
 
 .dark .brand-clock {
-  --clock-face: #183124;
+  --clock-accent: #8fe0a5;
+  --clock-border: #3e5d47;
   --clock-ink: #eaf7ee;
-  --clock-tick: #82a88e;
+  --clock-tick: #9ab3a1;
 }
 
 .brand-clock__dial {
   position: relative;
-  border-radius: inherit;
-  background: var(--clock-face);
 }
 
 .brand-clock__mark,
@@ -44,16 +40,10 @@
 }
 
 .brand-clock__mark::before {
-  top: 9%;
+  top: 11%;
   width: 1px;
-  height: 7%;
+  height: 8%;
   background: var(--clock-tick);
-}
-
-.brand-clock__mark[data-cardinal='true']::before {
-  width: 2px;
-  height: 10%;
-  background: var(--clock-ink);
 }
 
 .brand-clock__hand::before {
@@ -65,24 +55,24 @@
 
 .brand-clock__hand--hour::before {
   height: 22%;
-  width: 3px;
+  width: 2px;
 }
 
 .brand-clock__hand--second::before {
-  bottom: 40%;
-  height: 46%;
+  bottom: 46%;
+  height: 38%;
   width: 1px;
-  background: var(--clock-rim);
+  background: var(--clock-accent);
 }
 
 .brand-clock__pin {
   position: absolute;
   inset: 50% auto auto 50%;
-  width: 5px;
-  height: 5px;
+  width: 3px;
+  height: 3px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: var(--clock-rim);
+  background: var(--clock-ink);
 }
 
 @media (max-width: 639px) {
