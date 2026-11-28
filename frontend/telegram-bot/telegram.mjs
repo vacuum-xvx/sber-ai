@@ -43,10 +43,16 @@ export function createTelegramApi(token) {
 
 export async function registerTelegramCommands(call) {
   const scope = { type: "all_private_chats" };
-  const back = { command: "back", description: "Назад к выбору предмета" };
+  const navigation = [
+    { command: "back", description: "Назад к выбору предмета" },
+    { command: "continue", description: "Продолжить текущую задачу" },
+    { command: "reset", description: "Новая задача" },
+  ];
   const commands = await call("getMyCommands", { scope });
-  if (commands.some(({ command, description }) => command === back.command && description === back.description)) return;
-  await call("setMyCommands", { scope, commands: [back, ...commands.filter(({ command }) => command !== back.command)] });
+  if (navigation.every(({ command, description }, index) =>
+    commands[index]?.command === command && commands[index].description === description)) return;
+  const otherCommands = commands.filter(({ command }) => !navigation.some((item) => item.command === command));
+  await call("setMyCommands", { scope, commands: [...navigation, ...otherCommands] });
 }
 
 const newTaskButton = "↻ Новая задача";
@@ -95,9 +101,9 @@ function readUpdate(update, subjectMenu) {
 
 function keyboardFor(input, session) {
   const [command] = input.trim().toLowerCase().split(/[@\s]+/u);
-  return command === "/topics" || session?.completed || !(session?.subject || session?.task || session?.sharedId)
-    ? subjectKeyboard
-    : removeKeyboard;
+  const opensMenu = command === "/start" || command === "/topics";
+  const inDiscussion = !session?.completed && (session?.subject || session?.task || session?.sharedId);
+  return opensMenu || !inDiscussion ? subjectKeyboard : removeKeyboard;
 }
 
 async function acknowledge(call, callbackId) {

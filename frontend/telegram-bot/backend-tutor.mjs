@@ -26,10 +26,12 @@ export function createBackendTutor(api, localTurn) {
   return async (session, input, event) => {
     const text = input.trim();
     const [command, subject] = text.split(/[@\s]+/u);
-    if (command === "/topics" && (session?.task || session?.sharedId) && !session.completed) {
+    if (["/start", "/topics"].includes(command) && (session?.task || session?.sharedId) && !session.completed) {
       return { session, text: "Выбери предмет или отправь /continue, чтобы продолжить текущую задачу." };
     }
-    if (command === "/topics") return localTurn(session, text);
+    if (command === "/topics" || (command === "/start" && session)) {
+      return localTurn(session, "/topics");
+    }
     if (command === "/reset" || (command === "/subject" && subject !== "cs")) {
       return localTurn(session?.sharedId ? undefined : session, input);
     }
@@ -40,7 +42,7 @@ export function createBackendTutor(api, localTurn) {
         text: `${describeTask(snapshot)}\n\n${snapshot.first_message.reply}`,
       };
     }
-    const resume = ["/start", "/continue", "/help", "/subject"].includes(command);
+    const resume = ["/continue", "/help", "/subject"].includes(command);
     if (!session?.sharedId) {
       if (session?.task && resume && command !== "/subject") {
         if (session.completed) return { session, text: complete };

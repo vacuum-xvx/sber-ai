@@ -202,7 +202,7 @@ test("смена предмета сбрасывает задачу и вклю�
   assert.equal(step.session.subject, "physics");
 });
 
-test("Telegram регистрирует «Назад» в меню личных чатов и сохраняет существующие команды", async () => {
+test("Telegram регистрирует навигацию в меню личных чатов и сохраняет существующие команды", async () => {
   const scope = { type: "all_private_chats" };
   const hint = { command: "hint", description: "Подсказка" };
   const back = { command: "back", description: "Назад к выбору предмета" };
@@ -217,7 +217,8 @@ test("Telegram регистрирует «Назад» в меню личных 
   };
   await registerTelegramCommands(call);
   await registerTelegramCommands(call);
-  assert.deepEqual(commands, [back, hint]);
+  assert.deepEqual(commands.map(({ command }) => command), ["back", "continue", "reset", "hint"]);
+  assert.deepEqual(commands[0], back);
   assert.equal(writes, 1);
 });
 
@@ -231,14 +232,16 @@ test("Telegram подтверждает кнопки, удаляет их соо
     { update_id: 3, message: { chat: privateChat, message_id: 42, text: "Что за пифагоровы штаны" } },
     { update_id: 4, message: { chat: privateChat, message_id: 43, text: "/back@SBER_tutorbot" } },
     { update_id: 5, message: { chat: privateChat, message_id: 44, text: "/continue" } },
-    { update_id: 6, message: { chat: privateChat, message_id: 45, text: "↻ Новая задача" } },
+    { update_id: 6, message: { chat: privateChat, message_id: 45, text: "/start" } },
+    { update_id: 7, message: { chat: privateChat, message_id: 46, text: "/continue" } },
+    { update_id: 8, message: { chat: privateChat, message_id: 47, text: "↻ Новая задача" } },
   ];
   const stop = new Error("Конец имитации");
   let deletions = 0;
   const call = async (method, params) => {
     if (method === "getUpdates") {
       assert.deepEqual(params.allowed_updates, ["message", "callback_query"]);
-      if (params.offset === 7) throw stop;
+      if (params.offset === 9) throw stop;
       return updates.filter(({ update_id }) => update_id >= params.offset);
     }
     methods.push([method, params]);
@@ -263,7 +266,7 @@ test("Telegram подтверждает кнопки, удаляет их соо
 
   assert.deepEqual(methods.map(([method]) => method), [
     "sendMessage", "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "deleteMessage", "deleteMessage",
-    "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "deleteMessage",
+    "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "sendMessage", "sendMessage", "deleteMessage",
   ]);
   assert.deepEqual(methods[0][1].reply_markup.keyboard.flat(), [
     "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача",
@@ -283,8 +286,10 @@ test("Telegram подтверждает кнопки, удаляет их соо
   assert.deepEqual(methods[8][1], { chat_id: 10, message_id: 43 });
   assert.match(methods[9][1].text, /Продолжим.*[\s\S]+теореме Пифагора/u);
   assert.deepEqual(methods[9][1].reply_markup, { remove_keyboard: true });
-  assert.deepEqual(methods[10][1].reply_markup, methods[0][1].reply_markup);
-  assert.deepEqual(methods[11][1], { chat_id: 10, message_id: 45 });
+  assert.deepEqual(methods[10][1], methods[7][1]);
+  assert.deepEqual(methods[11][1], methods[9][1]);
+  assert.deepEqual(methods[12][1].reply_markup, methods[0][1].reply_markup);
+  assert.deepEqual(methods[13][1], { chat_id: 10, message_id: 47 });
 });
 
 test("короткий ход использует один вызов отправки и сохраняет исходную реплику", async () => {
@@ -548,6 +553,7 @@ test("общий адаптер восстанавливает последни�
   const topics = await restored(initial.session, "/topics");
   assert.match(topics.text, /Выбери предмет/u);
   assert.deepEqual(topics.session, initial.session);
+  assert.deepEqual(await restored(initial.session, "/start"), topics);
   assert.match((await restored(initial.session, "Она меньше.")).text, /осталось проверить/u);
   api.post = async () => ({ status: "completed" });
   const solved = await restored(initial.session, "Моё обоснование.");
