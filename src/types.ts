@@ -1,3 +1,5 @@
+import type { Progress } from './api';
+
 export type TabType = 
   | 'session'
   | 'home'
@@ -17,7 +19,7 @@ export interface Message {
   securityRedirected?: boolean;
   hasVisualization?: boolean;
   codeSnippet?: string;
-  isUnderstandingBreakthrough?: boolean;
+  confirmedProgress?: Progress;
 }
 
 export interface TaskItem {
