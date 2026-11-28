@@ -155,14 +155,15 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
 
       {/* GitHub-style Activity Section (Realistic Organic Distribution) */}
       <div className="space-y-2">
-        {/* Row above card: Contributions title */}
+        {/* Row above card: Contributions title & Fiery Amber-Orange Gradient Streak Pill */}
         <div className="px-1 flex items-center justify-between">
           <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
             384 выполненных задания за последний год
           </span>
-          <span className="text-xs text-[#21A038] font-bold bg-[#EAF7EE] dark:bg-[#153422] px-2.5 py-0.5 rounded-full border border-[#21A038]/20">
-            14 дней стрик
-          </span>
+          <div className="flex items-center gap-1.5 text-xs font-bold bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-white px-3.5 py-1 rounded-full shadow-sm shadow-amber-500/25 border border-amber-300/50">
+            <SolarIcon name="flame-bold" className="w-3.5 h-3.5 text-white" />
+            <span>14 дней стрик</span>
+          </div>
         </div>
 
         {/* Main Grid: Stretched Card on left + Year selector column on right */}
@@ -200,11 +201,17 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
                           'bg-[#21A038] dark:bg-[#21A038]',
                         ];
 
+                        const isStreakDay = wIdx >= 51;
+                        // Glowing fiery amber-gold gradient for active streak days!
+                        const squareColor = isStreakDay 
+                          ? 'bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 border border-amber-200/90 shadow-[0_0_6px_rgba(245,158,11,0.55)] scale-105' 
+                          : colors[intensity];
+
                         return (
                           <div
                             key={dIdx}
-                            className={`w-full aspect-square rounded-[2px] sm:rounded-[2.5px] ${colors[intensity]} hover:ring-1 hover:ring-black/50 dark:hover:ring-white transition-all cursor-pointer`}
-                            title={`Неделя ${wIdx + 1}, день ${dIdx + 1}: ${intensity * 3} выполненных заданий`}
+                            className={`w-full aspect-square rounded-[2px] sm:rounded-[2.5px] ${squareColor} hover:ring-1 hover:ring-black/50 dark:hover:ring-white transition-all cursor-pointer`}
+                            title={`Неделя ${wIdx + 1}, день ${dIdx + 1}: ${intensity * 3} выполненных заданий ${isStreakDay ? '(Активный стрик)' : ''}`}
                           />
                         );
                       })}

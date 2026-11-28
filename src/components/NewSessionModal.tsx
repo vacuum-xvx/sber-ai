@@ -215,7 +215,7 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
                     <SolarIcon name="compass-bold" className="w-4 h-4" />
                   </div>
                   <div className="font-semibold text-xs text-gray-900 dark:text-white pr-6">
-                    Сократический диалог (Рекомендуется)
+                    Сократический диалог
                   </div>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
                     Тьютор задает наводящие вопросы и помогает дойти до мысли самому
