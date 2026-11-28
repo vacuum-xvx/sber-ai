@@ -7,15 +7,19 @@ interface IfiAvatarProps {
   isHappyTrigger?: boolean;
 }
 
+interface Particle {
+  id: number;
+  icon: 'heart' | 'star';
+  direction: 'far-left' | 'mid-left' | 'mid-right' | 'far-right';
+}
+
 export const IfiAvatar: React.FC<IfiAvatarProps> = ({
   className = '',
   size = 'md',
   isHappyTrigger = false,
 }) => {
   const [isBlushing, setIsBlushing] = useState(false);
-  const [particles, setParticles] = useState<
-    { id: number; icon: 'heart' | 'star'; x: number; delay: number }[]
-  >([]);
+  const [particles, setParticles] = useState<Particle[]>([]);
 
   const sizeClasses = {
     sm: 'w-8 h-8',
@@ -28,11 +32,12 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
     setIsBlushing(true);
 
     const newId = Date.now();
-    // 3 distinct vector floating Solar icons with staggered offsets
-    const newParticles = [
-      { id: newId + 1, icon: 'heart' as const, x: -14, delay: 0 },
-      { id: newId + 2, icon: 'star' as const, x: 2, delay: 100 },
-      { id: newId + 3, icon: 'heart' as const, x: 16, delay: 200 },
+    // 4 distinct particles distributed along the circular arc of the head (symmetric, shifted leftwards)
+    const newParticles: Particle[] = [
+      { id: newId + 1, icon: 'heart', direction: 'far-left' },
+      { id: newId + 2, icon: 'star', direction: 'mid-left' },
+      { id: newId + 3, icon: 'star', direction: 'mid-right' },
+      { id: newId + 4, icon: 'heart', direction: 'far-right' },
     ];
     setParticles((prev) => [...prev, ...newParticles]);
 
@@ -58,29 +63,39 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
 
   return (
     <div className="relative inline-block select-none">
-      {/* Floating Solar Vector Icons on Reaction (High contrast, drop-shadow, no emoji blend!) */}
-      {particles.map((p) => (
-        <span
-          key={p.id}
-          className="absolute -top-3 left-1/2 pointer-events-none animate-float-up z-20"
-          style={{
-            transform: `translateX(${p.x}px)`,
-            animationDelay: `${p.delay}ms`,
-          }}
-        >
-          {p.icon === 'heart' ? (
-            <SolarIcon
-              name="heart-bold"
-              className="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_2px_4px_rgba(244,63,94,0.4)]"
-            />
-          ) : (
-            <SolarIcon
-              name="stars-minimalistic-bold"
-              className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_2px_4px_rgba(251,191,36,0.5)]"
-            />
-          )}
-        </span>
-      ))}
+      {/* 
+        Particles Distributed Evenly Along the Circular Arc of the Head:
+        Symmetrically fanning out left and right
+      */}
+      {particles.map((p) => {
+        const animClass =
+          p.direction === 'far-left'
+            ? 'animate-burst-far-left'
+            : p.direction === 'mid-left'
+            ? 'animate-burst-mid-left'
+            : p.direction === 'mid-right'
+            ? 'animate-burst-mid-right'
+            : 'animate-burst-far-right';
+
+        return (
+          <span
+            key={p.id}
+            className={`absolute -top-2 left-1/2 pointer-events-none z-20 ${animClass}`}
+          >
+            {p.icon === 'heart' ? (
+              <SolarIcon
+                name="heart-bold"
+                className="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_2px_4px_rgba(244,63,94,0.4)]"
+              />
+            ) : (
+              <SolarIcon
+                name="star-bold"
+                className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_2px_4px_rgba(251,191,36,0.5)]"
+              />
+            )}
+          </span>
+        );
+      })}
 
       {/* Main Avatar Button with Sber Green Ring */}
       <button
@@ -101,23 +116,22 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
         />
 
         {/* 
-          Two Separate, Delicate Blush Spots Under the Eyes (Shifted right as requested):
-          - Eyes are at X=37.6% and X=68.3%, Y=67%
-          - Left cheek blush: X=29%, Y=75% (directly under left eye)
-          - Right cheek blush: X=67%, Y=75% (directly under right eye)
+          Two Separate, Delicate Blush Spots Under the Eyes (Shifted slightly left to center under eyes):
+          - Left cheek blush: X=27%, Y=75%
+          - Right cheek blush: X=65%, Y=75%
           - Center (mouth and nose) is completely clear!
         */}
         {isBlushing && (
           <div className="absolute inset-0 pointer-events-none z-10">
-            {/* Left cheek blush — shifted right to sit right under left eye */}
+            {/* Left cheek blush */}
             <div 
-              className="absolute w-2 h-1 rounded-full bg-rose-400/55 blur-[0.4px] animate-pulse"
-              style={{ top: '75%', left: '29%' }}
+              className="absolute w-2 h-1 rounded-full bg-rose-400/50 blur-[0.4px] animate-pulse"
+              style={{ top: '75%', left: '27%' }}
             />
-            {/* Right cheek blush — shifted right to sit right under right eye */}
+            {/* Right cheek blush */}
             <div 
-              className="absolute w-2 h-1 rounded-full bg-rose-400/55 blur-[0.4px] animate-pulse"
-              style={{ top: '75%', left: '67%' }}
+              className="absolute w-2 h-1 rounded-full bg-rose-400/50 blur-[0.4px] animate-pulse"
+              style={{ top: '75%', left: '65%' }}
             />
           </div>
         )}

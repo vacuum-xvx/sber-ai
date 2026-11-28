@@ -1,68 +1,86 @@
 import React, { useState } from 'react';
 import { ChevronDown, CheckCircle2, Circle } from 'lucide-react';
+import { PublicConcept } from '../api';
 import { SolarIcon } from './SolarIcon';
 
 interface HeaderProps {
   title: string;
+  navigationToggle?: React.ReactNode;
   badgeNode?: React.ReactNode;
   totalSteps?: number;
   currentStep?: number;
+  concepts?: PublicConcept[];
+  currentConcept?: string | null;
+  hintLevel?: number;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
 }
 
-const sessionStepsDetails = [
-  { step: 1, title: 'Анализ условия и свойство отсортированности', done: true },
-  { step: 2, title: 'Нахождение середины массива и сравнение', done: true, current: true },
-  { step: 3, title: 'Сдвиг границ (L = mid + 1 или R = mid - 1)', done: false },
-  { step: 4, title: 'Базовый случай выхода из цикла (L > R)', done: false },
-  { step: 5, title: 'Реализация на Python и сложность O(log N)', done: false },
-];
-
 export const Header: React.FC<HeaderProps> = ({
   title,
+  navigationToggle,
   badgeNode,
-  totalSteps = 5,
-  currentStep = 2,
+  totalSteps = 7,
+  currentStep = 0,
+  concepts,
+  currentConcept,
+  hintLevel = 0,
   isDarkMode,
   onToggleDarkMode,
 }) => {
   const [showProgressMenu, setShowProgressMenu] = useState(false);
 
+  const normalizedConcepts: PublicConcept[] =
+    concepts && concepts.length > 0
+      ? [...concepts].sort((a, b) => a.slot - b.slot)
+      : Array.from({ length: totalSteps }, (_, idx) => ({
+          slot: idx + 1,
+          concept_id: null,
+          label: `Навык ${idx + 1}`,
+          status: 'unknown',
+        }));
+
+  const safePercent =
+    totalSteps > 0 ? Math.round((Math.min(currentStep, totalSteps) / totalSteps) * 100) : 0;
+
   return (
-    <header className="h-16 border-b border-gray-100 dark:border-[#262C36] bg-white dark:bg-[#12161D] px-6 flex items-center justify-between relative select-none">
+    <header className="h-16 shrink-0 border-b border-gray-100 dark:border-[#262C36] bg-white dark:bg-[#12161D] px-3 sm:px-6 flex items-center justify-between relative select-none">
       {/* Left: Badge + Lesson Title */}
-      <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-mono font-bold text-sm">
+      <div className="flex items-center gap-3 min-w-0">
+        {navigationToggle}
+        <div className="w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-mono font-bold text-sm flex-shrink-0">
           {badgeNode || '</>'}
         </div>
-        <h1 className="font-display font-bold text-xl text-gray-900 dark:text-gray-100">
+        <h1 className="font-display font-bold text-lg sm:text-xl text-gray-900 dark:text-gray-100 truncate">
           {title}
         </h1>
       </div>
 
       {/* Right: Progress Segmented Bar & Controls */}
-      <div className="flex items-center gap-5">
-        {/* Step Progress Container */}
+      <div className="flex items-center gap-4 sm:gap-5">
         <div className="relative">
           <div className="flex items-center gap-3">
-            {/* Clickable Progress Label */}
             <button
+              type="button"
               onClick={() => setShowProgressMenu(!showProgressMenu)}
               className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-[#21A038] transition-colors cursor-pointer"
             >
-              <span>Прогресс занятия</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showProgressMenu ? 'rotate-180' : ''}`} />
+              <span className="hidden md:inline">Прогресс занятия</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${
+                  showProgressMenu ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
-            {/* Segmented capsules (2 of 5 green) */}
-            <div className="flex items-center gap-1.5">
+            {/* Segmented capsules (7 skills) */}
+            <div className="hidden sm:flex items-center gap-1">
               {Array.from({ length: totalSteps }).map((_, index) => {
                 const isCompleted = index < currentStep;
                 return (
                   <div
                     key={index}
-                    className={`h-2 w-10 rounded-full transition-all duration-300 ${
+                    className={`h-2 w-6 lg:w-7 rounded-full transition-all duration-300 ${
                       isCompleted
                         ? 'bg-[#21A038]'
                         : 'bg-gray-200 dark:bg-gray-800'
@@ -72,65 +90,77 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
-            {/* Text Indicator without emojis */}
             <span className="text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
               {currentStep} из {totalSteps} шагов
             </span>
           </div>
 
-          {/* Progress Breakdown Dropdown */}
+          {/* Live 7-Concept Breakdown Dropdown */}
           {showProgressMenu && (
             <div className="absolute right-0 top-10 w-80 bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] rounded-2xl shadow-xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-gray-800 mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                  План занятия
+                  Карта навыков сессии
                 </span>
                 <span className="text-xs font-semibold text-[#21A038]">
-                  {Math.round((currentStep / totalSteps) * 100)}% пройдено
+                  {safePercent}% освоено
                 </span>
               </div>
 
-              <div className="space-y-2.5">
-                {sessionStepsDetails.map((item) => (
-                  <div
-                    key={item.step}
-                    className={`flex items-start gap-2.5 p-2 rounded-xl text-xs transition-colors ${
-                      item.current
-                        ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] font-semibold'
-                        : item.done
-                        ? 'text-gray-800 dark:text-gray-300'
-                        : 'text-gray-400 dark:text-gray-500 opacity-75'
-                    }`}
-                  >
-                    <div className="mt-0.5">
-                      {item.done ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
-                      ) : (
-                        <Circle className="w-3.5 h-3.5 text-gray-300 dark:border-gray-600" />
-                      )}
+              <div className="space-y-2">
+                {normalizedConcepts.map((item) => {
+                  const isVerified = item.status === 'verified';
+                  const isCurrent =
+                    currentConcept !== null &&
+                    currentConcept !== undefined &&
+                    item.concept_id === currentConcept;
+
+                  return (
+                    <div
+                      key={item.slot}
+                      className={`flex items-start gap-2.5 p-2 rounded-xl text-xs transition-colors ${
+                        isVerified
+                          ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] font-semibold'
+                          : isCurrent
+                          ? 'bg-gray-50 dark:bg-gray-800/80 text-gray-900 dark:text-gray-100 font-medium border border-[#21A038]/30'
+                          : 'text-gray-500 dark:text-gray-400'
+                      }`}
+                    >
+                      <div className="mt-0.5">
+                        {isVerified ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5 text-gray-300 dark:text-gray-600" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="truncate">
+                          {item.slot}. {item.label}
+                        </div>
+                        {isCurrent && !isVerified && (
+                          <span className="inline-block mt-0.5 text-[10px] uppercase font-bold text-[#21A038]">
+                            Текущий фокус
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <div>Шаг {item.step}: {item.title}</div>
-                      {item.current && (
-                        <span className="inline-block mt-0.5 text-[10px] uppercase font-bold text-[#21A038]">
-                          Текущий этап
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[11px] text-gray-400">
-                <span>Индивидуальный темп</span>
-                <span className="text-[#21A038] font-medium">Шаг 2 из 5</span>
+                <span>Уровень подсказки: H{hintLevel}</span>
+                <span className="text-[#21A038] font-medium">
+                  {currentStep} из {totalSteps}
+                </span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Dark/Light mode switcher with Solar Icons */}
+        {/* Dark/Light mode switcher */}
         <button
+          type="button"
           onClick={onToggleDarkMode}
           className="p-2 rounded-xl text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           title={isDarkMode ? 'Включить светлую тему' : 'Включить тёмную тему (Nova Dark)'}

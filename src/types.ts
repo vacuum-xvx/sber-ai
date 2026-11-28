@@ -5,7 +5,8 @@ export type TabType =
   | 'library'
   | 'discipline_math'
   | 'discipline_physics'
-  | 'discipline_cs';
+  | 'discipline_cs'
+  | 'profile';
 
 export interface Message {
   id: string;
@@ -13,6 +14,7 @@ export interface Message {
   text: string;
   timestamp: string;
   read?: boolean;
+  securityRedirected?: boolean;
   hasVisualization?: boolean;
   codeSnippet?: string;
   isUnderstandingBreakthrough?: boolean;

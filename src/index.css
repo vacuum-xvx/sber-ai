@@ -1,10 +1,15 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
     font-family: 'Golos Text', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -80,11 +85,29 @@
   100% { transform: scale(1.08) rotate(0deg); }
 }
 
-@keyframes float-up {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.6); }
-  30% { opacity: 1; transform: translate(-50%, -10px) scale(1.25); }
-  70% { opacity: 0.9; transform: translate(-50%, -20px) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%, -32px) scale(0.8); }
+/* Multi-directional particle burst animations (perfect 18px radial spacing, zero overlap!) */
+@keyframes burst-far-left {
+  0% { opacity: 0; transform: translate(-27px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(-30px, -10px) scale(1.15) rotate(-20deg); }
+  100% { opacity: 0; transform: translate(-36px, -24px) scale(0.7) rotate(-35deg); }
+}
+
+@keyframes burst-mid-left {
+  0% { opacity: 0; transform: translate(-9px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(-10px, -22px) scale(1.2) rotate(-6deg); }
+  100% { opacity: 0; transform: translate(-12px, -34px) scale(0.75) rotate(-12deg); }
+}
+
+@keyframes burst-mid-right {
+  0% { opacity: 0; transform: translate(9px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(10px, -22px) scale(1.2) rotate(6deg); }
+  100% { opacity: 0; transform: translate(12px, -34px) scale(0.75) rotate(12deg); }
+}
+
+@keyframes burst-far-right {
+  0% { opacity: 0; transform: translate(27px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(30px, -10px) scale(1.15) rotate(20deg); }
+  100% { opacity: 0; transform: translate(36px, -24px) scale(0.7) rotate(35deg); }
 }
 
 .animate-ear-wiggle-pro {
@@ -92,6 +115,18 @@
   animation: ear-wiggle-pro 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.animate-float-up {
-  animation: float-up 1.4s ease-out forwards;
+.animate-burst-far-left {
+  animation: burst-far-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.animate-burst-mid-left {
+  animation: burst-mid-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.animate-burst-mid-right {
+  animation: burst-mid-right 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.animate-burst-far-right {
+  animation: burst-far-right 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }

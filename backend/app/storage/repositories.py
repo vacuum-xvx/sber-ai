@@ -10,7 +10,7 @@ from typing import Any, Literal, cast
 from uuid import UUID
 
 import asyncpg
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -142,6 +142,7 @@ class SessionRepository:
         state: SessionState,
         first_message_id: UUID,
         first_message_reply: str,
+        owner_id: UUID | None = None,
     ) -> StoredSession:
         persisted_state = state.model_copy(update={"revision": 0})
         state_snapshot = persisted_state.model_dump(mode="json")
@@ -151,6 +152,7 @@ class SessionRepository:
             async with self._session_factory() as db, db.begin():
                 session_record = SessionRecord(
                     session_id=persisted_state.session_id,
+                    owner_id=owner_id,
                     task_id=persisted_state.task_id,
                     status=persisted_state.status.value,
                     current_concept=persisted_state.current_concept.value,
@@ -184,6 +186,22 @@ class SessionRepository:
             created_at=now,
             updated_at=now,
         )
+
+    async def require_access(
+        self, session_id: UUID, user_id: UUID | None, *, allow_guest: bool
+    ) -> None:
+        if user_id is None and not allow_guest:
+            raise SessionNotFoundError(session_id)
+        owner_filter = SessionRecord.owner_id == user_id
+        if allow_guest and user_id is not None:
+            owner_filter = or_(owner_filter, SessionRecord.owner_id.is_(None))
+        statement = select(SessionRecord.session_id).where(
+            SessionRecord.session_id == session_id, owner_filter,
+        )
+        with _translate_db_errors():
+            async with self._session_factory() as db:
+                if await db.scalar(statement) is None:
+                    raise SessionNotFoundError(session_id)
 
     async def get_session(self, session_id: UUID) -> StoredSession:
         with _translate_db_errors():

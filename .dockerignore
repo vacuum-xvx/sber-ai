@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.*
+node_modules
+dist
+backend
+frontend
+evaluation
+docs
+*.pdf

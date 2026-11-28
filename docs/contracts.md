@@ -32,6 +32,10 @@ Evidence IDs ссылаются на серверные UUID сообщений 
 | Метод и путь | Запрос | Ответ |
 | --- | --- | --- |
 | GET /api/health | — | 200 HealthResponse, liveness |
+| GET /api/auth/{provider}/start | `sber` или `telegram` | 302 на страницу входа провайдера, cookie попытки |
+| GET /api/auth/{provider}/callback | `state` и `code` от провайдера | 303 на `AUTH_SUCCESS_URL`, cookie сессии входа |
+| GET /api/auth/me | Cookie сессии входа | 200 CurrentUserResponse с `user_id` (UUID) и `provider` |
+| POST /api/auth/logout | Cookie сессии входа, разрешённый `Origin` | 204, отзыв сессии и удаление cookie |
 | POST /api/sessions | CreateSessionRequest, тело можно опустить | 201 SessionResponse, публичная задача и первый безопасный вопрос |
 | GET /api/sessions/{session_id} | UUID | 200 SessionResponse, публичный снимок |
 | POST /api/sessions/{session_id}/messages | PostMessageRequest, необязательный If-Match | 200 MessageResponse |
@@ -65,6 +69,8 @@ Sprint 0 обслуживает /api/health. Остальные маршруты
 - Пара (session_id, client_message_id) уникальна. Повтор с тем же нормализованным текстом возвращает сохранённое тело и ETag. Проверка повтора предшествует проверкам If-Match и статуса. Тот же ключ с другим текстом даёт 409.
 - Скрытый навык отображается стабильным slot, меткой «Навык N» и concept_id=null. Для скрытого текущего навыка current_concept=null. completed считает навыки со статусом verified.
 - Публичные DTO исключают эталонное решение, ожидаемые шаги, скрытые тесты, банк вопросов, оценки, сырой вывод LLM, промпты, инструкции и ключи. Публичное поле security содержит только redirected.
+- Начинай вход навигацией браузера на `/api/auth/{provider}/start`. Для `/me`, `/logout` и учебного API передавай `credentials: "include"` при запросах с другого origin того же сайта. Браузер отправит `Origin` автоматически. Для ручного запроса с cookie используй origin API или значение из `BACKEND_CORS_ORIGINS`.
+- При `AUTH_REQUIRED=true` все учебные маршруты требуют вход. Чужая, неизвестная или старая сессия без владельца возвращает `404`. При `AUTH_REQUIRED=false` гостевые сессии доступны по UUID, а сессии с владельцем доступны только ему.
 
 ## Ошибки Sprint 1
 
@@ -74,11 +80,35 @@ current_revision допускает null и применяется к конфл
 
 | HTTP | code | Условие |
 | --- | --- | --- |
-| 404 | session_not_found | Сессия неизвестна |
+| 401 | authentication_required | Для запроса нужна действующая сессия входа |
+| 401 | invalid_login | Ответ провайдера или попытка входа отклонены |
+| 403 | origin_forbidden | Отсутствует разрешённый Origin у POST с авторизацией или logout |
+| 404 | auth_provider_disabled | Провайдер входа не настроен |
+| 404 | session_not_found | Сессия отсутствует или недоступна пользователю |
 | 409 | idempotency_conflict | Повтор ключа с другим текстом |
 | 409 | revision_conflict | Конкурентное изменение без If-Match |
 | 409 | session_not_active | Новый ход в закрытой или приостановленной сессии |
 | 412 | revision_conflict | Не выполнен If-Match |
 | 422 | validation_error | Неверный UUID, JSON, входные поля, параметры или формат If-Match |
+| 502 | auth_provider_unavailable | Провайдер входа временно недоступен |
 | 503 | service_unavailable | Хранилище или обязательная зависимость недоступны |
 | 500 | internal_error | Непредвиденная серверная ошибка |
+
+## Личные курсы и разборы тем
+
+Все маршруты требуют cookie входа. POST дополнительно проверяет `Origin`. Публичные схемы определены в `backend/app/contracts/personal_learning.py`. Значения предмета: `math`, `physics`, `cs`.
+
+| Маршрут | Запрос | Ответ |
+| --- | --- | --- |
+| GET /api/courses | `subject` | Список курсов аккаунта по предмету |
+| POST /api/courses | `subject`, `title` | 201, курс с пустым планом |
+| POST /api/courses/{id}/plan | `topics`, `revision` | 200, сохранённый курс |
+| POST /api/courses/plan-drafts | `subject`, `title`, необязательные `goal` и `material` | 200, черновик `topics` |
+| GET /api/topic-dialogues | `subject` | Список разборов аккаунта по предмету |
+| POST /api/topic-dialogues | `subject`, `client_request_id`, название и/или вложение либо `course_topic` | 201, диалог с первым вопросом |
+| GET /api/topic-dialogues/{id} | — | 200, история диалога и ревизия |
+| POST /api/topic-dialogues/{id}/messages | `text`, `revision`, `client_request_id` | 200, обновлённая история и ревизия |
+
+Вложение `material` содержит MIME-тип `content_type` и стандартный Base64 в `data`. Принимается один файл размером до 10 МиБ в формате PDF, DOCX, TXT (UTF-8), JPEG или PNG. Ссылка `course_topic` содержит `course_id`, индекс темы с нуля и `revision` сохранённого плана. Диалог хранит название темы на момент создания и поддерживает до 100 ответов ученика.
+
+Несовпадение ревизий возвращает `409 revision_conflict`. Повтор запроса создания диалога или отправки сообщения с прежним UUID и теми же данными возвращает текущий снимок. Повтор с другими данными возвращает `409 idempotency_conflict`. Чужой курс или диалог возвращает `404 learning_not_found`.
