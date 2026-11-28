@@ -204,8 +204,9 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
                   <div className="p-2 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038] w-fit mb-2.5">
                     <SolarIcon name="compass-bold" className="w-4 h-4" />
                   </div>
-                  <div className="font-semibold text-xs text-gray-900 dark:text-white pr-6">
-                    Сократический диалог (Рекомендуется)
+                  <div className="flex items-center gap-1.5 font-semibold text-xs text-gray-900 dark:text-white pr-6">
+                    <span>Сократический диалог</span>
+                    <SolarIcon name="verified-check-bold" className="w-3.5 h-3.5 text-[#21A038]" />
                   </div>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
                     Тьютор задает наводящие вопросы и помогает дойти до мысли самому

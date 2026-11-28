@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
-import { TabType } from './types';
-import { initialUser } from './mockData';
+import { TabType, TaskItem } from './types';
+import { initialUser, tasksCatalog } from './mockData';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatSession } from './components/ChatSession';
@@ -18,6 +18,7 @@ export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<TabType>('session');
   const [user, setUser] = useState(initialUser);
+  const [tasks, setTasks] = useState<TaskItem[]>(tasksCatalog);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
 
@@ -42,25 +43,57 @@ export const App: React.FC = () => {
     setIsAuthenticated(false);
   };
 
-  // Derive header title and badge from current tab
+  const handleAddFileTasks = (fileName: string) => {
+    const base = fileName.replace(/\.[^.]+$/, '');
+    const shortFile = fileName.length > 14 ? fileName.slice(0, 11) + '…' : fileName;
+    const newTasks: TaskItem[] = [
+      {
+        id: 'custom-' + Date.now() + '-1',
+        title: `${base}: Теория и формулы`,
+        discipline: 'cs',
+        disciplineName: shortFile,
+        complexity: 'Базовый',
+        timeEstimate: '15 мин',
+        status: 'not_started',
+        progressPercent: 0,
+        tags: ['Конспект', base],
+        description: `Адаптивный разбор определений, извлеченных из документа ${fileName}.`,
+      },
+      {
+        id: 'custom-' + Date.now() + '-2',
+        title: `${base}: Практические алгоритмы`,
+        discipline: 'cs',
+        disciplineName: shortFile,
+        complexity: 'Средний',
+        timeEstimate: '25 мин',
+        status: 'not_started',
+        progressPercent: 0,
+        tags: ['Практика', base],
+        description: `Решение типовых задач и доказательство формул по материалам документа.`,
+      },
+    ];
+    setTasks((prev) => [...newTasks, ...prev]);
+  };
+
+  // Derive header title and badge from current tab (Clean context, NO sidebar repetitions!)
   const getHeaderMeta = () => {
     switch (currentTab) {
       case 'session':
         return { title: 'Бинарный поиск', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'home':
-        return { title: 'Главная', badge: <Home className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Обзор обучения', badge: <Home className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'progress':
-        return { title: 'Мой прогресс', badge: <BarChart2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Аналитика и дерево навыков', badge: <BarChart2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'library':
-        return { title: 'Библиотека задач', badge: <Bookmark className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Каталог заданий и тем', badge: <Bookmark className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'discipline_math':
-        return { title: 'Математика', badge: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span>, totalSteps: 5, currentStep: 2 };
+        return { title: 'Высшая математика', badge: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span>, totalSteps: 5, currentStep: 2 };
       case 'discipline_physics':
-        return { title: 'Физика', badge: <Atom className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Общая физика', badge: <Atom className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'discipline_cs':
-        return { title: 'Информатика', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Алгоритмы и структуры данных', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'profile':
-        return { title: 'Профиль и настройки', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Параметры аккаунта', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       default:
         return { title: 'Бинарный поиск', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
     }
@@ -110,8 +143,10 @@ export const App: React.FC = () => {
         )}
         {currentTab === 'library' && (
           <LibraryView
+            tasks={tasks}
             onSelectTab={setCurrentTab}
             onOpenNewSession={() => setIsNewSessionOpen(true)}
+            onAddFileTasks={handleAddFileTasks}
           />
         )}
         {currentTab === 'discipline_math' && (
