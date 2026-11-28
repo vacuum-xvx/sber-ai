@@ -86,6 +86,7 @@ test("Telegram polling изолирует чаты и сохраняет ход 
 test("GigaChat использует OAuth, кэширует токен и обновляет его при 401", async () => {
   const authorizations = [];
   let issued = 0;
+  let oauthSignal;
   const config = { GIGACHAT_CREDENTIALS: "dGVzdA==", GIGACHAT_MODEL: "test-model" };
   const provider = createGigaChatProvider(config, async (url, request) => {
     const path = new URL(url).pathname;
@@ -97,9 +98,11 @@ test("GigaChat использует OAuth, кэширует токен и обн
       assert.match(request.headers.RqUID, /^[a-f0-9-]{36}$/);
       assert.equal(request.body.get("scope"), "GIGACHAT_API_PERS");
       issued += 1;
+      oauthSignal = request.signal;
       return Response.json({ access_token: `fake-${issued}`, expires_at: Date.now() + 60_000 });
     }
     assert.equal(path, "/v1/chat/completions");
+    if ([0, 2].includes(authorizations.length)) assert.equal(request.signal, oauthSignal);
     assert.equal(JSON.parse(request.body).model, "test-model");
     authorizations.push(request.headers.Authorization);
     if (authorizations.length === 2) return new Response(null, { status: 401 });
@@ -271,6 +274,82 @@ test("короткий ход использует один вызов отпр�
   assert.equal(calls[0][1].reply_parameters.message_id, 20);
 });
 
+test("живой polling удаляет кнопку и отвечает другому чату, пока идёт предыдущая оценка", async () => {
+  const stop = new Error("Конец имитации");
+  const calls = [];
+  const offsets = [];
+  const chats = [];
+  let releaseSlow;
+  const slow = new Promise((resolve) => { releaseSlow = resolve; });
+  const update = (id, chatId, text) => ({
+    update_id: id,
+    message: { chat: { id: chatId, type: "private" }, message_id: id + 20, text },
+  });
+  const events = [
+    update(1, 10, "Долгий ответ"),
+    update(2, 10, "📐 Математика"),
+    update(3, 20, "Быстрый ответ"),
+  ];
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      offsets.push(params.offset);
+      if (params.offset === 4) throw stop;
+      if (offsets.length === 1) return [events[0]];
+      return events.filter(({ update_id }) => update_id >= params.offset);
+    }
+    calls.push([method, params]);
+    if (method === "sendMessage" && params.chat_id === 20) releaseSlow();
+    return { message_id: 90 };
+  }, {
+    concurrency: 2,
+    busyPollMs: 1,
+    thoughtAfter: 10_000,
+    subjectMenu: true,
+    turn: async (session, text) => {
+      chats.push([text, session]);
+      if (text === "Долгий ответ") {
+        await slow;
+        return { session: { finished: true }, text: "Первый разбор готов." };
+      }
+      return { session, text: "Следующий шаг?" };
+    },
+  }), (error) => error === stop);
+
+  assert.deepEqual(chats, [
+    ["Долгий ответ", undefined], ["Быстрый ответ", undefined], ["/subject math", { finished: true }],
+  ]);
+  assert.deepEqual(calls[0], ["deleteMessage", { chat_id: 10, message_id: 22 }]);
+  assert.equal(calls.filter(([method]) => method === "deleteMessage").length, 1);
+  assert.equal(offsets[0], 0);
+  assert.equal(offsets[1], 0);
+  assert.equal(offsets.at(-1), 4);
+});
+
+test("готовый ответ отправляется, пока Telegram ещё подтверждает фразу ожидания", async () => {
+  const stop = new Error("Конец имитации");
+  const calls = [];
+  let releaseWork;
+  let releaseThought;
+  const work = new Promise((resolve) => { releaseWork = resolve; });
+  const thought = new Promise((resolve) => { releaseThought = resolve; });
+  const event = { update_id: 1, message: { chat: { id: 10, type: "private" }, message_id: 20, text: "Мой ответ" } };
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      if (params.offset) throw stop;
+      return [event];
+    }
+    calls.push([method, params]);
+    if (method === "sendMessage" && params.text.startsWith("💭")) {
+      releaseWork({ text: "Какие данные подтверждают твой вывод?" });
+      return thought;
+    }
+    if (method === "sendMessage") releaseThought({ message_id: 91 });
+  }, { subjectMenu: true, thoughtAfter: 0, turn: () => work }), (error) => error === stop);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "sendMessage", "deleteMessage"]);
+  assert.equal(calls[1][1].text, "Какие данные подтверждают твой вывод?");
+  assert.equal(calls[2][1].message_id, 91);
+});
+
 test("привязка Telegram возобновляет общий разбор и не сохраняет секретный код в истории", async () => {
   const stop = new Error("Конец имитации");
   const code = "a".repeat(32);
@@ -298,7 +377,7 @@ test("привязка Telegram возобновляет общий разбор
     },
   }), (error) => error === stop);
   assert.deepEqual(order, ["link", "read"]);
-  assert.match(messages[0][1].text, /Аккаунт Aporia привязан/u);
+  assert.match(messages[0][1].text, /Аккаунт на сайте привязан/u);
   assert.ok(!messages[0][1].text.includes(code));
   assert.deepEqual(messages[1], ["deleteMessage", { chat_id: 10, message_id: 20 }]);
 });

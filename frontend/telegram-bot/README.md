@@ -1,8 +1,8 @@
-# Aporia AI в Telegram
+# ИФИ в Telegram
 
 Отправь `/start`, чтобы открыть клавиатуру чата с кнопками «Математика», «Физика», «Информатика» и «Новая задача». После выбора можно прислать условие или назвать тему. История и текущий этап сохраняются в PostgreSQL. `/start` и `/continue` снова показывают текущий вопрос. Команда `/progress` показывает этап или количество подтверждённых навыков. «Новая задача» и `/reset` начинают новый разбор. [Клавиатура чата в Telegram Bot API](https://core.telegram.org/bots/api#replykeyboardmarkup)
 
-Если тьютору нужно больше 400 мс, бот показывает короткую философскую реплику. Когда ответ готов, он публикует его и сразу удаляет временную реплику. При выборе предмета бот подтверждает выбор и удаляет сообщение от кнопки. Анимация удаления зависит от клиента Telegram. [Удаление сообщений в Telegram Bot API](https://core.telegram.org/bots/api#deletemessage)
+Если тьютору нужно больше 400 мс, бот показывает короткую философскую реплику. Когда ответ готов, он публикует его без ожидания подтверждения временной реплики. Сообщение от кнопки бот отправляет на удаление сразу после получения, параллельно с выбором предмета. Бот продолжает принимать новые обновления, пока GigaChat готовит ответ. Анимация удаления зависит от клиента Telegram. [Удаление сообщений в Telegram Bot API](https://core.telegram.org/bots/api#deletemessage)
 
 Во время свободного разбора следующий вопрос зависит от предложенного шага. Например, если ученик сложил длины катетов, бот просит сравнить длины и площади квадратов на рисунке. Когда ученик обосновал решение, бот предлагает короткую проверку на другом примере. Успешная проверка завершает разбор.
 
@@ -38,7 +38,7 @@ $env:NODE_EXTRA_CA_CERTS = 'C:\путь\к\сертификатам\gigachat-ca.
 node --env-file=.env --env-file=.env.telegram-runtime frontend/telegram-bot/bot.mjs --telegram
 ```
 
-По умолчанию используется `GigaChat-2-Max` и scope `GIGACHAT_API_PERS`. Настройки `GIGACHAT_MODEL`, `GIGACHAT_SCOPE`, `GIGACHAT_BASE_URL` и `GIGACHAT_TIMEOUT_SECONDS` поддерживаются через окружение. Для оценки нужна модель со структурированным выводом. Бот кэширует OAuth-токен до истечения срока и повторяет запрос один раз при HTTP 401. [Авторизация GigaChat API](https://developers.sber.ru/docs/ru/gigachat/api/reference/rest/post-token) · [Структурированные ответы](https://developers.sber.ru/docs/ru/gigachat/guides/structured-output)
+По умолчанию используется `GigaChat-2-Max` и scope `GIGACHAT_API_PERS`. Настройки `GIGACHAT_MODEL`, `GIGACHAT_SCOPE`, `GIGACHAT_BASE_URL` и `GIGACHAT_TIMEOUT_SECONDS` поддерживаются через окружение. Лимит на оценку по умолчанию составляет 5,5 секунды вместе с OAuth и возможным повтором при HTTP 401. Если оценка недоступна, бот задаёт вопрос из банка. [Авторизация GigaChat API](https://developers.sber.ru/docs/ru/gigachat/api/reference/rest/post-token) · [Структурированные ответы](https://developers.sber.ru/docs/ru/gigachat/guides/structured-output)
 
 Открой личный чат с ботом и отправь `/start`. Для long polling нужен один запущенный экземпляр и отсутствие активного webhook. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
 

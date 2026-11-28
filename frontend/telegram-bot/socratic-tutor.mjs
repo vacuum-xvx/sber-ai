@@ -2,6 +2,7 @@ import { subjects, topics } from "./subjects.mjs";
 import { assessTurn } from "./assessment.mjs";
 
 const menuText = "Выбери предмет в клавиатуре чата или пришли условие задачи. Для подсказки используй /hint.";
+const welcomeText = "Привет! Я ИФИ, сократовский тьютор.\n\nВыбери предмет и пришли задачу. Я буду задавать наводящие вопросы, чтобы ты сам пришёл к решению.\n\nУже начал разбор на сайте? Привяжи Telegram и отправь /continue.";
 const completedText = "✅ Разбор завершён. Ты самостоятельно решил задачу и объяснил проверку на другом примере.";
 const general = {
   explain: ["Почему ты выбрал именно этот шаг?", "Что в условии поддерживает твою идею?"],
@@ -121,6 +122,7 @@ export function createSocraticTutor(classify, onError = () => {}) {
     const [command, subjectOption] = text.toLowerCase().split(/[@\s]+/u);
 
     if (command === "/reset") return { text: menuText };
+    if (command === "/start" && !session?.task) return { session, text: welcomeText };
     if (command === "/subject" && Object.hasOwn(subjects, subjectOption)) {
       const subject = subjects[subjectOption];
       if (session?.subject === subjectOption && session.task && !session.completed) {

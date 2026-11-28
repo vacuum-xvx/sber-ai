@@ -9,6 +9,7 @@ services:
       TELEGRAM_GIGACHAT_CA: /app/telegram-gigachat-ca.pem
       LLM_PROVIDER: gigachat
       GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-2-Max}
+      GIGACHAT_TIMEOUT_SECONDS: ${GIGACHAT_TIMEOUT_SECONDS:-5.5}
     volumes:
       - type: bind
         source: ${TELEGRAM_BACKEND_MODULE:?Set TELEGRAM_BACKEND_MODULE}

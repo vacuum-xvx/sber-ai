@@ -33,7 +33,7 @@ export function createGigaChatProvider(env, fetcher = fetch) {
   if (!scopes.has(scope)) throw new Error("Укажи поддерживаемый GIGACHAT_SCOPE.");
 
   const model = env.GIGACHAT_MODEL?.trim() || "GigaChat-2-Max";
-  const timeoutMs = Number(env.GIGACHAT_TIMEOUT_SECONDS?.trim() || 10) * 1000;
+  const timeoutMs = Number(env.GIGACHAT_TIMEOUT_SECONDS?.trim() || 5.5) * 1000;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error("Укажи корректный GIGACHAT_TIMEOUT_SECONDS.");
   }
@@ -41,31 +41,32 @@ export function createGigaChatProvider(env, fetcher = fetch) {
   let access;
   let refreshing;
 
-  async function request(stage, url, options) {
+  async function request(stage, url, options, signal) {
+    if (signal.aborted) throw new GigaChatError(`${stage}: превышено время ожидания`);
     let response;
     try {
       response = await fetcher(url, {
         ...options,
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(Math.ceil(timeoutMs)),
+        signal,
       });
     } catch {
-      throw new GigaChatError(`${stage}: ошибка соединения`);
+      throw new GigaChatError(`${stage}: ${signal.aborted ? "превышено время ожидания" : "ошибка соединения"}`);
     }
     if (!response.ok) throw new GigaChatError(stage, response.status);
     try {
       return await response.json();
     } catch {
-      throw new GigaChatError(`${stage}: некорректный JSON`);
+      throw new GigaChatError(`${stage}: ${signal.aborted ? "превышено время ожидания" : "некорректный JSON"}`);
     }
   }
 
-  async function refreshToken() {
+  async function refreshToken(signal) {
     const data = await request("OAuth", oauthUrl, {
       headers: { Authorization: `Basic ${credentials}`, RqUID: randomUUID(), Accept: "application/json" },
       body: new URLSearchParams({ scope }),
-    });
+    }, signal);
     const expiresAt = Number(data?.expires_at);
     const expiresMs = expiresAt < 1e12 ? expiresAt * 1000 : expiresAt;
     if (typeof data?.access_token !== "string" || !data.access_token || !Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
@@ -74,16 +75,16 @@ export function createGigaChatProvider(env, fetcher = fetch) {
     return { token: data.access_token, expiresMs };
   }
 
-  async function accessToken() {
+  async function accessToken(signal) {
     if (access?.expiresMs > Date.now() + 30_000) return access;
-    refreshing ??= refreshToken().then((result) => {
+    refreshing ??= refreshToken(signal).then((result) => {
       access = result;
       return result;
     }).finally(() => { refreshing = undefined; });
     return refreshing;
   }
 
-  async function complete(messages, token, responseFormat) {
+  async function complete(messages, token, responseFormat, signal) {
     const payload = {
       model,
       messages,
@@ -94,20 +95,21 @@ export function createGigaChatProvider(env, fetcher = fetch) {
     const response = await request("chat/completions", chatUrl, {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }, signal);
     const content = response?.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new GigaChatError("chat/completions: отсутствует текст");
     return content;
   }
 
   return async (messages, responseFormat) => {
-    const initialAccess = await accessToken();
+    const signal = AbortSignal.timeout(Math.ceil(timeoutMs));
+    const initialAccess = await accessToken(signal);
     try {
-      return await complete(messages, initialAccess.token, responseFormat);
+      return await complete(messages, initialAccess.token, responseFormat, signal);
     } catch (error) {
       if (error.status !== 401) throw error;
       if (access === initialAccess) access = undefined;
-      return complete(messages, (await accessToken()).token, responseFormat);
+      return complete(messages, (await accessToken(signal)).token, responseFormat, signal);
     }
   };
 }

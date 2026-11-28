@@ -39,6 +39,7 @@ async function main() {
       turn: createBackendTutor(backend.sessions, tutor),
       store: backend.store,
       subjectMenu: true,
+      concurrency: 4,
     });
     return;
   }
