@@ -29,6 +29,7 @@ import {
 import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { SolarIcon } from './SolarIcon';
 import { IfiAvatar } from './IfiAvatar';
+import { RichMessageContent } from './RichMessageContent';
 
 const SESSION_STORAGE_KEY = 'aporia_session_id';
 const MAX_ATTACHMENT_CHARS = 3500;
@@ -713,7 +714,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                         : 'bg-[#D2F4DB] text-[#0C3B18] rounded-tr-sm font-medium shadow-xs'
                     }`}
                   >
-                    <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                    <RichMessageContent text={msg.text} />
 
                     {/* Socratic Firewall Redirect Badge (Killer feature for jury demo!) */}
                     {isTutor && msg.securityRedirected && (
