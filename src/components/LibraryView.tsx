@@ -196,7 +196,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               onClick={() => setSelectedTag(item.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isSelected
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? 'bg-[#21A038] text-white shadow-xs'
                   : 'bg-white dark:bg-[#161B22] text-gray-600 dark:text-gray-400 border border-gray-200/80 dark:border-gray-800 hover:bg-gray-50'
               }`}
             >
