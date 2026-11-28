@@ -6,7 +6,7 @@ from typing import Any, cast
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.ai import create_gigachat_provider
-from app.ai.provider import LLMProvider
+from app.ai.provider import StructuredProvider
 from app.config import Settings
 from app.contracts.protocols import Domain, Evaluator, SocraticFirewall, TurnRunner
 from app.core.auth import AuthProviders
@@ -144,7 +144,7 @@ class ServiceContainer:
     personal_learning_ai: PersonalLearningAI | None
     domain: Domain | None = None
     turn_runner: TurnRunner | None = None
-    catalog_provider: LLMProvider | None = None
+    catalog_provider: StructuredProvider | None = None
 
     def resolve_domain(self) -> Domain | None:
         if self.domain is None:

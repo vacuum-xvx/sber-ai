@@ -119,7 +119,7 @@ export const RichMessageContent: React.FC<RichMessageContentProps> = ({ text }) 
         return (
           <div key={bIdx} className="space-y-1">
             {lines.map((line, lIdx) => (
-              <p key={lIdx}>{renderInlineFormatting(line, `${bIdx}-${lIdx}`)}</p>
+              <p key={lIdx} className="whitespace-pre-wrap">{renderInlineFormatting(line, `${bIdx}-${lIdx}`)}</p>
             ))}
           </div>
         );

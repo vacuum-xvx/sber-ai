@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from app.ai.provider import LLMProvider
+from app.ai.provider import StructuredProvider
 from app.contracts.api import (
     HistoryResponse,
     MessageResponse,
@@ -39,7 +39,7 @@ class SessionService:
         message_repo: MessageRepository,
         domain: Domain | None = None,
         turn_runner: TurnRunner | None = None,
-        catalog_provider: LLMProvider | None = None,
+        catalog_provider: StructuredProvider | None = None,
     ) -> None:
         self._session_repo = session_repo
         self._message_repo = message_repo
