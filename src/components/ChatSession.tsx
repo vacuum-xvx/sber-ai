@@ -43,7 +43,7 @@ import {
 const MAX_ATTACHMENT_CHARS = 3500;
 
 export interface NewSessionCommand {
-  nonce: number;
+  topicId: string;
   seed?: number;
   initialTopicNote?: string;
 }
@@ -53,6 +53,22 @@ interface ChatSessionProps {
   focusRequest?: number;
   onSessionChange?: (session: SessionResponse | null) => void;
   newSessionCommand?: NewSessionCommand | null;
+  onConsumeNewSessionCommand?: (command: NewSessionCommand) => void;
+}
+
+const pendingCreations = new Map<string, ReturnType<typeof createSession>>();
+
+function createStoredSession(storageKey: string, seed?: number, topicId?: string) {
+  const request = createSession(seed, topicId).then((created) => {
+    if (pendingCreations.get(storageKey) === request) {
+      localStorage.setItem(storageKey, created.data.session_id);
+    }
+    return created;
+  }).finally(() => {
+    if (pendingCreations.get(storageKey) === request) pendingCreations.delete(storageKey);
+  });
+  pendingCreations.set(storageKey, request);
+  return request;
 }
 
 function formatTime(isoOrDate?: string): string {
@@ -111,6 +127,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   focusRequest = 0,
   onSessionChange,
   newSessionCommand,
+  onConsumeNewSessionCommand,
 }) => {
   const isBinarySearch = topicId === "task-binary-search";
   const storageKey = catalogSessionStorageKey(topicId);
@@ -140,10 +157,18 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
     inputRef.current?.focus();
   }, [focusRequest]);
 
-  const handledCommandNonceRef = useRef<number>(0);
+  const initialized = useRef(false);
+  const handledCommand = useRef<NewSessionCommand | null>(null);
+  const mounted = useRef(false);
+  const operation = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const syncSessionState = useCallback(
     (nextSession: SessionResponse | null, nextEtag: string | null) => {
+      if (!mounted.current) return;
       setSession(nextSession);
       setEtag(nextEtag);
       onSessionChange?.(nextSession);
@@ -152,13 +177,16 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   );
 
   const startFreshSession = useCallback(
-    async (seed?: number, initialDraft?: string) => {
+    async (seed?: number, initialDraft?: string, reusePending = false) => {
+      const requestId = ++operation.current;
+      const isCurrent = () => mounted.current && operation.current === requestId;
       setIsCreatingNew(true);
       setErrorBanner(null);
       setInfoBanner(null);
       try {
-        const created = await createSession(seed, isBinarySearch ? undefined : topicId);
-        localStorage.setItem(storageKey, created.data.session_id);
+        const pending = reusePending ? pendingCreations.get(storageKey) : undefined;
+        const created = await (pending ?? createStoredSession(storageKey, seed, isBinarySearch ? undefined : topicId));
+        if (!isCurrent()) return;
         syncSessionState(created.data, created.etag);
         setMessages([
           {
@@ -175,24 +203,39 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
         }
         setAttachedFileInfo(null);
       } catch (err) {
+        if (!isCurrent()) return;
         const msg =
           err instanceof Error
             ? err.message
             : 'Не удалось создать новую учебную сессию.';
         setErrorBanner(msg);
       } finally {
-        setIsCreatingNew(false);
-        setIsInitializing(false);
+        if (isCurrent()) {
+          setIsCreatingNew(false);
+          setIsInitializing(false);
+        }
       }
     },
     [isBinarySearch, storageKey, syncSessionState, topicId],
   );
 
   const initializeOrRestoreSession = useCallback(async () => {
+    const requestId = ++operation.current;
+    const isCurrent = () => mounted.current && operation.current === requestId;
     setIsInitializing(true);
+    setIsCreatingNew(false);
     setErrorBanner(null);
     setInfoBanner(null);
 
+    const pending = pendingCreations.get(storageKey);
+    if (pending) {
+      try {
+        await pending;
+      } catch {
+        // Restore the previously saved session if the creation failed.
+      }
+      if (!isCurrent()) return;
+    }
     const savedSessionId = localStorage.getItem(storageKey);
 
     if (savedSessionId) {
@@ -201,11 +244,13 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
           getSession(savedSessionId),
           getMessages(savedSessionId, 100),
         ]);
+        if (!isCurrent()) return;
         syncSessionState(sessionRes.data, sessionRes.etag);
         setMessages(buildMessagesFromHistory(sessionRes.data, historyRes.messages));
         setIsInitializing(false);
         return;
       } catch (err) {
+        if (!isCurrent()) return;
         if (err instanceof ApiError && (err.status === 404 || err.status === 422)) {
           localStorage.removeItem(storageKey);
         } else {
@@ -220,27 +265,20 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       }
     }
 
-    await startFreshSession();
+    await startFreshSession(undefined, undefined, true);
   }, [startFreshSession, storageKey, syncSessionState]);
 
   useEffect(() => {
-    void initializeOrRestoreSession();
-  }, [initializeOrRestoreSession]);
-
-  // Handle "New Session" commands dispatched from Sidebar / NewSessionModal
-  useEffect(() => {
-    if (
-      newSessionCommand &&
-      newSessionCommand.nonce > 0 &&
-      newSessionCommand.nonce !== handledCommandNonceRef.current
-    ) {
-      handledCommandNonceRef.current = newSessionCommand.nonce;
-      void startFreshSession(
-        newSessionCommand.seed,
-        newSessionCommand.initialTopicNote,
-      );
+    if (newSessionCommand?.topicId === topicId && newSessionCommand !== handledCommand.current) {
+      initialized.current = true;
+      handledCommand.current = newSessionCommand;
+      onConsumeNewSessionCommand?.(newSessionCommand);
+      void startFreshSession(newSessionCommand.seed, newSessionCommand.initialTopicNote);
+    } else if (!initialized.current) {
+      initialized.current = true;
+      void initializeOrRestoreSession();
     }
-  }, [newSessionCommand, startFreshSession]);
+  }, [initializeOrRestoreSession, newSessionCommand, onConsumeNewSessionCommand, startFreshSession, topicId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });

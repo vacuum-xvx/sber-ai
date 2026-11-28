@@ -1,6 +1,3 @@
-import { defaultCourses } from '../courseCatalog';
-import type { Course } from '../personalLearningApi';
-import { Folder } from 'lucide-react';
 import React from 'react';
 import { X } from 'lucide-react';
 import {
@@ -8,8 +5,6 @@ import {
   Home,
   BarChart2,
   Bookmark,
-  Code2,
-  Atom,
   Play,
   Settings,
   CheckCircle2,
@@ -21,9 +16,6 @@ import { recentSessions } from '../mockData';
 interface SidebarProps {
   onClose?: () => void;
   currentTab: TabType;
-  personalCourses: Course[];
-  onSelectCourse: (course: Course) => void;
-  onSelectBuiltInCourse: (id: string) => void;
   onSelectTab: (tab: TabType) => void;
   onOpenNewSession: () => void;
   onOpenSettings: () => void;
@@ -36,9 +28,6 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   onClose,
   currentTab,
-  personalCourses,
-  onSelectCourse,
-  onSelectBuiltInCourse,
   onSelectTab,
   onOpenNewSession,
   onOpenSettings,
@@ -121,69 +110,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
         </nav>
-
-        {/* Дисциплины */}
-        <div className="mb-5">
-          <div className="px-3 mb-2 text-xs font-semibold text-gray-400 dark:text-gray-500 tracking-wide uppercase">
-            Дисциплины
-          </div>
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onSelectTab('discipline_math')}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                currentTab === 'discipline_math'
-                  ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
-              }`}
-            >
-              <span aria-hidden="true" className="font-mono text-base font-bold leading-none w-4 text-center">
-                Σ
-              </span>
-              <span>Математика</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('discipline_physics')}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                currentTab === 'discipline_physics'
-                  ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
-              }`}
-            >
-              <Atom className="w-4 h-4 flex-shrink-0" />
-              <span>Физика</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('discipline_cs')}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                currentTab === 'discipline_cs'
-                  ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
-              }`}
-            >
-              <Code2 className="w-4 h-4 flex-shrink-0" />
-              <span>Информатика</span>
-            </button>
-            {defaultCourses.map((course) => (
-              <button key={course.id} type="button" onClick={() => onSelectBuiltInCourse(course.id)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/60">
-                <Folder size={16} className="shrink-0 text-[#21A038]" aria-hidden="true" />
-                <span className="truncate" title={course.title}>{course.title}</span>
-              </button>
-            ))}
-            {personalCourses.map((course) => (
-              <button key={course.id} type="button" onClick={() => onSelectCourse(course)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/60">
-                <Folder size={16} className="shrink-0 text-[#21A038]" aria-hidden="true" />
-                <span className="truncate" title={course.title}>{course.title}</span>
-              </button>
-            ))}
-          </div>
-        </div>
 
         {/* Последние занятия */}
         <div>
