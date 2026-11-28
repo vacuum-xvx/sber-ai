@@ -1,3 +1,4 @@
+import { catalogSessionStorageKey } from '../courseCatalog';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Paperclip,
@@ -39,7 +40,6 @@ import {
   STRICT_POLICY,
 } from '../engine/socraticEngine';
 
-const SESSION_STORAGE_KEY = 'aporia_session_id';
 const MAX_ATTACHMENT_CHARS = 3500;
 
 export interface NewSessionCommand {
@@ -111,7 +111,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   newSessionCommand,
 }) => {
   const isBinarySearch = topicId === "task-binary-search";
-  const storageKey = isBinarySearch ? SESSION_STORAGE_KEY : `${SESSION_STORAGE_KEY}:${topicId}`;
+  const storageKey = catalogSessionStorageKey(topicId);
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [etag, setEtag] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);

@@ -194,9 +194,11 @@ export async function createSession(
 
 export async function getSession(
   sessionId: string,
+  signal?: AbortSignal,
 ): Promise<{ data: SessionResponse; etag: string | null }> {
   const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'GET',
+    signal,
     headers: {
       Accept: 'application/json',
     },
