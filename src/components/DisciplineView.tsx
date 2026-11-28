@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Atom, Code2, Play, Sparkles, Sliders, CheckCircle2 } from 'lucide-react';
+import React from 'react';
+import { Play } from 'lucide-react';
 import { TabType } from '../types';
+import { SolarIcon } from './SolarIcon';
 
 interface DisciplineViewProps {
   discipline: 'math' | 'physics' | 'cs';
@@ -8,29 +9,21 @@ interface DisciplineViewProps {
 }
 
 export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSelectTab }) => {
-  // Newton's second law interactive simulation state
-  const [mass, setMass] = useState(5); // kg
-  const [force, setForce] = useState(25); // N
-  const acceleration = (force / mass).toFixed(2); // m/s^2
-
   const titles = {
     math: {
       name: 'Математика',
-      code: 'Σ',
+      icon: <span className="font-mono text-base font-bold text-[#21A038]">Σ</span>,
       subtitle: 'Математический анализ, линейная алгебра и теория вероятностей',
-      color: 'purple',
     },
     physics: {
       name: 'Физика',
-      code: '⚛',
+      icon: <SolarIcon name="atom-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Классическая механика, термодинамика и электродинамика',
-      color: 'blue',
     },
     cs: {
       name: 'Информатика',
-      code: '</>',
+      icon: <SolarIcon name="code-circle-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Алгоритмы, структуры данных, асимптотика и системный дизайн',
-      color: 'emerald',
     },
   };
 
@@ -38,10 +31,10 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
 
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Header */}
+      {/* Header — clean Sber green icon badge */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-display font-bold text-lg">
-          {current.code}
+        <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] flex items-center justify-center">
+          {current.icon}
         </div>
         <div>
           <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white">
@@ -52,83 +45,6 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
           </p>
         </div>
       </div>
-
-      {/* Interactive Simulator Section based on discipline */}
-      {discipline === 'physics' && (
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-blue-500" />
-              <h3 className="font-semibold text-sm text-gray-900 dark:text-white">
-                Интерактивный симулятор: Второй закон Ньютона ($F = m \cdot a$)
-              </h3>
-            </div>
-            <span className="text-xs text-[#21A038] font-semibold bg-[#EAF7EE] dark:bg-[#153422] px-2.5 py-1 rounded-full">
-              Интерактивная физика
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-            {/* Sliders */}
-            <div className="space-y-4">
-              <div>
-                <div className="flex justify-between text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  <span>Сила тяги ($F$):</span>
-                  <span className="font-mono text-blue-600 font-bold">{force} Н</span>
-                </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="100"
-                  value={force}
-                  onChange={(e) => setForce(Number(e.target.value))}
-                  className="w-full accent-[#21A038] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  <span>Масса объекта ($m$):</span>
-                  <span className="font-mono text-purple-600 font-bold">{mass} кг</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="20"
-                  value={mass}
-                  onChange={(e) => setMass(Number(e.target.value))}
-                  className="w-full accent-[#21A038] cursor-pointer"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                <strong>Вывод:</strong> При увеличении силы ускорение возрастает прямо пропорционально, а при увеличении массы — уменьшается обратно пропорционально.
-              </div>
-            </div>
-
-            {/* Visualizer Box */}
-            <div className="p-5 rounded-2xl bg-[#F8FAF9] dark:bg-[#0C1014] border border-gray-200 dark:border-gray-800 flex flex-col items-center justify-center text-center">
-              <span className="text-xs text-gray-400 font-mono mb-1">
-                Расчетное ускорение объекта
-              </span>
-              <div className="text-4xl font-display font-bold text-[#21A038] mb-2 font-mono">
-                {acceleration} м/с²
-              </div>
-              <div className="w-full h-8 bg-gray-200 dark:bg-gray-800 rounded-lg relative overflow-hidden flex items-center px-2">
-                {/* Simulated Moving Cart */}
-                <div
-                  className="w-8 h-6 rounded-md bg-[#21A038] flex items-center justify-center text-[10px] text-white font-bold transition-all duration-300"
-                  style={{
-                    marginLeft: `${Math.min(Number(acceleration) * 6, 85)}%`,
-                  }}
-                >
-                  m
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Featured Topics in this discipline */}
       <div className="space-y-3">

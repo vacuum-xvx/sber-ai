@@ -9,6 +9,22 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+asyncpg://aporia:change_me_local_only@localhost:5432/aporia
+    services:
+      postgres:
+        image: postgres:17.12-bookworm
+        env:
+          POSTGRES_DB: aporia
+          POSTGRES_USER: aporia
+          POSTGRES_PASSWORD: change_me_local_only
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd="pg_isready -U aporia -d aporia"
+          --health-interval=3s
+          --health-timeout=3s
+          --health-retries=20
     defaults:
       run:
         working-directory: backend
@@ -23,6 +39,7 @@ jobs:
       - run: uv sync --locked
       - run: uv pip check
       - run: uv run --locked ruff check .
+      - run: uv run --locked alembic upgrade head
       - run: uv run --locked pytest
 
   frontend:

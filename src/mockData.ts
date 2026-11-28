@@ -52,7 +52,7 @@ export const tasksCatalog: TaskItem[] = [
     timeEstimate: '15 мин',
     status: 'in_progress',
     progressPercent: 40,
-    tags: ['Массивы', 'O(log N)', 'Алгоритмы', 'GigaChat Edu'],
+    tags: ['Массивы', 'O(\\log N)', 'Алгоритмы', 'GigaChat Edu'],
     description: 'Один из фундаментальных алгоритмов поиска в упорядоченном массиве за логарифмическое время.',
   },
   {
@@ -76,7 +76,7 @@ export const tasksCatalog: TaskItem[] = [
     timeEstimate: '30 мин',
     status: 'completed',
     progressPercent: 100,
-    tags: ['Сортировка', 'Рекурсия', 'Divide & Conquer'],
+    tags: ['Сортировка', 'O(N \\log N)', 'Divide & Conquer'],
     description: 'Эффективный алгоритм сортировки Хоара со средней сложностью O(N log N).',
   },
   {
@@ -100,7 +100,7 @@ export const tasksCatalog: TaskItem[] = [
     timeEstimate: '20 мин',
     status: 'completed',
     progressPercent: 100,
-    tags: ['Механика', 'F = ma', 'Динамика'],
+    tags: ['Механика', 'F = m \\cdot a', 'Динамика'],
     description: 'Связь равнодействующей силы, массы тела и сообщаемого ему ускорения.',
   },
   {
@@ -112,7 +112,7 @@ export const tasksCatalog: TaskItem[] = [
     timeEstimate: '30 мин',
     status: 'not_started',
     progressPercent: 0,
-    tags: ['Механика', 'Упругий удар', 'Импульс'],
+    tags: ['Механика', '\\Delta p = 0', 'Импульс'],
     description: 'Векторная сумма импульсов тел замкнутой системы остается неизменной во времени.',
   },
   {
@@ -124,7 +124,7 @@ export const tasksCatalog: TaskItem[] = [
     timeEstimate: '35 мин',
     status: 'in_progress',
     progressPercent: 50,
-    tags: ['Матанализ', 'Пределы', 'Правило Лопиталя'],
+    tags: ['Матанализ', '\\lim_{x \\to a} f(x)', 'Правило Лопиталя'],
     description: 'Вычисление пределов функций при раскрытии неопределенностей [0/0] и [∞/∞].',
   },
   {
@@ -136,7 +136,7 @@ export const tasksCatalog: TaskItem[] = [
     timeEstimate: '40 мин',
     status: 'not_started',
     progressPercent: 0,
-    tags: ['Интегралы', '∫ u dv = uv - ∫ v du', 'Высшая математика'],
+    tags: ['Интегралы', '\\int u \\, dv = uv - \\int v \\, du', 'Высшая математика'],
     description: 'Метод нахождения первообразной произведения двух дифференцируемых функций.',
   },
 ];
