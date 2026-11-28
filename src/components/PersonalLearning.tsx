@@ -7,10 +7,10 @@ import {
   Course, CourseTopic, Subject, TopicDialogue, TopicSummary, learningApi, materialAccept,
 } from '../personalLearningApi';
 
-const card = 'space-y-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-[#262C36] dark:bg-[#161B22] sm:p-5';
-const field = 'w-full rounded-xl border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-600';
-const primary = 'inline-flex items-center gap-2 rounded-xl bg-[#21A038] hover:bg-[#1a852e] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-all disabled:opacity-50 cursor-pointer';
-const secondary = 'inline-flex items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#161B22] px-3.5 py-2 text-sm font-medium hover:border-[#21A038] text-gray-700 dark:text-gray-200 transition-all disabled:opacity-50 cursor-pointer';
+const card = 'min-w-0 [overflow-wrap:anywhere] space-y-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-[#262C36] dark:bg-[#161B22] sm:p-5';
+const field = 'min-w-0 w-full rounded-xl border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-600';
+const primary = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl bg-[#21A038] hover:bg-[#1a852e] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-all disabled:opacity-50 cursor-pointer';
+const secondary = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#161B22] px-3.5 py-2 text-sm font-medium hover:border-[#21A038] text-gray-700 dark:text-gray-200 transition-all disabled:opacity-50 cursor-pointer';
 const label = 'block space-y-1 text-sm font-medium';
 const heading = 'text-base font-bold';
 
@@ -101,7 +101,7 @@ function CourseEditor({ initial, onSaved, onReload, onTopic, onClose }: {
       })}>
       <details>
         <summary className="cursor-pointer text-sm font-medium">Редактировать план</summary>
-        <fieldset disabled={busy} className="mt-3 space-y-4">
+        <fieldset disabled={busy} className="mt-3 min-w-0 space-y-4">
           <label className={label}>
             <span>Цель курса <span className="font-normal">(необязательно)</span></span>
             <input className={field} value={goal} maxLength={1000} onChange={(event) => setGoal(event.target.value)} />
@@ -173,7 +173,7 @@ function StartTopic({ subject, topic, onStart, onClose }: {
   return (
     <form className={card} onSubmit={submit} aria-label="Объяснить тему">
       <h3 className={heading}>{topic?.title ?? 'Объяснить тему'}</h3>
-      <fieldset disabled={busy} className="space-y-3">
+      <fieldset disabled={busy} className="min-w-0 space-y-3">
         {!topic && <>
           <label className={label}>
             <span>Название темы</span>
@@ -473,7 +473,7 @@ export function PersonalLearning({ subject, initialCourse, onCoursesChanged, reg
                 <span>Название курса</span>
                 <input className={field} required maxLength={120} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} />
               </label>
-              <fieldset disabled={busy}>
+              <fieldset className="min-w-0" disabled={busy}>
                 <FileInput onChange={setFile} />
               </fieldset>
               <div className="flex flex-wrap gap-2">

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Icon } from '@iconify/react';
+import { CircleHelp } from 'lucide-react';
 
 interface HelpTipProps {
   text: string;
@@ -25,25 +25,37 @@ export const HelpTip: React.FC<HelpTipProps> = ({
     <span className={`relative inline-flex items-center align-middle ${className}`}>
       <button
         type="button"
-        onMouseEnter={() => setIsVisible(true)}
-        onMouseLeave={() => setIsVisible(false)}
-        onClick={() => setIsVisible(!isVisible)}
-        onFocus={() => setIsVisible(true)}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') setIsVisible(true);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') setIsVisible(false);
+        }}
+        onClick={(event) => {
+          if (event.detail === 0 || !window.matchMedia('(hover: hover)').matches) {
+            setIsVisible((visible) => !visible);
+          }
+        }}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(':focus-visible')) setIsVisible(true);
+        }}
         onBlur={() => setIsVisible(false)}
-        className="text-gray-400 hover:text-[#21A038] dark:hover:text-[#4DD076] transition-colors p-0.5 rounded-full focus:outline-none cursor-help"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setIsVisible(false);
+        }}
+        className="grid size-6 shrink-0 place-items-center rounded-full text-gray-500 transition-colors hover:text-[#21A038] dark:text-gray-400 dark:hover:text-[#4DD076] cursor-help"
         aria-label="Подсказка"
+        aria-expanded={isVisible}
       >
-        <Icon icon="solar:question-circle-linear" className="w-3.5 h-3.5" />
+        <CircleHelp className="size-4" aria-hidden="true" />
       </button>
 
       {isVisible && (
         <span
           role="tooltip"
-          className={`absolute z-50 w-56 sm:w-64 p-2.5 rounded-xl bg-gray-900/95 dark:bg-[#1E242E]/95 text-white text-[11px] leading-relaxed shadow-xl border border-white/10 backdrop-blur-md pointer-events-none transition-all duration-150 animate-in fade-in zoom-in-95 ${positionClasses[position]}`}
+          className={`help-tip absolute z-50 w-56 sm:w-64 p-3 rounded-xl bg-gray-900 dark:bg-[#1E242E] text-white text-xs leading-relaxed shadow-xl border border-white/10 pointer-events-none ${positionClasses[position]}`}
         >
           {text}
-          {/* Subtle triangle arrow */}
-          <span className="absolute w-2 h-2 bg-gray-900 dark:bg-[#1E242E] rotate-45 border-r border-b border-white/10 -bottom-1 left-1/2 -translate-x-1/2" />
         </span>
       )}
     </span>

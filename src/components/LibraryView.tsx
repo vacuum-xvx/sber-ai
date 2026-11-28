@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
-import { courseTopics } from '../courseTopics';
+import { expandCourseTask } from '../courseTopics';
 import { PersonalLearning } from './PersonalLearning';
 import type { Course, Subject } from '../personalLearningApi';
 
@@ -19,6 +19,7 @@ interface LibraryViewProps {
   registerBack: (action: (() => void) | null) => void;
   onCoursesChanged: (subject: Subject, courses: Course[]) => void;
   tasks?: TaskItem[];
+  subjectFilter?: TaskItem['discipline'];
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
@@ -33,6 +34,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   registerBack,
   onCoursesChanged,
   tasks = tasksCatalog, 
+  subjectFilter,
   onSelectTask,
   onSelectTab, 
 }) => {
@@ -49,6 +51,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       saveNavigation('aporia.library-view.v1', { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
     }
   }, [activeTab, subject, searchQuery, selectedTag, selectedCourse]);
+
+  if (subjectFilter) {
+    const subjectTasks = tasks.filter((task) => task.discipline === subjectFilter).flatMap(expandCourseTask);
+    return (
+      <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
+        <CourseProgram
+          title={subjectTasks[0]?.disciplineName ?? 'Задачи раздела'}
+          description="Все задачи раздела"
+          topics={subjectTasks.map((task) => task.title)}
+          backLabel="К общей библиотеке"
+          onBack={() => onSelectTab('library')}
+          onTopic={(index) => onSelectTask?.(subjectTasks[index])}
+        />
+      </div>
+    );
+  }
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -95,16 +113,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
-    const extraTasks = mainTask ? (courseTopics[openCourse.id] ?? []).map(({ id, title }) => ({
-      ...mainTask,
-      id,
-      title,
-      status: 'not_started' as const,
-      progressPercent: 0,
-    })) : [];
-    const courseTasks = mainTask ? [mainTask, ...extraTasks] : [];
+    const courseTasks = mainTask ? expandCourseTask(mainTask) : [];
     return (
-      <div className="flex-1 overflow-y-auto p-6 sm:p-8">
+      <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram
           title={openCourse.title}
           topics={courseTasks.map((task) => task.title)}
@@ -116,13 +127,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 sm:p-8 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+    <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+      {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Мои курсы) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200/80 pb-2 dark:border-gray-800">
-        <div className="flex items-center flex-wrap gap-x-8 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-8">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
+            className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
               activeTab === 'all'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -137,7 +149,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('completed')}
-            className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
+            className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
               activeTab === 'completed'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -152,7 +164,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('certificates')}
-            className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
+            className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
               activeTab === 'certificates'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -205,7 +217,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       </div>
 
       {/* Filter Pills Row (matching reference) */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      <div className="flex items-center gap-2 flex-wrap pb-1">
         {[
           { id: 'all', label: 'Все' },
           { id: 'cs', label: 'Информатика' },
@@ -250,7 +262,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           return (
             <section key={id} aria-label={title} className="space-y-3">
               <h4 className="font-display text-lg font-bold">{title}</h4>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 min-[520px]:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {builtIn.map((course) => {
                   const isFav = !!favorites[course.id];
 
@@ -261,7 +273,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     >
                       {/* Top Row: Title & Favorite Heart */}
                       <div className="flex items-start justify-between gap-3">
-                        <button type="button" className="text-left"
+                        <button type="button" className="min-h-11 min-w-0 flex-1 text-left [overflow-wrap:anywhere]"
                           onClick={() => onOpenBuiltInCourse(course.id)}>
                           <h5 className="font-display font-bold text-sm sm:text-[15px] text-gray-900 dark:text-white leading-snug group-hover:text-[#21A038] transition-colors">
                             {course.title}
@@ -274,7 +286,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         <button
                           type="button"
                           onClick={(e) => toggleFavorite(course.id, e)}
-                          className="p-1 rounded-full text-gray-300 hover:text-rose-500 transition-colors flex-shrink-0 cursor-pointer"
+                          aria-pressed={isFav}
+                          className="grid size-11 place-items-center rounded-full text-gray-400 hover:text-rose-500 transition-colors flex-shrink-0 cursor-pointer"
                           title={isFav ? 'Удалить из избранного' : 'Добавить в избранное'}
                         >
                           <Heart
@@ -296,7 +309,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         </div>
 
                         {/* Subtext below progress bar: Pace / Deadline */}
-                        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-gray-500 dark:text-gray-400">
                           <span>{course.pace}</span>
                           <span className="font-mono text-[11px] text-gray-400">
                             {course.progressPercent}%

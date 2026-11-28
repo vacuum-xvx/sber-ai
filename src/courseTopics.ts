@@ -1,3 +1,5 @@
+import type { TaskItem } from './types';
+
 /** Additional lessons in each built-in course, in curriculum order. */
 export const courseTopics: Record<string, { id: string; title: string }[]> = {
   'task-binary-search': [
@@ -55,3 +57,14 @@ export const courseTopics: Record<string, { id: string; title: string }[]> = {
     { id: 'task-integration-parts', title: "Интегрирование по частям" },
   ],
 };
+
+export function expandCourseTask(task: TaskItem): TaskItem[] {
+  const additional = (courseTopics[task.id] ?? []).map(({ id, title }) => ({
+    ...task,
+    id,
+    title,
+    status: 'not_started' as const,
+    progressPercent: 0,
+  }));
+  return [task, ...additional];
+}

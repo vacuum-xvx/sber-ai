@@ -2,7 +2,7 @@ import { ApiError, getSession } from '../api';
 import { catalogSessionStorageKey, defaultCourses } from '../courseCatalog';
 import { courseTopics } from '../courseTopics';
 import React, { useEffect, useState } from 'react';
-import { Play, ArrowRight } from 'lucide-react';
+import { Play, ArrowRight, Clock, Flame, Target, Trophy } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
@@ -109,10 +109,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
+    <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
       {/* Welcome Hero Banner with Sber Light Gradient + Luminous White Radial Wash under button */}
       <div 
-        className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-sm border border-emerald-100/60 dark:border-white/10 transition-all"
+        className="relative overflow-hidden rounded-3xl p-4 sm:p-8 shadow-sm border border-emerald-100/60 dark:border-white/10 transition-all"
         style={{
           backgroundImage: `radial-gradient(ellipse at 22% 70%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.72) 48%, rgba(255, 255, 255, 0.15) 85%), url('/assets/sber-light-gradient.jpg')`,
           backgroundSize: 'cover',
@@ -126,15 +126,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h2>
 
           {/* Subtitle */}
-          <p className="text-gray-800 text-sm leading-relaxed mb-6 font-medium max-w-xl">
-            Ты завершил 4 шага на этой неделе. Рекомендуем продолжить разбор алгоритма <strong className="text-black font-bold">«Бинарный поиск»</strong> — осталось всего 3 шага до закрепления темы!
+          <p className="text-gray-800 text-sm leading-relaxed mb-4 sm:mb-6 font-medium max-w-xl">
+            До завершения темы осталось 3 шага.
           </p>
 
           {/* Buttons — Green button on luminous white base stands out with 100% contrast! */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid gap-2 min-[480px]:flex min-[480px]:flex-wrap min-[480px]:items-center sm:gap-3">
             <button
               onClick={() => onSelectTab('session')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-medium text-sm transition-all shadow-sm active:scale-95 cursor-pointer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-medium text-sm transition-all shadow-sm active:scale-95 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Продолжить «Бинарный поиск»</span>
@@ -142,7 +142,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <button
               onClick={onOpenNewSession}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-gray-900 font-semibold text-sm transition-all shadow-sm border border-gray-200 hover:bg-gray-50 cursor-pointer active:scale-95"
+              className="inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-gray-900 font-semibold text-sm transition-all shadow-sm border border-gray-200 hover:bg-gray-50 cursor-pointer active:scale-95"
             >
               <span>Выбрать другую тему</span>
               <ArrowRight className="w-4 h-4 text-gray-600" />
@@ -152,20 +152,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* KPI Cards Grid — Compact, Equal Height, NO bottom extra info */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-4">
         {/* Streak */}
-        <div className="h-26 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-gray-500 text-xs font-medium">
+        <div className="min-h-26 min-w-0 p-3 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
+          <div className="flex min-h-8 items-center justify-between gap-1">
+            <div className="flex min-w-0 items-center gap-1 leading-tight text-gray-600 dark:text-gray-300 text-xs font-medium">
               <span>Учебный стрик</span>
               <HelpTip text="Количество дней подряд без пропуска занятий. Поддерживай регулярность для закрепления знаний." />
             </div>
-            <div className="p-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-500">
-              <SolarIcon name="fire-bold" className="w-4 h-4" />
+            <div className="grid size-6 shrink-0 place-items-center rounded-lg sm:size-7 bg-amber-50 dark:bg-amber-950/40 text-amber-500">
+              <Flame className="size-4" aria-hidden="true" />
             </div>
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-display tracking-tight text-gray-900 dark:text-white">
+            <span className="text-2xl sm:text-3xl font-bold font-display tracking-tight tabular-nums text-gray-900 dark:text-white">
               {user.streakDays}
             </span>
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">дней</span>
@@ -173,18 +173,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Solved Tasks */}
-        <div className="h-26 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-gray-500 text-xs font-medium">
+        <div className="min-h-26 min-w-0 p-3 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
+          <div className="flex min-h-8 items-center justify-between gap-1">
+            <div className="flex min-w-0 items-center gap-1 leading-tight text-gray-600 dark:text-gray-300 text-xs font-medium">
               <span>Решено задач</span>
               <HelpTip text="Задачи, решенные самостоятельно или с минимальными наводящими подсказками тьютора." />
             </div>
-            <div className="p-1.5 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038]">
-              <SolarIcon name="target-bold" className="w-4 h-4" />
+            <div className="grid size-6 shrink-0 place-items-center rounded-lg sm:size-7 bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038]">
+              <Target className="size-4" aria-hidden="true" />
             </div>
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-display tracking-tight text-gray-900 dark:text-white">
+            <span className="text-2xl sm:text-3xl font-bold font-display tracking-tight tabular-nums text-gray-900 dark:text-white">
               42
             </span>
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">задачи</span>
@@ -192,18 +192,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Study Time */}
-        <div className="h-26 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-gray-500 text-xs font-medium">
+        <div className="min-h-26 min-w-0 p-3 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
+          <div className="flex min-h-8 items-center justify-between gap-1">
+            <div className="flex min-w-0 items-center gap-1 leading-tight text-gray-600 dark:text-gray-300 text-xs font-medium">
               <span>Время с тьютором</span>
               <HelpTip text="Чистое время активного диалога и разбора практических заданий в этом месяце." />
             </div>
-            <div className="p-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-500">
-              <SolarIcon name="clock-circle-bold" className="w-4 h-4" />
+            <div className="grid size-6 shrink-0 place-items-center rounded-lg sm:size-7 bg-blue-50 dark:bg-blue-950/40 text-blue-500">
+              <Clock className="size-4" aria-hidden="true" />
             </div>
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-display tracking-tight text-gray-900 dark:text-white">
+            <span className="text-2xl sm:text-3xl font-bold font-display tracking-tight tabular-nums text-gray-900 dark:text-white">
               18.5
             </span>
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">ч</span>
@@ -211,18 +211,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* SberSpasibo Bonuses */}
-        <div className="h-26 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-gray-500 text-xs font-medium">
-              <span>СберСпасибо</span>
+        <div className="min-h-26 min-w-0 p-3 sm:p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col justify-between">
+          <div className="flex min-h-8 items-center justify-between gap-1">
+            <div className="flex min-w-0 items-center gap-1 leading-tight text-gray-600 dark:text-gray-300 text-xs font-medium">
+              <span>Бонусы</span>
               <HelpTip text="Накапливаются за успешные ответы и могут быть конвертированы в скидки сервисов экосистемы Сбера." />
             </div>
-            <div className="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-[#21A038]">
-              <SolarIcon name="cup-first-bold" className="w-4 h-4" />
+            <div className="grid size-6 shrink-0 place-items-center rounded-lg sm:size-7 bg-emerald-50 dark:bg-emerald-950/40 text-[#21A038]">
+              <Trophy className="size-4" aria-hidden="true" />
             </div>
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-display tracking-tight text-gray-900 dark:text-white">
+            <span className="text-2xl sm:text-3xl font-bold font-display tracking-tight tabular-nums text-gray-900 dark:text-white">
               {user.sberSpasiboBonus}
             </span>
             <span className="text-xs font-medium text-[#21A038] font-semibold">бонусов</span>

@@ -27,7 +27,7 @@ export const MathDisplay: React.FC<MathDisplayProps> = ({
 
   return (
     <span
-      className={`inline-math font-serif ${className}`}
+      className={`inline-math inline-block max-w-full overflow-x-auto align-middle font-serif ${className}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

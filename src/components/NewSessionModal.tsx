@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Code2, Check, Search, ArrowRight } from 'lucide-react';
 import { TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
@@ -41,6 +41,18 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
   onClose,
   onStartSession,
 }) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen) {
+      dialog.showModal();
+      dialog.querySelector('button')?.focus();
+    } else {
+      dialog.close();
+    }
+  }, [isOpen]);
+
   const [selectedDiscipline, setSelectedDiscipline] = useState<'cs' | 'math' | 'physics'>('cs');
   const [topic, setTopic] = useState('');
   const [seedInput, setSeedInput] = useState('');
@@ -59,8 +71,6 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
       .slice(0, 4);
   }, [topic, selectedDiscipline]);
 
-  if (!isOpen) return null;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const seed = Number(seedInput);
@@ -72,25 +82,38 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="new-session-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="new-session-dialog m-auto w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl bg-white text-inherit shadow-2xl backdrop:bg-black/60 dark:bg-[#161B22] sm:rounded-3xl"
+    >
       {/* Spacious Modal Container (max-w-2xl, generous padding) */}
-      <div className="bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] rounded-3xl w-full max-w-2xl p-6 sm:p-8 shadow-2xl relative select-none max-h-[92vh] overflow-y-auto">
+      <div className="relative p-4 sm:p-8">
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-6 right-6 p-2 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          aria-label="Закрыть"
+          className="absolute top-3 right-3 grid size-11 place-items-center sm:top-5 sm:right-5 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           title="Закрыть"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center shadow-xs">
+        <div className="flex items-center gap-3 mb-5 pr-10">
+          <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center shadow-xs">
             <SolarIcon name="pen-new-square-bold" className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-display font-bold text-xl text-gray-900 dark:text-white">
+            <h3 id="new-session-title" className="font-display font-bold text-lg sm:text-xl text-gray-900 dark:text-white">
               Новое занятие с ИИ-тьютором
             </h3>
           </div>
@@ -102,14 +125,14 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
             <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-2">
               Предмет
             </label>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedDiscipline('cs');
                   setTopic('');
                 }}
-                className={`py-3 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`min-h-11 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   selectedDiscipline === 'cs'
                     ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038] ring-2 ring-[#21A038]/20 shadow-xs'
                     : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -125,7 +148,7 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
                   setSelectedDiscipline('math');
                   setTopic('');
                 }}
-                className={`py-3 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`min-h-11 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   selectedDiscipline === 'math'
                     ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038] ring-2 ring-[#21A038]/20 shadow-xs'
                     : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -141,7 +164,7 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
                   setSelectedDiscipline('physics');
                   setTopic('');
                 }}
-                className={`py-3 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`min-h-11 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   selectedDiscipline === 'physics'
                     ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038] ring-2 ring-[#21A038]/20 shadow-xs'
                     : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -274,6 +297,6 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };
