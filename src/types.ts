@@ -14,6 +14,7 @@ export interface Message {
   text: string;
   timestamp: string;
   read?: boolean;
+  securityRedirected?: boolean;
   hasVisualization?: boolean;
   codeSnippet?: string;
   isUnderstandingBreakthrough?: boolean;

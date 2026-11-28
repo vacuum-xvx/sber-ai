@@ -2,6 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, Info } from 'lucide-react';
 import { SolarIcon } from './SolarIcon';
 
+export interface BinarySearchVisualizerProps {
+  array?: number[];
+  target?: number;
+  externalStep?: number;
+  status?: string;
+}
+
+const defaultArray = [2, 5, 8, 12, 17, 23, 31];
+const defaultTarget = 17;
+
 interface StepState {
   stepIndex: number;
   left: number;
@@ -11,9 +21,6 @@ interface StepState {
   actionDesc: string;
   isFound?: boolean;
 }
-
-const arrayData = [2, 5, 8, 12, 17, 23, 31];
-const targetValue = 17;
 
 const steps: StepState[] = [
   {
@@ -43,11 +50,11 @@ const steps: StepState[] = [
   },
 ];
 
-interface BinarySearchVisualizerProps {
-  externalStep?: number;
-}
-
-export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({ externalStep }) => {
+export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({
+  array = defaultArray,
+  target = defaultTarget,
+  externalStep,
+}) => {
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
 
   useEffect(() => {
@@ -56,7 +63,9 @@ export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({ 
     }
   }, [externalStep]);
 
-  const current = steps[currentStepIdx];
+  const arrayData = array && array.length > 0 ? array : defaultArray;
+  const targetValue = typeof target === 'number' ? target : defaultTarget;
+  const current = steps[currentStepIdx] || steps[0];
 
   const handlePrev = () => {
     if (currentStepIdx > 0) setCurrentStepIdx((prev) => prev - 1);
@@ -166,14 +175,12 @@ export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({ 
         </div>
       </div>
 
-      {/* Clean Single-Sentence Explanation without awkward arrow */}
+      {/* Explanation Sentence with Arrow Raised to Text Center Level */}
       <div className="mt-1 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
         <Info className="w-3.5 h-3.5 text-[#21A038] flex-shrink-0" />
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-bold text-gray-900 dark:text-white font-mono bg-white dark:bg-gray-800 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700">
-            {current.actionText}
-          </span>
-          <span className="text-gray-400 font-medium">—</span>
+          <span className="font-semibold text-gray-900 dark:text-white font-mono">{current.actionText}</span>
+          <span className="inline-block align-middle relative -top-[1.5px] font-bold text-[#21A038] text-sm leading-none mx-0.5">→</span>
           <span>{current.actionDesc}</span>
         </div>
       </div>

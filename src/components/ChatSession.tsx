@@ -1,17 +1,36 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Paperclip, Send, CheckCheck, Mic, BookOpen, X } from 'lucide-react';
+import { Paperclip, Send, CheckCheck, Mic, BookOpen, X, ChevronLeft, ChevronRight, Layers } from 'lucide-react';
 import { Message } from '../types';
 import { initialMessages } from '../mockData';
 import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { SolarIcon } from './SolarIcon';
 import { IfiAvatar } from './IfiAvatar';
 import { FileDropZone } from './FileDropZone';
+import { SessionResponse } from '../api';
 
-interface ChatSessionProps {
-  onStepComplete?: () => void;
+export interface NewSessionCommand {
+  nonce: number;
+  seed?: number;
+  initialTopicNote?: string;
 }
 
-export const ChatSession: React.FC<ChatSessionProps> = () => {
+interface ChatSessionProps {
+  topicId?: string;
+  onSessionChange?: (session: SessionResponse | null) => void;
+  newSessionCommand?: NewSessionCommand | null;
+  planTopics?: string[];
+  currentModuleIndex?: number;
+  onModuleIndexChange?: (idx: number) => void;
+}
+
+export const ChatSession: React.FC<ChatSessionProps> = ({
+  topicId = 'task-binary-search',
+  onSessionChange,
+  newSessionCommand,
+  planTopics,
+  currentModuleIndex = 0,
+  onModuleIndexChange,
+}) => {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -19,7 +38,28 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
   const [visualizerStep, setVisualizerStep] = useState(0);
   const [uploadedNote, setUploadedNote] = useState<string | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [localModuleIdx, setLocalModuleIdx] = useState(currentModuleIndex);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Sync external module index if passed
+  useEffect(() => {
+    if (typeof currentModuleIndex === 'number') {
+      setLocalModuleIdx(currentModuleIndex);
+    }
+  }, [currentModuleIndex]);
+
+  const activeModuleIdx = localModuleIdx;
+  const modulesList = planTopics || [
+    'Модуль 1: Основные определения и постулаты',
+    'Модуль 2: Сдвиг границ и логарифмическая сложность',
+    'Модуль 3: Граничные случаи и переполнение',
+    'Модуль 4: Практические задачи и олимпиадный разбор',
+    'Модуль 5: Итоговый сократический опрос ИФИ',
+  ];
+
+  const currentModuleTitle = modulesList[activeModuleIdx] || modulesList[0];
+  const hasNextModule = activeModuleIdx < modulesList.length - 1;
+  const hasPrevModule = activeModuleIdx > 0;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -28,6 +68,41 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages, isTyping]);
+
+  // Handle new session command
+  useEffect(() => {
+    if (newSessionCommand) {
+      setMessages(initialMessages);
+      setVisualizerStep(0);
+      setUploadedNote(null);
+    }
+  }, [newSessionCommand]);
+
+  const handleNextModule = () => {
+    if (hasNextModule) {
+      const nextIdx = activeModuleIdx + 1;
+      setLocalModuleIdx(nextIdx);
+      if (onModuleIndexChange) onModuleIndexChange(nextIdx);
+
+      // Add transition message from tutor
+      const transitionMsg: Message = {
+        id: 'trans-' + Date.now(),
+        sender: 'tutor',
+        text: `Переходим к следующему модулю: «${modulesList[nextIdx]}». Как ты думаешь, какие ограничения или формулы здесь понадобятся в первую очередь?`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isUnderstandingBreakthrough: false,
+      };
+      setMessages((prev) => [...prev, transitionMsg]);
+    }
+  };
+
+  const handlePrevModule = () => {
+    if (hasPrevModule) {
+      const prevIdx = activeModuleIdx - 1;
+      setLocalModuleIdx(prevIdx);
+      if (onModuleIndexChange) onModuleIndexChange(prevIdx);
+    }
+  };
 
   const handleSend = (textToSend?: string) => {
     const text = (textToSend || inputValue).trim();
@@ -96,7 +171,6 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
     setUploadedNote(file.name);
     setIsUploadOpen(false);
 
-    // Tutor acknowledges custom notes immediately
     const confirmMsg: Message = {
       id: 'confirm-' + Date.now(),
       sender: 'tutor',
@@ -136,29 +210,63 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
 
   return (
     <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] bg-[#F8FAF9] dark:bg-[#0C1014] overflow-hidden select-none">
-      {/* Top Session Bar: Custom Notes Integration */}
-      <div className="px-6 py-2.5 border-b border-gray-100 dark:border-gray-800 bg-white/70 dark:bg-[#12161D]/70 backdrop-blur-md flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {uploadedNote ? (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#12461D] dark:text-[#8FE0A5] text-xs font-semibold border border-[#21A038]/30 shadow-xs">
-              <BookOpen className="w-3.5 h-3.5 text-[#21A038]" />
-              <span>Конспект подключен: {uploadedNote}</span>
+      {/* 
+        Sequential Study Plan Stepper & Topic Switcher:
+        Allows moving to next module seamlessly right from the chat!
+      */}
+      <div className="px-6 py-2.5 border-b border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-[#12161D]/80 backdrop-blur-md flex items-center justify-between">
+        {/* Module Title & Step Indicator */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038] flex items-center justify-center font-mono font-bold text-xs flex-shrink-0">
+            0{activeModuleIdx + 1}
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-xs text-gray-900 dark:text-white truncate">
+              {currentModuleTitle}
             </div>
-          ) : (
-            <span className="text-xs text-gray-500 font-medium">
-              Базовый курс · Бинарный поиск
-            </span>
-          )}
+            <div className="text-[10px] text-gray-400">
+              Модуль {activeModuleIdx + 1} из {modulesList.length} · Пошаговая стопка чатов
+            </div>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsUploadOpen(!isUploadOpen)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-[#21A038] text-xs font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
-        >
-          <SolarIcon name="cloud-upload-bold" className="w-3.5 h-3.5 text-[#21A038]" />
-          <span>{uploadedNote ? 'Сменить конспект' : 'Загрузить свой конспект'}</span>
-        </button>
+        {/* Stepper Controls: Prev / Next Module Button */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <button
+            type="button"
+            disabled={!hasPrevModule}
+            onClick={handlePrevModule}
+            className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+            title="Предыдущий модуль"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          {hasNextModule ? (
+            <button
+              type="button"
+              onClick={handleNextModule}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white text-xs font-semibold shadow-xs cursor-pointer active:scale-95"
+            >
+              <span>След. тема</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="text-[11px] font-bold text-[#21A038] bg-[#EAF7EE] dark:bg-[#153422] px-2.5 py-1 rounded-xl">
+              Финальный модуль
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsUploadOpen(!isUploadOpen)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-[#21A038] text-xs font-medium text-gray-700 dark:text-gray-300 transition-colors cursor-pointer ml-1"
+            title="Загрузить свой конспект"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[#21A038]" />
+            <span className="hidden sm:inline">{uploadedNote ? 'Конспект подключен' : 'Конспект'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Slide-down File Drop Drawer if user opened upload */}
@@ -201,7 +309,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                     isTutor ? 'flex-row' : 'flex-row-reverse'
                   }`}
                 >
-                  {/* Avatar shown only on the bottom-most message of a consecutive block! */}
+                  {/* Avatar shown only on bottom-most message of a consecutive chain! */}
                   {isTutor && (
                     showAvatar ? (
                       <IfiAvatar
@@ -209,7 +317,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                         isHappyTrigger={isLatest && celebrateTutor}
                       />
                     ) : (
-                      <div className="w-11 flex-shrink-0" />
+                      <div className="w-10 sm:w-11 flex-shrink-0" />
                     )
                   )}
 
@@ -232,23 +340,35 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
 
                     {/* Dedicated Ifi Joy Celebration Block when user solves or understands the step */}
                     {msg.isUnderstandingBreakthrough && (
-                      <div className="mt-3.5 p-3.5 rounded-2xl bg-[#EAF7EE] dark:bg-[#153422] border border-[#21A038]/30 flex items-center gap-3.5 animate-in fade-in zoom-in-95 duration-200">
-                        <IfiAvatar size="md" isHappyTrigger={true} />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5 text-sm font-bold text-[#12461D] dark:text-[#8FE0A5]">
-                            <SolarIcon name="cup-star-bold" className="w-4 h-4 text-[#21A038]" />
-                            <span>ИФИ радуется твоему ходу мысли!</span>
+                      <div className="mt-3.5 p-3.5 rounded-2xl bg-[#EAF7EE] dark:bg-[#153422] border border-[#21A038]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 animate-in fade-in zoom-in-95 duration-200">
+                        <div className="flex items-center gap-3">
+                          <IfiAvatar size="md" isHappyTrigger={true} />
+                          <div>
+                            <div className="flex items-center gap-1.5 text-sm font-bold text-[#12461D] dark:text-[#8FE0A5]">
+                              <SolarIcon name="cup-star-bold" className="w-4 h-4 text-[#21A038]" />
+                              <span>ИФИ радуется твоему ходу мысли!</span>
+                            </div>
+                            <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 leading-relaxed">
+                              Ты самостоятельно понял логику задачи!
+                            </p>
                           </div>
-                          <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 leading-relaxed">
-                            Ты самостоятельно определил, в какой половине искать элемент. Это основа логарифмического поиска!
-                          </p>
                         </div>
+
+                        {hasNextModule && (
+                          <button
+                            type="button"
+                            onClick={handleNextModule}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-semibold text-xs shadow-md transition-all cursor-pointer whitespace-nowrap self-end sm:self-center"
+                          >
+                            <span>К следующей теме →</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Timestamp and status — aligned cleanly under bubble */}
+                {/* Timestamp and status */}
                 <div
                   className={`mt-1.5 flex items-center gap-1 text-[11px] text-gray-400 ${
                     isTutor ? 'pl-15 justify-start' : 'pr-1 justify-end'
@@ -263,7 +383,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
             );
           })}
 
-          {/* Typing indicator with interactive Ifi mascot avatar */}
+          {/* Typing indicator */}
           {isTyping && (
             <div className="flex items-center gap-3.5">
               <IfiAvatar size="md" />
@@ -279,10 +399,10 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
         </div>
       </div>
 
-      {/* Bottom Area: Both Chips AND Input strictly aligned within max-w-4xl without scrollbar */}
+      {/* Bottom Area: Both Chips AND Input strictly aligned within max-w-4xl */}
       <div className="p-4 sm:p-6 pt-1">
         <div className="max-w-4xl mx-auto space-y-2.5">
-          {/* Quick Prompts Chips — Flex-wrap without horizontal scrollbars, always fits */}
+          {/* Quick Prompts Chips */}
           <div className="flex flex-wrap items-center gap-2">
             {promptChips.map((chip, i) => (
               <button
@@ -332,7 +452,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
               type="button"
               onClick={() => handleSend()}
               disabled={!inputValue.trim()}
-              className="w-10 h-10 rounded-full bg-[#21A038] hover:bg-[#1b852e] text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none shadow-xs hover:shadow-md cursor-pointer active:scale-95 flex-shrink-0"
+              className="w-10 h-10 rounded-full bg-[#21A038] hover:bg-[#1a852e] text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none shadow-xs hover:shadow-md cursor-pointer active:scale-95 flex-shrink-0"
               title="Отправить"
             >
               <Send className="w-4 h-4" />

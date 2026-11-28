@@ -16,6 +16,7 @@ import { FileDropZone } from './FileDropZone';
 
 interface LibraryViewProps {
   tasks?: TaskItem[];
+  onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
   onOpenNewSession: () => void;
   onAddFileTasks?: (fileName: string) => void;
@@ -23,6 +24,7 @@ interface LibraryViewProps {
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
   tasks = tasksCatalog, 
+  onSelectTask,
   onSelectTab, 
   onOpenNewSession,
   onAddFileTasks,
@@ -79,6 +81,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       );
     }
     setEditingTaskId(null);
+  };
+
+  const handleOpenTask = (task: TaskItem) => {
+    if (onSelectTask) {
+      onSelectTask(task);
+    } else {
+      onSelectTab('session');
+    }
   };
 
   return (
@@ -170,7 +180,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               key={task.id}
               className={`rounded-2xl bg-white dark:bg-[#161B22] border transition-all p-5 flex flex-col justify-between shadow-2xs hover:shadow-md ${
                 isBinarySearch
-                  ? 'border-[#21A038] ring-1 ring-[#21A038]/30'
+                  ? 'border-[#21A038] ring-2 ring-[#21A038]/30 bg-[#EAF7EE]/10'
                   : 'border-gray-100 dark:border-[#262C36] hover:border-gray-300 dark:hover:border-gray-700'
               }`}
             >
@@ -178,7 +188,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {/* Discipline Tag / File Name Badge & Level Text */}
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   {isCustom ? (
-                    /* Shows the actual beginning of the file name on the badge! */
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#EAF7EE] dark:bg-[#153422] text-[#12461D] dark:text-[#8FE0A5] flex items-center gap-1 border border-[#21A038]/30 max-w-[170px] truncate">
                       <SolarIcon name="document-text-bold" className="w-3 h-3 text-[#21A038] flex-shrink-0" />
                       <span className="truncate">{task.disciplineName}</span>
@@ -235,7 +244,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       <h3 className="font-display font-bold text-base text-gray-900 dark:text-gray-100 flex-1">
                         {task.title}
                       </h3>
-                      {/* Allow user to rename the block! */}
                       {isCustom && (
                         <button
                           onClick={() => handleStartRename(task)}
@@ -284,7 +292,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
 
                 <button
-                  onClick={() => onSelectTab('session')}
+                  onClick={() => handleOpenTask(task)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     task.status === 'completed'
                       ? 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200'

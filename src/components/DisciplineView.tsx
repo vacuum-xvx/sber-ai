@@ -1,39 +1,50 @@
 import React, { useState } from 'react';
-import { Play, CheckCircle2, ChevronRight, Layers, BookOpen } from 'lucide-react';
+import { Play, CheckCircle2, Layers } from 'lucide-react';
 import { TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { FileDropZone } from './FileDropZone';
 
 interface DisciplineViewProps {
   discipline: 'math' | 'physics' | 'cs';
+  onSelectTask: (taskId: string) => void;
   onSelectTab: (tab: TabType) => void;
 }
 
-export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSelectTab }) => {
+export const DisciplineView: React.FC<DisciplineViewProps> = ({ 
+  discipline, 
+  onSelectTab,
+  onSelectTask 
+}) => {
   const [uploadedPlan, setUploadedPlan] = useState<{ name: string; topics: string[] } | null>(null);
   const [activePlanTopicIdx, setActivePlanTopicIdx] = useState(0);
 
-  const defaultTopics = {
-    cs: [
-      { id: 't1', title: 'Бинарный поиск и монотонные предикаты', time: '15 мин', status: 'active' },
-      { id: 't2', title: 'Быстрая сортировка Хоара (QuickSort)', time: '30 мин', status: 'next' },
-      { id: 't3', title: 'Связные списки и управление указателями', time: '25 мин', status: 'locked' },
-      { id: 't4', title: 'Дерево отрезков и алгоритмы на графах', time: '40 мин', status: 'locked' },
-    ],
-    math: [
-      { id: 'm1', title: 'Предел функции и раскрытие неопределенностей', time: '35 мин', status: 'active' },
-      { id: 'm2', title: 'Геометрический смысл производной и касательная', time: '25 мин', status: 'next' },
-      { id: 'm3', title: 'Интегрирование по частям в высшей математике', time: '40 мин', status: 'locked' },
-    ],
-    physics: [
-      { id: 'p1', title: 'Второй закон Ньютона и равнодействующая сил', time: '20 мин', status: 'active' },
-      { id: 'p2', title: 'Закон сохранения импульса и упругий удар', time: '30 мин', status: 'next' },
-      { id: 'p3', title: 'Сила упругости и закон Гука', time: '25 мин', status: 'locked' },
-    ],
+  const titles = {
+    math: {
+      taskId: 'task-limit',
+      topic: 'Предел функции и неопределенности',
+      name: 'Математика',
+      icon: <span className="font-mono text-base font-bold text-[#21A038]">Σ</span>,
+      subtitle: 'Математический анализ, линейная алгебра и теория вероятностей',
+    },
+    physics: {
+      taskId: 'task-newton-second',
+      topic: 'Второй закон Ньютона и силы',
+      name: 'Физика',
+      icon: <SolarIcon name="atom-bold" className="w-5 h-5 text-[#21A038]" />,
+      subtitle: 'Классическая механика, термодинамика и электродинамика',
+    },
+    cs: {
+      taskId: 'task-binary-search',
+      topic: 'Бинарный поиск и деление пополам',
+      name: 'Информатика',
+      icon: <SolarIcon name="code-circle-bold" className="w-5 h-5 text-[#21A038]" />,
+      subtitle: 'Алгоритмы, структуры данных, асимптотика и системный дизайн',
+    },
   };
 
+  const current = titles[discipline];
+
   const handleFileUpload = (file: { name: string; size: string; type: 'plan' | 'notes' }) => {
-    // Generate an interactive study plan stack from the uploaded syllabus
     setUploadedPlan({
       name: file.name,
       topics: [
@@ -50,7 +61,6 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
       {/* 
         NO duplicate title header! The top Header bar already shows the discipline badge & name.
-        Directly display the File Drop Zone & Learning Plan Stack!
       */}
 
       {/* Interactive File Drop Section (Загрузка сторонних файлов и учебного плана) */}
@@ -87,7 +97,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
                   key={idx}
                   onClick={() => {
                     setActivePlanTopicIdx(idx);
-                    onSelectTab('session');
+                    onSelectTask(current.taskId);
                   }}
                   className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
                     isCurrent
@@ -136,29 +146,26 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div
-            onClick={() => onSelectTab('session')}
-            className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all cursor-pointer shadow-xs hover:shadow-md flex items-start justify-between"
+          <button
+            type="button"
+            onClick={() => onSelectTask(current.taskId)}
+            className="p-5 text-left rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all cursor-pointer shadow-xs hover:shadow-md flex items-start justify-between"
           >
             <div className="space-y-1">
               <span className="text-[10px] font-bold text-[#21A038] uppercase tracking-wider">
                 Актуальная тема
               </span>
               <h4 className="font-semibold text-base text-gray-900 dark:text-white">
-                {discipline === 'cs'
-                  ? 'Бинарный поиск и деление пополам'
-                  : discipline === 'physics'
-                  ? 'Второй закон Ньютона и силы'
-                  : 'Предел функции и неопределенности'}
+                {current.topic}
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Интерактивное занятие с разбором примеров и сократическим диалогом.
               </p>
             </div>
-            <button className="p-2.5 rounded-xl bg-[#21A038] text-white hover:bg-[#1b852e] transition-colors flex-shrink-0">
+            <span aria-hidden="true" className="p-2.5 rounded-xl bg-[#21A038] text-white hover:bg-[#1a852e] transition-colors flex-shrink-0">
               <Play className="w-4 h-4 fill-white" />
-            </button>
-          </div>
+            </span>
+          </button>
 
           <div
             onClick={() => onSelectTab('library')}

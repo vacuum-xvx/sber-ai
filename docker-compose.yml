@@ -15,6 +15,7 @@ services:
       retries: 20
   backend:
     build: ./backend
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     ports:
       - "8000:8000"
     environment:
@@ -44,9 +45,8 @@ services:
         condition: service_healthy
   frontend:
     build:
-      context: ./frontend
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      context: .
+      dockerfile: Dockerfile.ui
     ports:
       - "3000:3000"
     depends_on:

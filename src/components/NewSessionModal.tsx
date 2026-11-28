@@ -3,10 +3,15 @@ import { X, Code2, Check, Search, ArrowRight } from 'lucide-react';
 import { TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
 
+export interface StartSessionOptions {
+  seed?: number;
+  topicNote?: string;
+}
+
 interface NewSessionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onStartSession: (tab: TabType) => void;
+  onStartSession: (tab: TabType, options?: StartSessionOptions) => void;
 }
 
 const allKnowledgeTopics = [
@@ -38,6 +43,7 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
 }) => {
   const [selectedDiscipline, setSelectedDiscipline] = useState<'cs' | 'math' | 'physics'>('cs');
   const [topic, setTopic] = useState('');
+  const [seedInput, setSeedInput] = useState('');
   const [tutorStyle, setTutorStyle] = useState<'socratic' | 'theory'>('socratic');
 
   // Dynamic suggestions: ONLY when user enters text!
@@ -57,7 +63,11 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onStartSession('session');
+    const seed = Number(seedInput);
+    onStartSession('session', {
+      seed: seedInput.trim() && Number.isSafeInteger(seed) ? seed : undefined,
+    });
+    setSeedInput('');
     onClose();
   };
 
@@ -204,9 +214,8 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
                   <div className="p-2 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038] w-fit mb-2.5">
                     <SolarIcon name="compass-bold" className="w-4 h-4" />
                   </div>
-                  <div className="flex items-center gap-1.5 font-semibold text-xs text-gray-900 dark:text-white pr-6">
-                    <span>Сократический диалог</span>
-                    <SolarIcon name="verified-check-bold" className="w-3.5 h-3.5 text-[#21A038]" />
+                  <div className="font-semibold text-xs text-gray-900 dark:text-white pr-6">
+                    Сократический диалог
                   </div>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
                     Тьютор задает наводящие вопросы и помогает дойти до мысли самому
@@ -242,6 +251,17 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
               </button>
             </div>
           </div>
+
+          <label className="block text-xs text-gray-700 dark:text-gray-300">
+            Seed для бинарного поиска (необязательно)
+            <input
+              type="number"
+              step="1"
+              value={seedInput}
+              onChange={(event) => setSeedInput(event.target.value)}
+              className="mt-1 block w-full rounded-xl border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700"
+            />
+          </label>
 
           {/* Submit Button */}
           <div className="pt-2">
