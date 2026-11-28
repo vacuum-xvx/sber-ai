@@ -1,0 +1,22 @@
+name: Задача
+description: Задача команды Aporia AI
+title: "[Sprint] "
+body:
+  - type: input
+    id: owner
+    attributes:
+      label: Владелец и ID задачи
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Объём работ и зависимости
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Критерии готовности и проверки
+    validations:
+      required: true
