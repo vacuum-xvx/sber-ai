@@ -6,7 +6,7 @@ from typing import Any, cast
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
-from app.contracts.protocols import Domain, TurnRunner
+from app.contracts.protocols import Domain, Evaluator, SocraticFirewall, TurnRunner
 from app.core.errors import ServiceUnavailableAppError
 from app.storage.database import create_engine, create_session_factory
 from app.storage.repositories import MessageRepository, SessionRepository
@@ -22,14 +22,28 @@ _DOMAIN_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
 )
 
+_EVALUATOR_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "app.ai",
+        ("create_evaluator", "build_evaluator"),
+    ),
+)
+
+_FIREWALL_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "app.security",
+        ("create_firewall", "build_firewall", "QuestionFirewall"),
+    ),
+)
+
 _TURN_RUNNER_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "app.orchestration",
-        ("build_turn_runner", "create_turn_runner"),
+        ("build_turn_runner", "create_turn_runner", "TurnRunner"),
     ),
     (
-        "app.orchestration.graph",
-        ("build_turn_runner", "create_turn_runner"),
+        "app.orchestration.runner",
+        ("build_turn_runner", "create_turn_runner", "TurnRunner"),
     ),
     (
         "app.tutor",
@@ -58,8 +72,11 @@ def _invoke_factory(factory: Any, **available_kwargs: Any) -> Any:
     return factory(**accepted)
 
 
-def _try_resolve_domain(settings: Settings) -> Domain | None:
-    for module_name, attr_names in _DOMAIN_CANDIDATES:
+def _try_resolve_candidates(
+    candidates: tuple[tuple[str, tuple[str, ...]], ...],
+    **available_kwargs: Any,
+) -> Any | None:
+    for module_name, attr_names in candidates:
         try:
             module = importlib.import_module(module_name)
         except ImportError:
@@ -69,38 +86,43 @@ def _try_resolve_domain(settings: Settings) -> Domain | None:
             if not callable(candidate):
                 continue
             try:
-                resolved = _invoke_factory(candidate, settings=settings)
+                resolved = _invoke_factory(candidate, **available_kwargs)
             except (ImportError, TypeError, ValueError, RuntimeError):
                 continue
             if resolved is not None:
-                return cast(Domain, resolved)
+                return resolved
     return None
+
+
+def _try_resolve_domain(settings: Settings) -> Domain | None:
+    resolved = _try_resolve_candidates(_DOMAIN_CANDIDATES, settings=settings)
+    return cast(Domain, resolved) if resolved is not None else None
+
+
+def _try_resolve_evaluator(settings: Settings) -> Evaluator | None:
+    resolved = _try_resolve_candidates(_EVALUATOR_CANDIDATES, settings=settings)
+    return cast(Evaluator, resolved) if resolved is not None else None
+
+
+def _try_resolve_firewall(settings: Settings) -> SocraticFirewall | None:
+    resolved = _try_resolve_candidates(_FIREWALL_CANDIDATES, settings=settings)
+    return cast(SocraticFirewall, resolved) if resolved is not None else None
 
 
 def _try_resolve_turn_runner(
     settings: Settings,
     domain: Domain | None,
 ) -> TurnRunner | None:
-    for module_name, attr_names in _TURN_RUNNER_CANDIDATES:
-        try:
-            module = importlib.import_module(module_name)
-        except ImportError:
-            continue
-        for attr_name in attr_names:
-            candidate = getattr(module, attr_name, None)
-            if not callable(candidate):
-                continue
-            try:
-                resolved = _invoke_factory(
-                    candidate,
-                    settings=settings,
-                    domain=domain,
-                )
-            except (ImportError, TypeError, ValueError, RuntimeError):
-                continue
-            if resolved is not None:
-                return cast(TurnRunner, resolved)
-    return None
+    evaluator = _try_resolve_evaluator(settings)
+    firewall = _try_resolve_firewall(settings)
+    resolved = _try_resolve_candidates(
+        _TURN_RUNNER_CANDIDATES,
+        settings=settings,
+        domain=domain,
+        evaluator=evaluator,
+        firewall=firewall,
+    )
+    return cast(TurnRunner, resolved) if resolved is not None else None
 
 
 @dataclass
