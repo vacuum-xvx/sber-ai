@@ -7,6 +7,7 @@ import { SolarIcon } from './SolarIcon';
 import { IfiAvatar } from './IfiAvatar';
 import { FileDropZone } from './FileDropZone';
 import { SessionResponse } from '../api';
+import { RichMessageContent } from './RichMessageContent';
 
 export interface NewSessionCommand {
   nonce: number;
@@ -329,7 +330,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                         : 'bg-[#D2F4DB] text-[#0C3B18] rounded-tr-sm font-medium shadow-xs'
                     }`}
                   >
-                    <p>{msg.text}</p>
+                    <RichMessageContent text={msg.text} />
 
                     {/* Interactive Visualizer Widget embedded in chat flow */}
                     {msg.hasVisualization && (

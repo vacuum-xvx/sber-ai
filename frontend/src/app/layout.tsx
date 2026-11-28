@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Aporia AI" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="ru">
       <body className="antialiased">{children}</body>
     </html>
   );

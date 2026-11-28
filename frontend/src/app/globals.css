@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafafa;
-  --foreground: #171717;
+  --background: #eef4f0;
+  --foreground: #182d29;
+  --line: #d5e3dc;
+  --muted: #526862;
+  --accent: #126756;
 }
 
 @theme inline {
@@ -13,4 +16,125 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  min-height: 100svh;
+  font-family: system-ui, sans-serif;
+}
+
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid #217f6a;
+  outline-offset: 3px;
+}
+
+.brand, .user-actions, .topbar, .workspace-heading, .composer-actions {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.brand { width: fit-content; font-size: 1.05rem; font-weight: 750; }
+.brand svg { color: var(--accent); }
+.account-layout {
+  min-height: 100svh;
+  max-width: 62rem;
+  margin: auto;
+  padding: 2rem;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: clamp(2rem, 7vw, 6rem);
+  place-content: center;
+  align-items: center;
+}
+.intro h1, .workspace-heading h1 { font-weight: 760; letter-spacing: -.045em; }
+.intro h1 { font-size: clamp(2.65rem, 6vw, 5rem); line-height: 1.01; margin: 1.5rem 0 1rem; }
+.intro p { color: var(--muted); max-width: 32ch; line-height: 1.55; }
+.account-card, .tools-card, .chat-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+.account-card { padding: clamp(1.2rem, 4vw, 2rem); min-width: 0; }
+h2 { font-weight: 710; }
+.account-card h2 { font-size: 1.35rem; margin: 0 0 1.3rem; }
+.account-card form { display: grid; gap: .55rem; }
+.account-card label { font-size: .9rem; font-weight: 620; }
+.account-card input, .composer textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  padding: .72rem;
+  margin-bottom: .45rem;
+  background: #fbfdfb;
+}
+.primary, .plain, .subject, .text-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.55rem;
+  padding: .55rem .8rem;
+  border-radius: .55rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.primary { background: var(--accent); color: white; }
+.primary:hover { background: #0c5545; }
+.plain { border: 1px solid var(--line); background: #fff; }
+.plain:hover, .subject:hover { background: #e8f4ed; }
+.text-button { color: var(--accent); margin-top: .65rem; }
+.error { color: #a02a3e; font-size: .9rem; margin: .3rem 0; }
+.topbar {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: .65rem max(1rem, calc((100% - 68rem) / 2));
+  background: #fff;
+}
+.user-actions span { color: var(--muted); font-size: .85rem; }
+.workspace-layout {
+  margin: auto;
+  max-width: 70rem;
+  padding: clamp(.9rem, 3vw, 2rem) 1rem;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 1rem;
+}
+.workspace-heading { grid-column: 1/-1; justify-content: space-between; }
+.workspace-heading h1 { font-size: clamp(1.75rem, 4vw, 2.6rem); }
+.workspace-tools { display: grid; align-content: start; gap: .75rem; }
+.tools-card { display: grid; gap: .45rem; padding: 1rem; }
+.tools-card h2, .chat-card h2 { display: flex; align-items: center; gap: .45rem; }
+.tools-card p { color: var(--muted); font-size: .88rem; line-height: 1.45; }
+.tools-card .linked { color: var(--accent); font-weight: 700; }
+.subject { justify-content: start; border: 1px solid transparent; padding-inline: .55rem; }
+.subject[aria-pressed="true"] { background: #e3f2eb; color: #0e5c4b; border-color: #b8dbcc; }
+.chat-card { display: grid; grid-template-rows: auto 1fr auto; min-height: 32rem; height: min(71vh, 49rem); }
+.chat-card h2 { border-bottom: 1px solid var(--line); padding: .85rem 1rem; }
+.chat-card h2 svg { color: var(--accent); }
+.transcript { overflow: auto; min-height: 0; padding: 1rem; }
+.empty-chat { color: var(--muted); max-width: 42ch; }
+.turn { display: grid; gap: .45rem; margin-bottom: .9rem; }
+.student, .tutor {
+  width: fit-content;
+  max-width: min(90%, 62ch);
+  padding: .64rem .84rem;
+  border-radius: .85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.48;
+}
+.student { justify-self: end; background: #dcedff; color: #173a59; border-bottom-right-radius: .2rem; }
+.tutor { background: #eef4f0; border-bottom-left-radius: .2rem; }
+.composer { border-top: 1px solid var(--line); padding: .8rem; }
+.composer textarea { resize: vertical; min-height: 3.2rem; max-height: 13rem; }
+.composer-actions { justify-content: space-between; color: var(--muted); font-size: .88rem; }
+
+@media (max-width: 720px) {
+  .account-layout { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+  .intro h1 { margin-top: .75rem; }
+  .workspace-layout { grid-template-columns: minmax(0, 1fr); }
+  .workspace-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chat-card { min-height: 30rem; }
+}
+@media (max-width: 370px) {
+  .workspace-tools { grid-template-columns: minmax(0, 1fr); }
 }
