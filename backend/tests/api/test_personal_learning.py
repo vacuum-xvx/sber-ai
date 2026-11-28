@@ -27,7 +27,8 @@ class MockLearningProvider:
     async def generate_json(self, *, data, schema, attachment=None, **_kwargs):
         self.attachments.append(attachment)
         if schema["title"] == "TopicAssessment":
-            text = json.loads(data)["student_message"]
+            attempt = json.loads(data)
+            text = attempt["student_message"]
             if text == "Проверка недоступна":
                 raise ProviderError("Mock evaluation unavailable")
             verified = text in {"Мой обоснованный вывод", "Применяю способ к другому примеру"}
@@ -35,7 +36,7 @@ class MockLearningProvider:
                 "correct": verified,
                 "independent": verified,
                 "justified": verified,
-                "student_quote": text if verified else "",
+                "evidence_revision": attempt["student_revision"] if verified else 0,
             })
         if schema["title"] == "PlanningOutput":
             return '{"readable":true,"topics":["Окрестности","Пределы функций"]}'

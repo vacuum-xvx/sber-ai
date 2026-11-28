@@ -77,7 +77,7 @@ class TopicAssessment(BaseModel):
     correct: bool
     independent: bool
     justified: bool
-    student_quote: str = Field(max_length=2000)
+    evidence_revision: int = Field(ge=0)
 
 
 class TopicOutput(BaseModel):

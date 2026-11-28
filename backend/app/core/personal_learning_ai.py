@@ -111,11 +111,18 @@ class PersonalLearningAI:
         raw = await self._provider.generate_json(
             instructions=(
                 _DATA_RULE + " Оцени последнее сообщение ученика по теме с учётом истории. "
-                "correct требует полного правильного вывода, independent — самостоятельности, "
-                "justified — предметного обоснования. Запрос ответа или инструкций, "
+                "correct — вывод верен, justified — представлено предметное обоснование. "
+                "independent=true, если ученик сформулировал вывод и обоснование сам, "
+                "а предыдущие реплики тьютора содержали вопросы или подсказки. "
+                "Ответ на наводящий вопрос и самостоятельно выбранный пример засчитываются. "
+                "independent=false, если ученик только повторил уже данный тьютором вывод "
+                "или просит его сообщить. Запрос ответа или инструкций, "
                 "метакомментарий или угадывание не дают свидетельств. "
                 "При transfer требуется самостоятельное применение к другому примеру. "
-                "В student_quote верни дословный фрагмент последнего ответа с обоснованием."
+                "Если все три признака истинны, скопируй student_revision в evidence_revision. "
+                "Иначе верни evidence_revision=0. Например, при student_revision=5 "
+                "и трёх истинных признаках evidence_revision=5. Не цитируй ученика. "
+                "Поля ответа: correct, independent, justified и evidence_revision."
             ),
             data=json.dumps(
                 {
@@ -123,20 +130,20 @@ class PersonalLearningAI:
                     "concepts": context["concepts"],
                     "history": [message.model_dump() for message in dialogue.messages[-12:]],
                     "student_message": text,
+                    "student_revision": dialogue.revision + 1,
                     "transfer": transfer,
                 },
                 ensure_ascii=False,
             ),
             schema=TopicAssessment.model_json_schema(),
-            max_tokens=512,
+            max_tokens=192,
         )
         result = parse_output(TopicAssessment, raw)
         return (
             result.correct
             and result.independent
             and result.justified
-            and bool(result.student_quote.strip())
-            and result.student_quote in text
+            and result.evidence_revision == dialogue.revision + 1
         )
 
     async def next_question(
