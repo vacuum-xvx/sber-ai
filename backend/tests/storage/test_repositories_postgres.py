@@ -75,7 +75,10 @@ async def _list_public_tables(engine: AsyncEngine) -> set[str]:
 async def test_alembic_migrations_upgrade_downgrade_upgrade(
     postgres_test_url: str,
 ) -> None:
-    expected_tables = {"sessions", "messages", "idempotency_receipts"}
+    expected_tables = {
+        "sessions", "messages", "idempotency_receipts",
+        "users", "login_attempts", "login_sessions",
+    }
     verify_engine = create_engine(
         Settings(database_url=postgres_test_url), use_pool=False
     )
@@ -95,16 +98,56 @@ async def test_alembic_migrations_upgrade_downgrade_upgrade(
         )
         tables_at_base = await _list_public_tables(verify_engine)
         assert expected_tables.isdisjoint(tables_at_base)
-    finally:
+
+        await anyio.to_thread.run_sync(
+            lambda: run_alembic(
+                postgres_test_url, lambda cfg: command.upgrade(cfg, "0001_initial")
+            )
+        )
+        legacy = make_sample_session_state(revision=0)
+        async with verify_engine.begin() as db:
+            await db.execute(
+                text("""
+                    INSERT INTO sessions (
+                        session_id, task_id, status, current_concept, phase, hint_level, revision,
+                        state_snapshot, first_message_id, first_message_reply
+                    ) VALUES (
+                        :session_id, :task_id, :status, :concept, :phase, 0, 0,
+                        CAST(:snapshot AS jsonb), :message_id, '[MOCK] Вопрос тьютора'
+                    )
+                """),
+                {
+                    "session_id": legacy.session_id,
+                    "task_id": legacy.task_id,
+                    "status": legacy.status.value,
+                    "concept": legacy.current_concept.value,
+                    "phase": legacy.phase.value,
+                    "snapshot": legacy.model_dump_json(),
+                    "message_id": uuid4(),
+                },
+            )
         await anyio.to_thread.run_sync(
             lambda: run_alembic(
                 postgres_test_url, lambda cfg: command.upgrade(cfg, "head")
             )
         )
         tables_restored = await _list_public_tables(verify_engine)
-        await verify_engine.dispose()
-
-    assert expected_tables.issubset(tables_restored)
+        assert expected_tables.issubset(tables_restored)
+        repository = SessionRepository(create_session_factory(verify_engine))
+        restored = await repository.get_session(legacy.session_id)
+        assert restored.state == legacy
+        await repository.require_access(legacy.session_id, None, allow_guest=True)
+        with pytest.raises(SessionNotFoundError):
+            await repository.require_access(legacy.session_id, uuid4(), allow_guest=False)
+    finally:
+        try:
+            await anyio.to_thread.run_sync(
+                lambda: run_alembic(
+                    postgres_test_url, lambda cfg: command.upgrade(cfg, "head")
+                )
+            )
+        finally:
+            await verify_engine.dispose()
 
 
 @pytest.mark.anyio

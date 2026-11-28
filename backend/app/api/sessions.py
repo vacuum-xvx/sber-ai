@@ -3,7 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Response, status
 
-from app.api.dependencies import get_session_service
+from app.api.dependencies import (
+    get_learning_user,
+    get_session_service,
+    require_session_access,
+)
 from app.contracts.api import (
     CreateSessionRequest,
     ErrorResponse,
@@ -13,9 +17,12 @@ from app.contracts.api import (
     ProgressResponse,
     SessionResponse,
 )
+from app.contracts.auth import CurrentUserResponse
 from app.core.service import SessionService
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": ErrorResponse, "description": "Sign-in required"},
+    403: {"model": ErrorResponse, "description": "Origin forbidden"},
     404: {"model": ErrorResponse, "description": "Session not found"},
     409: {"model": ErrorResponse, "description": "Conflict"},
     412: {"model": ErrorResponse, "description": "Precondition failed"},
@@ -38,11 +45,12 @@ router = APIRouter(
 )
 async def create_session(
     response: Response,
+    user: Annotated[CurrentUserResponse | None, Depends(get_learning_user)],
     service: Annotated[SessionService, Depends(get_session_service)],
     payload: Annotated[CreateSessionRequest | None, Body()] = None,
 ) -> SessionResponse:
     seed = payload.seed if payload is not None else None
-    result, etag = await service.create_session(seed=seed)
+    result, etag = await service.create_session(seed=seed, owner_id=user.user_id if user else None)
     response.headers["ETag"] = etag
     return result
 
@@ -50,6 +58,7 @@ async def create_session(
 @router.get(
     "/sessions/{session_id}",
     response_model=SessionResponse,
+    dependencies=[Depends(require_session_access)],
 )
 async def get_session(
     session_id: UUID,
@@ -64,6 +73,7 @@ async def get_session(
 @router.post(
     "/sessions/{session_id}/messages",
     response_model=MessageResponse,
+    dependencies=[Depends(require_session_access)],
 )
 async def post_message(
     session_id: UUID,
@@ -84,6 +94,7 @@ async def post_message(
 @router.get(
     "/sessions/{session_id}/progress",
     response_model=ProgressResponse,
+    dependencies=[Depends(require_session_access)],
 )
 async def get_progress(
     session_id: UUID,
@@ -98,6 +109,7 @@ async def get_progress(
 @router.get(
     "/sessions/{session_id}/messages",
     response_model=HistoryResponse,
+    dependencies=[Depends(require_session_access)],
 )
 async def get_messages(
     session_id: UUID,
