@@ -590,6 +590,18 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                   </span>
                 </div>
                 <p>{session.task.statement}</p>
+                {isBinarySearch && session.task.array?.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {session.task.array.map((num, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 rounded-md bg-white dark:bg-[#0F141A] border border-gray-200 dark:border-[#262C36] font-mono text-xs font-semibold text-gray-800 dark:text-gray-100"
+                      >
+                        {num}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
