@@ -589,7 +589,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                     rev #{session.revision}
                   </span>
                 </div>
-                <p>{session.task.statement}</p>
+                <RichMessageContent text={session.task.statement} />
                 {isBinarySearch && session.task.array?.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {session.task.array.map((num, idx) => (

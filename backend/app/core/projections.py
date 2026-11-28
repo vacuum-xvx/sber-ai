@@ -17,6 +17,7 @@ from app.contracts.enums import ConceptId, ConceptStatus, LearningPhase
 from app.contracts.session import SessionState
 from app.contracts.task import PublicTaskSpec
 from app.core.errors import ValidationAppError
+from app.orchestration.catalog import EXERCISES
 
 _STRONG_ETAG_PATTERN = re.compile(r'^"[0-9]+"\Z')
 
@@ -52,9 +53,7 @@ def _project_concepts(
         completed = {LearningPhase.TRANSFER: 1, LearningPhase.COMPLETED: 2}
         return [], None, Progress(completed=completed.get(state.phase, 0), total=2)
 
-    status_by_concept = {
-        entry.concept_id: entry.status for entry in state.concepts
-    }
+    status_by_concept = {entry.concept_id: entry.status for entry in state.concepts}
     ordered: list[PublicConcept] = []
     for slot, concept_id in enumerate(ConceptId, start=1):
         status = status_by_concept.get(concept_id, ConceptStatus.UNKNOWN)
@@ -84,9 +83,7 @@ def _project_concepts(
     public_current_concept = (
         None if current_status == ConceptStatus.UNKNOWN else state.current_concept
     )
-    completed = sum(
-        1 for item in ordered if item.status == ConceptStatus.VERIFIED
-    )
+    completed = sum(1 for item in ordered if item.status == ConceptStatus.VERIFIED)
     return ordered, public_current_concept, Progress(completed=completed, total=7)
 
 
@@ -110,10 +107,17 @@ def project_session_response(
     first_message_reply: str,
 ) -> SessionResponse:
     progress_view = project_progress_response(state)
+    # Catalog exercises are fixed by topic ID. Use the current display text for
+    # sessions saved before task statements carried math markup.
+    exercise = (
+        EXERCISES.get(state.task.public.topic_id)
+        if state.task.public.topic_id
+        else None
+    )
     public_task = PublicTaskSpec(
         task_id=state.task.public.task_id,
         topic_id=state.task.public.topic_id,
-        statement=state.task.public.statement,
+        statement=exercise.statement if exercise else state.task.public.statement,
         array=list(state.task.public.array),
         target=state.task.public.target,
     )
@@ -143,9 +147,7 @@ def project_message_response(
     progress_view = project_progress_response(state)
     security = SecuritySummary(
         redirected=(
-            bool(reply.security.redirected)
-            if reply.security is not None
-            else False
+            bool(reply.security.redirected) if reply.security is not None else False
         ),
     )
     return MessageResponse(
