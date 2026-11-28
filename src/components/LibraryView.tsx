@@ -1,8 +1,10 @@
+import { defaultCourses } from '../courseCatalog';
 import { CourseProgram } from './CourseProgram';
 import React, { useState } from 'react';
 import { Search, Heart } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
+import { expandCourseTask } from '../courseTopics';
 import { PersonalLearning } from './PersonalLearning';
 import type { Subject } from '../personalLearningApi';
 
@@ -19,7 +21,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onSelectTask,
   onSelectTab, 
 }) => {
-  const [activeTab, setActiveTab] = useState<'in_progress' | 'completed' | 'custom'>('in_progress');
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('all');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
@@ -29,7 +31,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [openCourseId, setOpenCourseId] = useState<string | null>(null);
 
   if (subjectFilter) {
-    const subjectTasks = tasks.filter((task) => task.discipline === subjectFilter);
+    const subjectTasks = tasks.filter((task) => task.discipline === subjectFilter).flatMap(expandCourseTask);
     return (
       <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram
@@ -44,76 +46,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   }
 
-  // Courses data adapted to the clean reference format (T-Academy style)
-  const defaultCourses = [
-    {
-      id: 'task-binary-search',
-      title: 'Алгоритмы и структуры данных 2026',
-      subtopic: 'Бинарный поиск и деление пополам',
-      discipline: 'cs',
-      disciplineName: 'Информатика',
-      progressPercent: 65,
-      pace: 'В своем темпе',
-      status: 'in_progress',
-      isOlympiad: true,
-    },
-    {
-      id: 'task-limit',
-      title: 'Высшая математика: Пределы и производные',
-      subtopic: 'Раскрытие неопределенностей [0/0]',
-      discipline: 'math',
-      disciplineName: 'Математика',
-      progressPercent: 40,
-      pace: 'До 30 июня в 23:59',
-      status: 'in_progress',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-newton-second',
-      title: 'Классическая механика: Законы Ньютона',
-      subtopic: 'Второй закон Ньютона и силы трения',
-      discipline: 'physics',
-      disciplineName: 'Физика',
-      progressPercent: 100,
-      pace: 'В своем темпе',
-      status: 'completed',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-quicksort',
-      title: 'AI и алгоритмы сортировки (2026)',
-      subtopic: 'Быстрая сортировка Хоара O(N log N)',
-      discipline: 'cs',
-      disciplineName: 'Информатика',
-      progressPercent: 100,
-      pace: 'В своем темпе',
-      status: 'completed',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-linked-list',
-      title: 'Основы системного программирования',
-      subtopic: 'Связные списки и управление памятью',
-      discipline: 'cs',
-      disciplineName: 'Информатика',
-      progressPercent: 50,
-      pace: 'До 1 января в 00:00',
-      status: 'in_progress',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-integration',
-      title: 'Олимпиадная математика и анализ',
-      subtopic: 'Интегрирование по частям',
-      discipline: 'math',
-      disciplineName: 'Математика',
-      progressPercent: 20,
-      pace: 'В своем темпе',
-      status: 'in_progress',
-      isOlympiad: true,
-    },
-  ];
-
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -122,11 +54,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   // Filter courses by tab, search, and tag
   const displayedCourses = defaultCourses.filter((course) => {
     const matchesTab =
-      activeTab === 'in_progress'
-        ? course.status === 'in_progress'
-        : activeTab === 'completed'
-        ? course.status === 'completed'
-        : true;
+      activeTab !== 'completed' || course.status === 'completed';
 
     const matchesSearch =
       course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -152,7 +80,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const openCourse = defaultCourses.find((course) => course.id === openCourseId);
   if (openCourse) {
-    const courseTasks = tasks.filter((task) => task.id === openCourse.id);
+    const mainTask = tasks.find((task) => task.id === openCourse.id);
+    const courseTasks = mainTask ? expandCourseTask(mainTask) : [];
     return (
       <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram
@@ -172,15 +101,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-8">
           <button
             type="button"
-            onClick={() => setActiveTab('in_progress')}
+            onClick={() => setActiveTab('all')}
             className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
-              activeTab === 'in_progress'
+              activeTab === 'all'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Прохожу</span>
-            {activeTab === 'in_progress' && (
+            <span>Внешние курсы</span>
+            {activeTab === 'all' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
           </button>
@@ -232,6 +161,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <PersonalLearning key={subject} subject={subject} />
         </div>
       ) : (<>
+      {activeTab === 'all' && selectedTag === 'all' && !searchQuery.trim() && (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {([
+              { title: 'Математика', tab: 'discipline_math', description: 'Пределы, производные и интегралы' },
+              { title: 'Физика', tab: 'discipline_physics', description: 'Механика и законы Ньютона' },
+              { title: 'Информатика', tab: 'discipline_cs', description: 'Алгоритмы и структуры данных' },
+            ] as const
+          ).map(({ title, tab, description }) => (
+            <button key={tab} type="button" onClick={() => onSelectTab(tab)}
+              className="flex min-h-[148px] flex-col items-start gap-1 rounded-2xl border border-gray-200/80 bg-white p-5 text-left shadow-2xs transition-all hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
+              <span className="font-display text-sm font-bold text-gray-900 dark:text-white sm:text-[15px]">{title}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{description}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {/* Search Input Bar (matching reference) */}
       <div className="relative w-full">
         <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -272,18 +217,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         })}
       </div>
 
-      {/* Section: Курсы и планы */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-display font-bold text-gray-900 dark:text-white">
-            Курсы и планы
+            {activeTab === 'completed' ? 'Завершённые курсы' : 'Внешние курсы'}
           </h3>
           <span className="text-xs text-gray-400 font-medium">
             Найдено: {displayedCourses.length}
           </span>
         </div>
 
-        {/* 3-Column Clean Cards Grid (Matching reference pixel-perfect) */}
+        {/* Course cards */}
         <div className="grid grid-cols-1 min-[520px]:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           {displayedCourses.map((course) => {
             const isFav = !!favorites[course.id];

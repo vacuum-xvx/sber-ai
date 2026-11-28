@@ -108,7 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }`}
           >
             <Bookmark className="w-4 h-4 flex-shrink-0" />
-            <span>Библиотека задач</span>
+            <span>Курсы и планы</span>
           </button>
 
         </nav>

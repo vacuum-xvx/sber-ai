@@ -80,6 +80,48 @@ export function createBackendClient(env, fetcher = fetch) {
   function accountRequest(action, options) {
     return request(`/internal/telegram/accounts/${action}`, { ...options, internal: true });
   }
+  function sessionApi(basePath, internal = false) {
+    return {
+      start: (topicId) => request(basePath, {
+        method: "POST", internal, data: topicId ? { topic_id: topicId } : undefined,
+      }),
+      get: (id) => request(`${basePath}/${encodeURIComponent(id)}`, { internal }),
+      history: (id, cursor) => {
+        const params = new URLSearchParams({ limit: "100" });
+        if (cursor !== null) params.set("cursor", cursor);
+        return request(`${basePath}/${encodeURIComponent(id)}/messages?${params}`, { internal });
+      },
+      post: (id, text, revision, { chatId, updateId }) => request(`${basePath}/${encodeURIComponent(id)}/messages`, {
+        method: "POST",
+        revision,
+        internal,
+        data: { message: text, client_message_id: messageId(chatId, updateId) },
+      }),
+    };
+  }
+
+  function linkedLearning(chatId) {
+    const basePath = `/internal/telegram/learning/${chatKey(chatId)}`;
+    const dialogues = `${basePath}/topic-dialogues`;
+    return {
+      sessions: sessionApi(`${basePath}/sessions`, true),
+      courses: (subject) => request(`${basePath}/courses?${new URLSearchParams({ subject })}`, { internal: true }),
+      course: (id) => request(`${basePath}/courses/${encodeURIComponent(id)}`, { internal: true }),
+      dialogue: (id) => request(`${dialogues}/${encodeURIComponent(id)}`, { internal: true }),
+      startTopic: (course, index, revision, updateId) => request(dialogues, {
+        method: "POST", internal: true,
+        data: {
+          subject: course.subject,
+          course_topic: { course_id: course.id, index, revision },
+          client_request_id: messageId(chatId, updateId),
+        },
+      }),
+      sendTopic: (dialogue, text, updateId) => request(`${dialogues}/${encodeURIComponent(dialogue.id)}/messages`, {
+        method: "POST", internal: true,
+        data: { text, revision: dialogue.revision, client_request_id: messageId(chatId, updateId) },
+      }),
+    };
+  }
 
   return {
     store: {
@@ -98,19 +140,7 @@ export function createBackendClient(env, fetcher = fetch) {
       code: (sessionToken) => accountRequest("code", { method: "POST", sessionToken }),
       logout: (sessionToken) => accountRequest("logout", { method: "POST", sessionToken }),
     },
-    sessions: {
-      start: () => request("/api/sessions", { method: "POST" }),
-      get: (id) => request(`/api/sessions/${encodeURIComponent(id)}`),
-      history: (id, cursor) => {
-        const params = new URLSearchParams({ limit: "100" });
-        if (cursor !== null) params.set("cursor", cursor);
-        return request(`/api/sessions/${encodeURIComponent(id)}/messages?${params}`);
-      },
-      post: (id, text, revision, { chatId, updateId }) => request(`/api/sessions/${encodeURIComponent(id)}/messages`, {
-        method: "POST",
-        revision,
-        data: { message: text, client_message_id: messageId(chatId, updateId) },
-      }),
-    },
+    sessions: sessionApi("/api/sessions"),
+    linkedLearning,
   };
 }

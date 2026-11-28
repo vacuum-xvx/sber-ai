@@ -18,10 +18,12 @@ export const MathDisplay: React.FC<MathDisplayProps> = ({
         throwOnError: false,
         displayMode: !inline,
       });
-    } catch (e) {
-      return math;
+    } catch {
+      return null;
     }
   }, [math, inline]);
+
+  if (html === null) return <span className={className}>{math}</span>;
 
   return (
     <span

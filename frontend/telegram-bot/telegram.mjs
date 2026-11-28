@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { mockTurn } from "./mock-tutor.mjs";
+import { learningInput } from "./learning-menu.mjs";
 import { subjects } from "./subjects.mjs";
 
 class TelegramError extends Error {
@@ -58,6 +59,8 @@ export async function registerTelegramCommands(call, miniAppUrl) {
   const navigation = [
     ...(miniAppUrl ? [{ command: "app", description: openMiniApp }] : []),
     { command: "back", description: "Назад к выбору предмета" },
+    { command: "tasks", description: "Задачи по предметам" },
+    { command: "courses", description: "Мои курсы" },
     { command: "continue", description: "Продолжить текущую задачу" },
     { command: "reset", description: "Новая задача" },
   ];
@@ -71,17 +74,21 @@ export async function registerTelegramCommands(call, miniAppUrl) {
   if (miniAppUrl) {
     const current = await call("getChatMenuButton");
     if (current.type !== "web_app" || current.text !== openMiniApp || current.web_app?.url !== miniAppUrl) {
-      await call("setChatMenuButton", { menu_button: { type: "web_app", text: openMiniApp, web_app: { url: miniAppUrl } } });
+      const menu = { type: "web_app", text: openMiniApp, web_app: { url: miniAppUrl } };
+      await call("setChatMenuButton", { menu_button: JSON.stringify(menu) });
     }
   }
 }
 
 const newTaskButton = "↻ Новая задача";
 const backButton = "↩ Назад";
+const tasksButton = "📝 Задачи";
+const coursesButton = "📚 Мои курсы";
 const subjectKeyboard = {
   keyboard: [
     [subjects.math.label, subjects.physics.label],
     [subjects.cs.label, newTaskButton],
+    [tasksButton, coursesButton],
   ],
   is_persistent: true,
   resize_keyboard: true,
@@ -106,7 +113,7 @@ function readUpdate(update, subjectMenu) {
   if (callback) {
     if (callback.from?.id !== message.chat.id) return null;
     const id = callback.data?.startsWith("subject:") ? callback.data.slice(8) : null;
-    const input = Object.hasOwn(subjects, id) ? `/subject ${id}` : "/topics";
+    const input = learningInput(callback.data) ?? (Object.hasOwn(subjects, id) ? `/subject ${id}` : "/topics");
     return { chatId: message.chat.id, input, callbackId: callback.id };
   }
   const text = message.text ?? "";
@@ -114,14 +121,15 @@ function readUpdate(update, subjectMenu) {
   const subject = subjectMenu && Object.keys(subjects).find((id) => subjects[id].label === trimmed);
   const reset = subjectMenu && trimmed === newTaskButton;
   const back = subjectMenu && (trimmed === backButton || /^\/back(?:@\w+)?$/iu.test(trimmed));
+  const menuInput = subjectMenu && (trimmed === tasksButton ? "/tasks" : trimmed === coursesButton ? "/courses" : null);
   const linkCode = subjectMenu ? /^\/start(?:@\w+)?\s+link_([A-Za-z0-9_-]{32})$/u.exec(trimmed)?.[1] : undefined;
-  const input = linkCode ? "/continue" : subject ? `/subject ${subject}` : reset ? "/reset" : back ? "/topics" : text;
+  const input = linkCode ? "/continue" : subject ? `/subject ${subject}` : reset ? "/reset" : back ? "/topics" : menuInput || text;
   return {
     chatId: message.chat.id,
     input,
     studentText: linkCode || back ? "" : text,
     linkCode,
-    eraseId: subject || reset || back || linkCode ? message.message_id : undefined,
+    eraseId: subject || reset || back || menuInput || linkCode ? message.message_id : undefined,
     incomingMessageId: message.message_id,
   };
 }
@@ -235,8 +243,11 @@ async function prepareTurn(call, options, event, updateId, prepared) {
       return { text: context.receipt.reply, session: context.state };
     }
 
-    const run = () => turn(context.state ?? undefined, input, { chatId, updateId });
-    const showThought = subjectMenu && !callbackId && input.trim() && !input.trimStart().startsWith("/");
+    const run = () => turn(context.state ?? undefined, input, {
+      chatId, updateId, ...(context.native_linked ? { nativeLinked: true } : {}),
+    });
+    const showThought = subjectMenu && (input.startsWith("/topic ") ||
+      (!callbackId && input.trim() && !input.trimStart().startsWith("/")));
     let result;
     if (showThought) {
       const outcome = await workWithThought(call, prepared, run, event, updateId, thoughtAfter);
@@ -278,10 +289,20 @@ async function processUpdate(call, options, event, updateId, prepared) {
       });
       return;
     }
+    if (options.learningMenu) {
+      if (!Object.hasOwn(prepared, "learningMenu")) {
+        prepared.learningMenu = await options.learningMenu(input, chatId, options.miniAppUrl);
+      }
+      if (prepared.learningMenu) {
+        await deliver(call, prepared, { chat_id: chatId, ...prepared.learningMenu }, event.eraseId);
+        return;
+      }
+    }
     prepared.result ??= await prepareTurn(call, options, event, updateId, prepared);
     const { session, keepKeyboard, text } = prepared.result;
     const savedAnswer = options.subjectMenu && options.store && !keepKeyboard && trimmedInput &&
-      !trimmedInput.startsWith("/") && (session?.sharedId || (session?.task && session.task !== trimmedInput.slice(0, 4000)));
+      !trimmedInput.startsWith("/") && (session?.sharedId || session?.topicDialogueId ||
+        (session?.task && session.task !== trimmedInput.slice(0, 4000)));
     const answerId = savedAnswer ? incomingMessageId : undefined;
     const response = {
       chat_id: chatId,
@@ -382,10 +403,13 @@ async function pollConcurrent(call, options) {
 
 export async function pollTelegram(call, {
   retry = delay, turn = mockTurn, subjectMenu = false, store, thoughtAfter = 250,
-  concurrency = 1, busyPollMs = 500, miniAppUrl,
+  concurrency = 1, busyPollMs = 500, miniAppUrl, learningMenu,
 } = {}) {
   const allowedUpdates = subjectMenu ? ["message", "callback_query"] : ["message"];
-  const options = { retry, turn, subjectMenu, store, thoughtAfter, concurrency, busyPollMs, miniAppUrl, allowedUpdates, sessions: new Map() };
+  const options = {
+    retry, turn, subjectMenu, store, thoughtAfter, concurrency, busyPollMs, miniAppUrl, learningMenu,
+    allowedUpdates, sessions: new Map(),
+  };
   if (concurrency > 1) return pollConcurrent(call, options);
 
   let offset = 0;

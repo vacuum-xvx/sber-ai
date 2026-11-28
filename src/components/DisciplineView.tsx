@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play } from 'lucide-react';
 import type { TaskItem } from '../types';
+import { expandCourseTask } from '../courseTopics';
 import { tasksCatalog } from '../mockData';
 import { SolarIcon } from './SolarIcon';
 
@@ -41,6 +42,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
   };
 
   const current = titles[discipline];
+  const taskCount = tasksCatalog.filter((task) => task.discipline === discipline).flatMap(expandCourseTask).length;
 
   return (
     <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
@@ -82,7 +84,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
                 Каталог
               </span>
               <h4 className="font-semibold text-base text-gray-900 dark:text-white">
-                Все задачи раздела ({tasksCatalog.filter((task) => task.discipline === discipline).length})
+                Все задачи раздела ({taskCount})
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Задачи олимпиадного и базового уровней с тестированием решений.

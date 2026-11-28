@@ -2,6 +2,7 @@ import { createInterface } from "node:readline";
 import { createBackendClient } from "./backend-client.mjs";
 import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider, GigaChatError } from "./gigachat.mjs";
+import { createLearningMenu } from "./learning-menu.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
 import { createTelegramApi, pollTelegram, readMiniAppUrl, registerTelegramCommands } from "./telegram.mjs";
@@ -45,7 +46,8 @@ async function main() {
       console.error("Не удалось обновить меню команд Telegram.");
     });
     await pollTelegram(call, {
-      turn: createBackendTutor(backend.sessions, tutor),
+      turn: createBackendTutor(backend.sessions, tutor, backend.linkedLearning),
+      learningMenu: createLearningMenu(backend.linkedLearning),
       store: backend.store,
       subjectMenu: true,
       concurrency: 4,

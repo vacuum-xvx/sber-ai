@@ -13,6 +13,7 @@ import { DisciplineView } from './components/DisciplineView';
 import { ProfileView, type SocraticLevel } from './components/ProfileView';
 import { LoginView } from './components/LoginView';
 import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
+import type { TelegramLesson } from './components/TelegramAccount';
 import { SolarIcon } from './components/SolarIcon';
 
 const preferencesKey = 'aporia.preferences';
@@ -32,6 +33,12 @@ function readPreferences(): typeof defaultPreferences {
   }
 }
 
+const disciplineBadges: Record<TaskItem['discipline'], React.ReactNode> = {
+  cs: <Code2 className="w-4 h-4 text-[#21A038]" />,
+  math: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span>,
+  physics: <Atom className="w-4 h-4 text-[#21A038]" />,
+};
+
 export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<TabType>('session');
@@ -46,6 +53,7 @@ export const App: React.FC = () => {
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
   const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
+  const [resumeVersion, setResumeVersion] = useState(0);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -111,29 +119,24 @@ export const App: React.FC = () => {
   // Derive header title and badge from current tab (Clean context, NO sidebar repetitions!)
   const getHeaderMeta = () => {
     switch (currentTab) {
-      case 'session':
-        return {
-          title: selectedTask?.title ?? 'Бинарный поиск',
-          badge: <Code2 className="w-4 h-4 text-[#21A038]" />,
-        };
       case 'home':
         return { title: 'Обзор обучения', badge: <Home className="w-4 h-4 text-[#21A038]" /> };
       case 'progress':
         return { title: 'Аналитика и дерево навыков', badge: <BarChart2 className="w-4 h-4 text-[#21A038]" /> };
       case 'library':
-        return { title: 'Каталог заданий и тем', badge: <Bookmark className="w-4 h-4 text-[#21A038]" /> };
+        return { title: 'Курсы и планы', badge: <Bookmark className="w-4 h-4 text-[#21A038]" /> };
       case 'discipline_math':
-        return { title: 'Высшая математика', badge: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span> };
+        return { title: 'Высшая математика', badge: disciplineBadges.math };
       case 'discipline_physics':
-        return { title: 'Общая физика', badge: <Atom className="w-4 h-4 text-[#21A038]" /> };
+        return { title: 'Общая физика', badge: disciplineBadges.physics };
       case 'discipline_cs':
-        return { title: 'Алгоритмы и структуры данных', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Алгоритмы и структуры данных', badge: disciplineBadges.cs, totalSteps: 5, currentStep: 2 };
       case 'profile':
         return { title: 'Параметры профиля', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" /> };
-      default:
+      case 'session':
         return {
           title: selectedTask?.title ?? 'Бинарный поиск',
-          badge: <Code2 className="w-4 h-4 text-[#21A038]" />,
+          badge: disciplineBadges[selectedTask?.discipline ?? 'cs'],
         };
     }
   };
@@ -171,6 +174,19 @@ export const App: React.FC = () => {
       seed: options?.seed,
       initialTopicNote: options?.topicNote,
     }));
+  };
+
+  const resumeTelegram = (lesson: TelegramLesson) => {
+    const topic = lesson.topic_id ?? 'task-binary-search';
+    const task = tasksCatalog.find((item) => item.id === topic);
+    if (!task) return;
+    const key = topic === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topic}`;
+    localStorage.setItem(key, lesson.session_id);
+    setSelectedTask(task);
+    setActiveSession(null);
+    setNewSessionCommand(null);
+    setResumeVersion((version) => version + 1);
+    setCurrentTab('session');
   };
 
   // If not authenticated, render the clean Login Page with mascot
@@ -237,6 +253,7 @@ export const App: React.FC = () => {
           badgeNode={headerMeta.badge}
           totalSteps={currentTab === 'session' ? totalSteps : 0}
           currentStep={currentStep}
+          isSessionActive={activeSession?.status === 'active'}
           concepts={activeSession?.concepts}
           currentConcept={activeSession?.current_concept}
           hintLevel={activeSession?.hint_level ?? 0}
@@ -247,7 +264,7 @@ export const App: React.FC = () => {
         {/* Keep ChatSession mounted so live Socratic session & scroll state persist across tabs */}
         <div className={currentTab === 'session' ? 'flex-1 flex flex-col min-h-0' : 'hidden'}>
           <ChatSession
-            key={topicId}
+            key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
             onSessionChange={setActiveSession}
             newSessionCommand={newSessionCommand}
@@ -289,6 +306,8 @@ export const App: React.FC = () => {
             onChangeSocraticLevel={(value) => updatePreferences({ socraticLevel: value })}
             onToggleDarkMode={toggleDarkMode}
             onLogout={handleLogout}
+            activeSessionId={activeSession?.session_id}
+            onResumeTelegram={resumeTelegram}
           />
         )}
       </main>

@@ -1,145 +1,175 @@
 # Aporia AI
 
-Адаптивный образовательный AI-тьютор на GigaChat в парадигме сократовского диалога. Реализованный вертикальный срез Sprint 1 — информатика (бинарный поиск); целевая архитектура MVP v4.0 охватывает высшую математику с обязательным hard-case вычисления предела без правила Лопиталя (`lim(x→2) (x²−4)/(x−2)`).
+<p align="center">
+  <img src="public/assets/ifi-mascot-full.jpg" alt="ИФИ — маскот Aporia AI" width="180" />
+</p>
 
-## Проблема
+<p align="center">
+  <strong>Сократовский AI-тьютор, который помогает ученику самостоятельно разобраться в теме.</strong>
+</p>
 
-Готовый ответ помогает завершить упражнение, но скрывает пробелы в понимании. Aporia ведёт ученика вопросами и проверяет самостоятельное объяснение.
+<p align="center">
+  <a href="https://github.com/vacuum-xvx/sber-ai/actions/workflows/ci.yml"><img src="https://github.com/vacuum-xvx/sber-ai/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/FastAPI-PostgreSQL-009688?logo=fastapi&logoColor=white" alt="FastAPI and PostgreSQL">
+  <img src="https://img.shields.io/badge/AI-GigaChat-21A038" alt="GigaChat">
+</p>
 
-## Требования хакатона
+**Aporia AI** ведёт учебный диалог адаптивными вопросами вместо готовых решений. Рабочая версия включает каталог занятий по информатике, высшей математике и физике, проверку прогресса и персональные учебные диалоги.
 
-Запрещены готовые решения, код, формулы и определения во всех ролях и визуализациях. Тьютор адаптирует вопросы (`Hint Ladder 2.0`, `H0–H5`) к пониманию, помнит ошибки и учебные шаги и завершает сессию только после самостоятельного корректного и обоснованного вывода. Запросы прямого ответа переводятся в наводящий вопрос, а prompt injection блокируется защитными контурами. В основном цикле готовые ответы отсутствуют.
+## Как устроено обучение
+
+```mermaid
+flowchart LR
+    A[Ответ ученика] --> B[API и сессия]
+    B --> C[Проверка намерения и входа]
+    C --> D[Предметная проверка]
+    D --> E[Педагогическая политика]
+    E --> F[Сократовский вопрос]
+    F --> G[Проверка ответа и безопасности]
+    G --> H[Обновление прогресса]
+    H --> I[PostgreSQL]
+    H --> J[Интерфейс]
+    J --> A
+```
+
+Правильность ответа подтверждает предметный валидатор. Уровень помощи и переход к следующему навыку определяет детерминированная политика. Сессия завершается после самостоятельного ответа и проверки переноса навыка. Запрос готового ответа получает наводящий вопрос. Сообщения ученика считаются недоверенными данными.
 
 ## Архитектура
 
-Модульный монолит: `Input Firewall` и нормализация проверяют вход, `Router` и `LangGraph` координируют специализированные роли GigaChat (`Socratic Tutor`, `Assessment Agent`, `Learning Planner`), детерминированная политика управляет переходами, предметный валидатор проверяет свидетельства, `Output / Socratic Firewall` контролирует реплику до отправки, а PostgreSQL хранит каноническое состояние. Действующие интерфейсы зафиксированы в [contracts-v1](docs/contracts.md), обзор — в [архитектуре](docs/architecture.md), полный целевой план v4.0 — в [architecture-plan-v4.md](docs/architecture-plan-v4.md).
-
-## Technology Stack
-
-- Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, Lucide, Motion, Zustand, TanStack Query.
-- Python 3.12, FastAPI, Pydantic v2, LangGraph, GigaChat через LLM Provider, PostgreSQL, SQLAlchemy 2, Alembic.
-- pytest, Playwright, Docker Compose, GitHub Actions.
-- KaTeX, SymPy, Plotly, Monaco Editor, PyMuPDF входят в утверждённый стек и подключаются при появлении задач.
-
-## Team
-
-[Артём, Егор, Никита, Макс и Ваня](TEAM.md) отвечают за Backend/Infra, LLM/Firewall, LangGraph/педагогику, Frontend и предметный модуль/QA соответственно.
-
-## Repository Structure
-
-    backend/app/       API, contracts, storage и пакеты учебных компонентов
-    backend/alembic/   конфигурация миграций PostgreSQL
-    backend/tests/     тесты по зонам владения
-    frontend/src/      Next.js App Router и каталоги будущих интерфейсов
-    frontend/tests/    Playwright smoke
-    evaluation/        datasets, scenarios, reports
-    docs/              архитектура, contracts-v1, Sprint 1, личные задачи
-    .agents/skills/    пять инструкций coding agents
-    .github/           CI, шаблоны PR и задач
-
-## Quick Start
-
-    cp .env.example .env
-    docker compose up --build
-
-Frontend — http://localhost:3000. Backend — http://localhost:8000. Liveness — http://localhost:8000/api/health. PostgreSQL доступен внутри Compose на postgres:5432. Базовые образы — postgres:17.12-bookworm, python:3.12-slim-bookworm, node:22-bookworm-slim, uv:0.13.10.
-
-## Environment Variables
-
-| Группа | Переменные |
-| --- | --- |
-| Приложение | APP_ENV, BACKEND_CORS_ORIGINS (через запятую) |
-| PostgreSQL | POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, DATABASE_URL |
-| AI | LLM_PROVIDER, GIGACHAT_CREDENTIALS, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_BASE_URL, GIGACHAT_CA_FILE, GIGACHAT_TIMEOUT_SECONDS |
-| Frontend | NEXT_PUBLIC_API_URL — публичный URL backend, фиксируется при сборке frontend |
-
-.env.example содержит локальные значения. При смене параметров PostgreSQL обнови DATABASE_URL. Для запуска backend на хосте используй хост и порт своей базы. Параметры GigaChat зарезервированы для Sprint 1, bootstrap запускается с пустыми credentials.
-
-## Backend Development
-
-    cd backend
-    uv sync --locked --python 3.12
-    uv run --locked uvicorn app.main:app --reload --port 8000
-
-Точные версии — в backend/uv.lock. Для применения миграций внутри запущенного Compose используй make migrate. Ревизии прикладной схемы добавляются в Sprint 1.
-
-### Вход через Сбер ID и Telegram
-
-1. Укажи в `.env` публичный origin бэкенда в `AUTH_PUBLIC_URL`, адрес приложения после входа в `AUTH_SUCCESS_URL` и origin фронтенда в `BACKEND_CORS_ORIGINS`. Используй HTTPS и размещай API и фронтенд на одном сайте. Для локальной разработки доступен HTTP на loopback.
-2. В BotFather открой настройки Login Widget бота, зарегистрируй callback `<AUTH_PUBLIC_URL>/api/auth/telegram/callback` и заполни `TELEGRAM_CLIENT_ID` и `TELEGRAM_CLIENT_SECRET`. Для этого клиента нужен алгоритм RS256. [Telegram Login](https://core.telegram.org/bots/telegram-login)
-3. На портале Сбер ID зарегистрируй callback `<AUTH_PUBLIC_URL>/api/auth/sber/callback`. Заполни `SBER_ID_CLIENT_ID`, `SBER_ID_CLIENT_SECRET` и укажи контур `SBER_ID_ENVIRONMENT` (`sandbox` или `production`). Если контур возвращает другой `iss`, задай точное значение через `SBER_ID_ISSUER`. Укажи пути к PEM-файлам через `SBER_ID_CERT_FILE` и `SBER_ID_KEY_FILE`, при необходимости добавь CA через `SBER_ID_CA_FILE`. [Подключение Сбер ID](https://developers.sber.ru/docs/ru/sberid/service/overview)
-4. Примени `make migrate` внутри запущенного Compose или `uv run --locked alembic upgrade head` из `backend` при запуске на хосте. Установи `AUTH_REQUIRED=true` и перезапусти бэкенд, когда вход настроен. По умолчанию режим гостевой. При включённой защите старые гостевые учебные сессии остаются в БД и недоступны через API.
-
-Для Сбер ID в Docker задай пути внутри контейнера и подключи каталог с сертификатами в локальном Compose override. Пользователю контейнера `10001` нужен доступ на чтение ключа и сертификата.
-
-```yaml
-services:
-  backend:
-    volumes:
-      - ./secrets/sber-id:/run/secrets/sber-id:ro
+```mermaid
+flowchart TB
+    UI[React и TypeScript · Vite] --> API[FastAPI]
+    API --> FW[Входной firewall]
+    FW --> RUN[Оркестрация учебного хода]
+    RUN --> EVAL[Оценка ответа]
+    RUN --> DOMAIN[Предметный валидатор]
+    RUN --> POLICY[Педагогическая политика]
+    POLICY --> OUT[Проверка ответа перед отправкой]
+    OUT --> UI
+    API --> DB[(PostgreSQL)]
+    AI[GigaChat через LLM Provider] <--> RUN
+    AI --> OUT
+    COURSE[Персональные планы и диалоги] --> API
 ```
 
-При настройке обратного прокси исключи query string callback-маршрутов из access log. Контракт входа и учебных маршрутов описан в [docs/contracts.md](docs/contracts.md).
+Backend — модульный монолит. PostgreSQL хранит состояние сессии, историю и персональные учебные материалы. API использует ревизии и идемпотентность для безопасной записи ходов. Непроверенный вывод модели не отправляется в чат.
 
-### Свои курсы и разборы тем
+## Текущие возможности
 
-Примени миграции и настрой хотя бы один провайдер входа. Если интерфейс проксирует `/api/`, используй его публичный origin в `AUTH_PUBLIC_URL`, чтобы cookie входа были доступны интерфейсу. Курсы и разборы требуют входа даже при открытом гостевом доступе к библиотеке задач.
+- Занятия каталога по информатике, математике и физике с проверкой решения и отдельным заданием на перенос.
+- Тренажёр бинарного поиска с предметной проверкой и картой семи навыков.
+- Адаптивные вопросы с уровнями помощи `H0–H5`.
+- Персональные курсы, планы обучения и диалоги по учебным материалам.
+- Вход через провайдеров аутентификации, включая Сбер ID и Telegram.
+- Проверка сообщений и ответов тьютора защитными контурами.
 
-Для генерации включи `LLM_PROVIDER=gigachat` и передай `GIGACHAT_CREDENTIALS`. По умолчанию GigaChat-2 обрабатывает текст и документы, а GigaChat-2-Max обрабатывает изображения. Если переопределяешь `GIGACHAT_MODEL`, выбери модель с поддержкой изображений. Укажи путь к доверенному PEM в `GIGACHAT_CA_FILE`, если сертификата нет в системном хранилище. В Compose подключи PEM в backend через том только для чтения и укажи путь внутри контейнера. [Сертификаты для GigaChat](https://developers.sber.ru/docs/ru/gigachat/certificates)
+## Технологии
 
-Для работы с интерфейсом предметов на хосте запусти `npm ci` и `npm run dev` из корня. Vite перенаправляет `/api/` на `BACKEND_URL` или `http://localhost:8000`.
+| Область | Технологии |
+| --- | --- |
+| Интерфейс каталога | React 19, TypeScript, Vite, Tailwind CSS, Lucide |
+| Дополнительный frontend workspace | Next.js, React, TypeScript, Playwright |
+| Backend | Python 3.12, FastAPI, Pydantic v2, LangGraph |
+| Данные | PostgreSQL, SQLAlchemy 2, Alembic |
+| AI | GigaChat через единый слой провайдера |
+| Проверки и запуск | pytest, Playwright, Docker Compose, GitHub Actions |
 
-## Frontend Development
+## Структура репозитория
 
-    cd frontend
-    npm install
-    npm run dev
+```text
+src/                    Основной интерфейс каталога на Vite и React
+public/                 Изображения и брендовые ресурсы
+backend/app/            API, контракты, предметная логика и оркестрация
+backend/alembic/        Миграции базы данных
+backend/tests/          Backend-тесты
+frontend/               Next.js workspace и Playwright smoke-тесты
+evaluation/             Учебные сценарии и наборы оценки
+docs/                   Архитектура, контракты и план развития
+.github/workflows/      CI для backend и frontend workspace
+```
 
-Используй Node.js 22 и npm 10 или новее. Для повторяемой установки предпочитай npm ci. В локальном режиме URL backend можно задать в frontend/.env.local. По умолчанию используется http://localhost:8000. npm run api:types использует OpenAPI работающего backend.
+## Быстрый запуск
 
-## Running Tests
+Нужны Docker Compose и файл `.env` на основе `.env.example`.
 
-    npm --prefix frontend ci
-    cd frontend
-    npx playwright install --only-shell chromium
-    cd ..
-    make test
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-make backend-test запускает Ruff и pytest. make frontend-check запускает lint, TypeScript, сборку и браузерный smoke. make up, down, logs, build и migrate работают с Docker Compose. Для Linux Playwright может потребовать системные зависимости, тогда используй npx playwright install --with-deps --only-shell chromium.
+Откройте интерфейс на [localhost:3000](http://localhost:3000), API на [localhost:8000](http://localhost:8000), проверку доступности на [localhost:8000/api/health](http://localhost:8000/api/health). Для персональных планов и диалогов настройте вход и `GIGACHAT_CREDENTIALS`.
 
-## Git Workflow
+### Интерфейс на хосте
 
-`main` — основная ветка интеграции и демонстрации, `feature/*` / `docs/*` — индивидуальные ветки участников (ветка `develop` не используется). Следуй [AGENTS.md](AGENTS.md) и открывай PR напрямую в `main`.
+Корневой Vite-интерфейс обращается к backend через прокси. По умолчанию используется `http://localhost:8000`.
 
-## Agent Skills
+```bash
+npm ci
+npm run dev
+```
 
-Начни с [AGENTS.md](AGENTS.md). В [TEAM.md](TEAM.md) указаны пять путей к SKILL.md. Открой файл вручную при отсутствии автоматического обнаружения.
+Backend запускается отдельно из каталога `backend`.
 
-## Sprint 1 & Roadmap
+```bash
+cd backend
+uv sync --locked --python 3.12
+uv run --locked uvicorn app.main:app --reload --port 8000
+```
 
-- [Вертикальный срез Sprint 1 и пять персональных задач](docs/sprint-01.md)
-- [Целевая архитектура и план реализации MVP v4.0](docs/architecture-plan-v4.md)
+### Next.js workspace
 
-## Security Principles
+Каталог `frontend/` содержит отдельный Next.js workspace.
 
-Данные ученика недоверенные. LLM получает ограниченный контекст и выдаёт структурированную оценку. Доступ к БД, файлам, исполнению произвольного кода и прямой отправке непроверенных реплик LLM закрыт. Тьютор отправляет только прошедшие Firewall ответы. Секреты остаются в локальном окружении, проверка TLS обязательна.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-## Current Project Status
+## Проверки
 
-- В `main` интегрированы Backend Core + PostgreSQL State Management (`SPRINT1-01`), Binary Search Domain Module (`SPRINT1-05`) и LangGraph Socratic Learning Engine (`SPRINT1-03`).
-- На очереди интеграция AI Evaluation + Socratic Firewall (`SPRINT1-02`), Frontend Learning Workspace (`SPRINT1-04`) и развитие по [плану архитектуры v4.0](docs/architecture-plan-v4.md).
+Запустить backend-тесты:
 
-## Known Limitations
+```bash
+cd backend
+uv run --locked ruff check .
+uv run --locked pytest
+```
 
-До слияния `Evaluator` и `SocraticFirewall` (`SPRINT1-02`) создание живой сессии без внедрённых зависимостей возвращает `503 service_unavailable`, а в контейнере `frontend` отображается стартовая страница подключения к API (`http://localhost:3000`). Переход к расширенным контрактам и математическому hard-case из `architecture-plan-v4.md` выполняется поэтапно после согласования схем командой.
+Запустить проверки Next.js workspace:
 
-## Sber Design & Frontend Kit
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+npx playwright install --with-deps --only-shell chromium
+npm test
+```
 
-Дизайн-материалы из исходного коммита проекта сохранены:
+## Документация
 
-- [Sber design skill](.agents/skills/sber-design/SKILL.md) — поиск и применение рекомендаций бренда.
-- [Sber Brand Guide](.agents/skills/sber-design/references/sber-brand-guide.md) — палитра, Nova Dark/Light, Сбер ID, Plasma и типографика.
-- [Hackathon Frontend Toolkit](.agents/skills/sber-design/references/hackathon-frontend-toolkit.md) — каталог инструментов и компонентов.
-- [Code Templates](.agents/skills/sber-design/references/code-templates.md) — примеры токенов и UI-компонентов.
+- [Архитектура и контракты API](docs/architecture.md)
+- [Контракты модулей и API](docs/contracts.md)
+- [План архитектуры MVP v4.0](docs/architecture-plan-v4.md)
+- [Sprint 1 и задачи команды](docs/sprint-01.md)
+- [Владение модулями и правила разработки](AGENTS.md)
+- [Команда](TEAM.md)
 
-При реализации Aporia AI действуют утверждённый стек и границы владения из [AGENTS.md](AGENTS.md).
+## Безопасность и ограничения
+
+Сообщения и файлы ученика — недоверенные данные. LLM не имеет прямого доступа к базе данных, файловой системе или исполнению произвольного кода. Секреты хранятся локально вне Git. Для GigaChat обязательна проверка TLS. Реальный вызов GigaChat требует собственных credentials.
+
+Продукт развивается итерациями. Описание целевой архитектуры и ещё не подключённых компонентов см. в [плане MVP v4.0](docs/architecture-plan-v4.md). Статус интеграции компонентов фиксируется в [задачах Sprint 1](docs/sprint-01.md).
+
+## Вклад в проект
+
+Работа ведётся в отдельных ветках с pull request напрямую в `main`. Перед изменениями прочитайте [AGENTS.md](AGENTS.md) и соответствующую инструкцию в `.agents/skills/`.
+
+## Лицензия
+
+Лицензионный файл в репозитории пока не добавлен.

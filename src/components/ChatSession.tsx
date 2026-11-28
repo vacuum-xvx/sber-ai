@@ -297,70 +297,62 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       const progressed = data.progress.completed > prevCompleted;
       const justCompleted = data.status === 'completed';
 
-      // Enrich reply with live GigaChat + local Socratic Engine so tutor never gets stuck on static H5 prompts
-      const localTurn = runSocraticTurn(normalizedText, localEngineState);
-      setLocalEngineState(localTurn.nextState);
-
       let smartReply = data.reply;
-      const isSpecialGuard =
-        data.security.redirected ||
-        localTurn.trace.firewallStatus === 'injection' ||
-        localTurn.trace.firewallStatus === 'offtopic' ||
-        localTurn.trace.firewallStatus === 'answer_extraction';
+      // Catalog replies carry the exact exercise the server will validate next.
+      if (isBinarySearch) {
+        const localTurn = runSocraticTurn(normalizedText, localEngineState);
+        setLocalEngineState(localTurn.nextState);
 
-      if (isSpecialGuard && !data.security.redirected) {
-        smartReply = localTurn.reply;
-      } else if (!data.security.redirected) {
-        try {
-          const gigaResp = await fetch('/socratic-llm/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              topic: isBinarySearch ? 'binary_search' : 'limit_no_lhopital',
-              hintLevel: data.hint_level,
-              phase: data.status === 'completed' ? 'completed' : 'learning',
-              consecutiveNoProgress: localTurn.nextState.consecutiveNoProgress,
-              verifiedStepsCount: data.progress.completed,
-              planStep: Math.min(5, Math.max(1, data.progress.completed + 1)),
-              lessonPlan: LESSON_PLANS[isBinarySearch ? 'binary_search' : 'limit_no_lhopital'],
-              taskArray: session.task.array,
-              taskTarget: session.task.target,
-              currentConcept: data.current_concept,
-              history: [...messages, studentMsg],
-              studentMessage: normalizedText,
-            }),
-          });
-          if (gigaResp.ok) {
-            const gigaData = await gigaResp.json();
-            if (gigaData?.ok && typeof gigaData.reply === 'string') {
-              const checked = runOutputFirewall(
-                { id: `gigachat.${Date.now()}`, text: gigaData.reply },
-                localTurn.nextState.questionHistory,
-                STRICT_POLICY,
-                localTurn.nextState.replyHistory
-              );
-              if (checked.passed) {
-                smartReply = checked.finalReply;
-                localTurn.nextState.replyHistory.push(smartReply);
-              } else {
-                smartReply = localTurn.reply;
-              }
-            } else {
-              smartReply = localTurn.reply;
-            }
-          } else {
-            smartReply = localTurn.reply;
-          }
-        } catch {
+        if (!data.security.redirected) {
           smartReply = localTurn.reply;
+          const localGuard = localTurn.trace.firewallStatus;
+          if (localGuard !== 'injection' && localGuard !== 'offtopic' && localGuard !== 'answer_extraction') {
+            try {
+              const gigaResp = await fetch('/socratic-llm/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  topic: 'binary_search',
+                  hintLevel: data.hint_level,
+                  phase: data.status === 'completed' ? 'completed' : 'learning',
+                  consecutiveNoProgress: localTurn.nextState.consecutiveNoProgress,
+                  verifiedStepsCount: data.progress.completed,
+                  planStep: Math.min(5, Math.max(1, data.progress.completed + 1)),
+                  lessonPlan: LESSON_PLANS.binary_search,
+                  taskArray: session.task.array,
+                  taskTarget: session.task.target,
+                  currentConcept: data.current_concept,
+                  history: [...messages, studentMsg],
+                  studentMessage: normalizedText,
+                }),
+              });
+              if (gigaResp.ok) {
+                const gigaData = await gigaResp.json();
+                if (gigaData?.ok && typeof gigaData.reply === 'string') {
+                  const checked = runOutputFirewall(
+                    { id: `gigachat.${Date.now()}`, text: gigaData.reply },
+                    localTurn.nextState.questionHistory,
+                    STRICT_POLICY,
+                    localTurn.nextState.replyHistory,
+                  );
+                  if (checked.passed) {
+                    smartReply = checked.finalReply;
+                    localTurn.nextState.replyHistory.push(smartReply);
+                  }
+                }
+              }
+            } catch {
+              // The local reply is already available as a fallback.
+            }
+          }
         }
       }
 
       const modelPraises =
+        isBinarySearch &&
         /^(верно|правильно|именно\s+так|точно|молодец|отлично|в\s+точку|блестяще|превосходно|супер|отличный\s+ход)/i.test(
           smartReply.trim()
         );
-      const isBreakthrough = progressed || justCompleted || modelPraises;
 
       const updatedSession: SessionResponse = {
         ...session,
@@ -373,7 +365,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       };
       syncSessionState(updatedSession, nextEtag);
 
-      if (isBreakthrough) {
+      if (progressed || justCompleted || modelPraises) {
         setCelebrateTutor(true);
         setTimeout(() => setCelebrateTutor(false), 2400);
       }
@@ -386,7 +378,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
         sender: 'tutor',
         text: smartReply,
         timestamp: formatTime(),
-        isUnderstandingBreakthrough: isBreakthrough,
+        confirmedProgress: progressed ? data.progress : undefined,
         securityRedirected: data.security.redirected,
       };
 
@@ -401,7 +393,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
             m.id === data.message_id
               ? {
                   ...m,
-                  isUnderstandingBreakthrough: isBreakthrough,
+                  confirmedProgress: tutorMsg.confirmedProgress,
                   securityRedirected: data.security.redirected,
                 }
               : m,
@@ -590,7 +582,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                     rev #{session.revision}
                   </span>
                 </div>
-                <p>{session.task.statement}</p>
+                <RichMessageContent text={session.task.statement} />
                 {isBinarySearch && session.task.array?.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {session.task.array.map((num, idx) => (
@@ -711,17 +703,17 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                     )}
 
                     {/* Ifi Joy Celebration Block when progress.completed advances */}
-                    {isTutor && msg.isUnderstandingBreakthrough && (
+                    {isTutor && msg.confirmedProgress && (
                       <div className="mt-3 p-3 rounded-2xl bg-[#EAF7EE] dark:bg-[#153422] border border-[#21A038]/30 flex items-center gap-3 animate-in fade-in zoom-in-95 duration-200">
                         <IfiAvatar size="sm" isHappyTrigger={true} />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 text-xs font-bold text-[#12461D] dark:text-[#8FE0A5]">
                             <SolarIcon name="cup-star-bold" className="w-3.5 h-3.5 text-[#21A038]" />
-                            <span>ИФИ радуется твоему ходу мысли!</span>
+                            <span>{isBinarySearch ? 'ИФИ радуется твоему ходу мысли!' : 'Ответ засчитан'}</span>
                           </div>
                           <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">
-                            Шаг рассуждения подтверждён предметным валидатором. Освоено навыков:{' '}
-                            <strong>{session?.progress.completed ?? 0} из 7</strong>.
+                            {isBinarySearch ? 'Освоено навыков' : 'Проверено заданий'}{' '}
+                            <strong>{msg.confirmedProgress.completed} из {msg.confirmedProgress.total}</strong>.
                           </p>
                         </div>
                       </div>
@@ -771,13 +763,14 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#21A038] mb-1">
                     <SolarIcon name="cup-first-bold" className="w-4 h-4 text-[#21A038]" />
-                    <span>Сессия успешно завершена · 7 из 7 навыков</span>
+                    <span>Сессия успешно завершена</span>
                   </div>
                   <h4 className="font-display font-bold text-base text-gray-900 dark:text-white">
-                    Ты самостоятельно вывел и обосновал решение!
+                    {isBinarySearch ? 'Ты самостоятельно вывел и обосновал решение!' : 'Оба ответа верны'}
                   </h4>
                   <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                    Все 7 ключевых концептов и перенос навыка подтверждены без готовых подсказок.
+                    {isBinarySearch ? 'Освоено навыков' : 'Проверено заданий'}{' '}
+                    {session.progress.completed} из {session.progress.total}.
                   </p>
                 </div>
               </div>
