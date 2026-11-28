@@ -1,100 +1,38 @@
+import { defaultCourses } from '../courseCatalog';
 import { CourseProgram } from './CourseProgram';
 import React, { useState } from 'react';
 import { Search, Heart } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
+import { courseTopics } from '../courseTopics';
 import { PersonalLearning } from './PersonalLearning';
-import type { Subject } from '../personalLearningApi';
+import type { Course, Subject } from '../personalLearningApi';
 
 interface LibraryViewProps {
+  selectedCourse: Course | null;
+  initialBuiltInCourseId: string | null;
+  onCoursesChanged: (subject: Subject, courses: Course[]) => void;
   tasks?: TaskItem[];
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
+  selectedCourse,
+  initialBuiltInCourseId,
+  onCoursesChanged,
   tasks = tasksCatalog, 
   onSelectTask,
   onSelectTab, 
 }) => {
-  const [activeTab, setActiveTab] = useState<'in_progress' | 'completed' | 'custom'>('in_progress');
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>(selectedCourse ? 'custom' : 'all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('all');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [subject, setSubject] = useState<Subject>('math');
-  const [openCourseId, setOpenCourseId] = useState<string | null>(null);
-
-  // Courses data adapted to the clean reference format (T-Academy style)
-  const defaultCourses = [
-    {
-      id: 'task-binary-search',
-      title: 'Алгоритмы и структуры данных 2026',
-      subtopic: 'Бинарный поиск и деление пополам',
-      discipline: 'cs',
-      disciplineName: 'Информатика',
-      progressPercent: 65,
-      pace: 'В своем темпе',
-      status: 'in_progress',
-      isOlympiad: true,
-    },
-    {
-      id: 'task-limit',
-      title: 'Высшая математика: Пределы и производные',
-      subtopic: 'Раскрытие неопределенностей [0/0]',
-      discipline: 'math',
-      disciplineName: 'Математика',
-      progressPercent: 40,
-      pace: 'До 30 июня в 23:59',
-      status: 'in_progress',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-newton-second',
-      title: 'Классическая механика: Законы Ньютона',
-      subtopic: 'Второй закон Ньютона и силы трения',
-      discipline: 'physics',
-      disciplineName: 'Физика',
-      progressPercent: 100,
-      pace: 'В своем темпе',
-      status: 'completed',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-quicksort',
-      title: 'AI и алгоритмы сортировки (2026)',
-      subtopic: 'Быстрая сортировка Хоара O(N log N)',
-      discipline: 'cs',
-      disciplineName: 'Информатика',
-      progressPercent: 100,
-      pace: 'В своем темпе',
-      status: 'completed',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-linked-list',
-      title: 'Основы системного программирования',
-      subtopic: 'Связные списки и управление памятью',
-      discipline: 'cs',
-      disciplineName: 'Информатика',
-      progressPercent: 50,
-      pace: 'До 1 января в 00:00',
-      status: 'in_progress',
-      isOlympiad: false,
-    },
-    {
-      id: 'task-integration',
-      title: 'Олимпиадная математика и анализ',
-      subtopic: 'Интегрирование по частям',
-      discipline: 'math',
-      disciplineName: 'Математика',
-      progressPercent: 20,
-      pace: 'В своем темпе',
-      status: 'in_progress',
-      isOlympiad: true,
-    },
-  ];
+  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? 'math');
+  const [openCourseId, setOpenCourseId] = useState<string | null>(initialBuiltInCourseId);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -104,11 +42,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   // Filter courses by tab, search, and tag
   const displayedCourses = defaultCourses.filter((course) => {
     const matchesTab =
-      activeTab === 'in_progress'
-        ? course.status === 'in_progress'
-        : activeTab === 'completed'
-        ? course.status === 'completed'
-        : true;
+      activeTab !== 'completed' || course.status === 'completed';
 
     const matchesSearch =
       course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -134,7 +68,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const openCourse = defaultCourses.find((course) => course.id === openCourseId);
   if (openCourse) {
-    const courseTasks = tasks.filter((task) => task.id === openCourse.id);
+    const mainTask = tasks.find((task) => task.id === openCourse.id);
+    const extraTasks = mainTask ? (courseTopics[openCourse.id] ?? []).map(({ id, title }) => ({
+      ...mainTask,
+      id,
+      title,
+      status: 'not_started' as const,
+      progressPercent: 0,
+    })) : [];
+    const courseTasks = mainTask ? [mainTask, ...extraTasks] : [];
     return (
       <div className="flex-1 overflow-y-auto p-6 sm:p-8">
         <CourseProgram
@@ -154,15 +96,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div className="flex items-center gap-8">
           <button
             type="button"
-            onClick={() => setActiveTab('in_progress')}
+            onClick={() => setActiveTab('all')}
             className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
-              activeTab === 'in_progress'
+              activeTab === 'all'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Прохожу</span>
-            {activeTab === 'in_progress' && (
+            <span>Все курсы</span>
+            {activeTab === 'all' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
           </button>
@@ -211,7 +153,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <option value="cs">Информатика</option>
             </select>
           </label>
-          <PersonalLearning key={subject} subject={subject} />
+          <PersonalLearning key={subject} subject={subject}
+            initialCourse={selectedCourse?.subject === subject ? selectedCourse : null}
+            onCoursesChanged={onCoursesChanged} />
         </div>
       ) : (<>
       {/* Search Input Bar (matching reference) */}
@@ -265,8 +209,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </span>
         </div>
 
-        {/* 3-Column Clean Cards Grid (Matching reference pixel-perfect) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {activeTab === 'all' && selectedTag === 'all' && !searchQuery.trim() && (
+            [
+              { title: 'Математика', tab: 'discipline_math', description: 'Пределы, производные и интегралы' },
+              { title: 'Физика', tab: 'discipline_physics', description: 'Механика и законы Ньютона' },
+              { title: 'Информатика', tab: 'discipline_cs', description: 'Алгоритмы и структуры данных' },
+            ] as const
+          ).map(({ title, tab, description }) => (
+            <button key={tab} type="button" onClick={() => onSelectTab(tab)}
+              className="flex min-h-[148px] flex-col items-start gap-1 rounded-2xl border border-gray-200/80 bg-white p-5 text-left shadow-2xs transition-all hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
+              <span className="font-display text-sm font-bold text-gray-900 dark:text-white sm:text-[15px]">{title}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{description}</span>
+            </button>
+          ))}
           {displayedCourses.map((course) => {
             const isFav = !!favorites[course.id];
 
