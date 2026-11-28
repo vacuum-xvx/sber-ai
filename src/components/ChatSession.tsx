@@ -599,7 +599,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                       rev #{session.revision}
                     </span>
                   </div>
-                  <p>{session.task.statement}</p>
+                  <RichMessageContent text={session.task.statement} />
                 </div>
 
                 {isBinarySearch && <BinarySearchVisualizer
