@@ -8,12 +8,14 @@ import type { Subject } from '../personalLearningApi';
 
 interface LibraryViewProps {
   tasks?: TaskItem[];
+  subjectFilter?: TaskItem['discipline'];
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
   tasks = tasksCatalog, 
+  subjectFilter,
   onSelectTask,
   onSelectTab, 
 }) => {
@@ -25,6 +27,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   });
   const [subject, setSubject] = useState<Subject>('math');
   const [openCourseId, setOpenCourseId] = useState<string | null>(null);
+
+  if (subjectFilter) {
+    const subjectTasks = tasks.filter((task) => task.discipline === subjectFilter);
+    return (
+      <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
+        <CourseProgram
+          title={subjectTasks[0]?.disciplineName ?? 'Задачи раздела'}
+          description="Все задачи раздела"
+          topics={subjectTasks.map((task) => task.title)}
+          backLabel="К общей библиотеке"
+          onBack={() => onSelectTab('library')}
+          onTopic={(index) => onSelectTask?.(subjectTasks[index])}
+        />
+      </div>
+    );
+  }
 
   // Courses data adapted to the clean reference format (T-Academy style)
   const defaultCourses = [
@@ -136,7 +154,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   if (openCourse) {
     const courseTasks = tasks.filter((task) => task.id === openCourse.id);
     return (
-      <div className="flex-1 overflow-y-auto p-6 sm:p-8">
+      <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram
           title={openCourse.title}
           topics={courseTasks.map((task) => task.title)}
@@ -148,14 +166,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 sm:p-8 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+    <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
       {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Мои курсы) */}
       <div className="flex items-center justify-between border-b border-gray-200/80 dark:border-gray-800 pb-2">
-        <div className="flex items-center gap-8">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-8">
           <button
             type="button"
             onClick={() => setActiveTab('in_progress')}
-            className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
+            className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
               activeTab === 'in_progress'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -170,7 +188,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('completed')}
-            className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
+            className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
               activeTab === 'completed'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -185,7 +203,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('custom')}
-            className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
+            className={`min-h-11 text-sm sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
               activeTab === 'custom'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -227,7 +245,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       </div>
 
       {/* Filter Pills Row (matching reference) */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      <div className="flex items-center gap-2 flex-wrap pb-1">
         {[
           { id: 'all', label: 'Все' },
           { id: 'cs', label: 'Информатика' },
@@ -266,7 +284,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         {/* 3-Column Clean Cards Grid (Matching reference pixel-perfect) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 min-[520px]:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           {displayedCourses.map((course) => {
             const isFav = !!favorites[course.id];
 
@@ -277,7 +295,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               >
                 {/* Top Row: Title & Favorite Heart */}
                 <div className="flex items-start justify-between gap-3">
-                  <button type="button" className="text-left"
+                  <button type="button" className="min-h-11 min-w-0 flex-1 text-left [overflow-wrap:anywhere]"
                     onClick={() => setOpenCourseId(course.id)}>
                     <h4 className="font-display font-bold text-sm sm:text-[15px] text-gray-900 dark:text-white leading-snug group-hover:text-[#21A038] transition-colors">
                       {course.title}
@@ -290,7 +308,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     onClick={(e) => toggleFavorite(course.id, e)}
-                    className="p-1 rounded-full text-gray-300 hover:text-rose-500 transition-colors flex-shrink-0 cursor-pointer"
+                    aria-pressed={isFav}
+                    className="grid size-11 place-items-center rounded-full text-gray-400 hover:text-rose-500 transition-colors flex-shrink-0 cursor-pointer"
                     title={isFav ? 'Удалить из избранного' : 'Добавить в избранное'}
                   >
                     <Heart
@@ -312,7 +331,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </div>
 
                   {/* Subtext below progress bar: Pace / Deadline */}
-                  <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-gray-500 dark:text-gray-400">
                     <span>{course.pace}</span>
                     <span className="font-mono text-[11px] text-gray-400">
                       {course.progressPercent}%

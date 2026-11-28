@@ -139,8 +139,8 @@ export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({
       </div>
 
       {/* Array Elements Grid — Clean, Arrow REMOVED, Highlight is 100% Sufficient */}
-      <div className="mt-4 pb-4 flex justify-center">
-        <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="mt-4 pb-4 overflow-x-auto">
+        <div className="mx-auto flex w-max items-center gap-1.5 sm:gap-2">
           {arrayData.map((val, idx) => {
             const isMid = idx === current.mid;
             const inRange = idx >= current.left && idx <= current.right;

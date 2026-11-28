@@ -1,4 +1,5 @@
 import React from 'react';
+import { X } from 'lucide-react';
 import {
   Plus,
   Home,
@@ -15,6 +16,7 @@ import { SessionResponse } from '../api';
 import { recentSessions } from '../mockData';
 
 interface SidebarProps {
+  onClose?: () => void;
   currentTab: TabType;
   onSelectTab: (tab: TabType) => void;
   onOpenNewSession: () => void;
@@ -26,6 +28,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  onClose,
   currentTab,
   onSelectTab,
   onOpenNewSession,
@@ -36,11 +39,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectRecentTask,
 }) => {
   return (
-    <aside className="w-64 flex-shrink-0 h-screen bg-white dark:bg-[#12161D] border-r border-gray-100 dark:border-[#262C36] flex flex-col justify-between select-none">
+    <aside className="sidebar-panel h-full w-full md:w-64 bg-white dark:bg-[#12161D] border-r border-gray-100 dark:border-[#262C36] flex flex-col select-none">
       {/* Top Section */}
       <div className="p-4 flex flex-col flex-1 overflow-y-auto">
         {/* Brand Header with Official Sber SVG Logo */}
-        <div className="flex items-center gap-2.5 px-2 py-1 mb-4">
+        <div className="flex shrink-0 items-center gap-2.5 px-2 py-1 mb-4">
           <img
             src="/assets/sber.svg"
             alt="Сбер"
@@ -49,6 +52,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span className="font-display font-bold text-lg tracking-tight text-gray-900 dark:text-white">
             Сбер.Тьютор
           </span>
+          {onClose && (
+            <button type="button" aria-label="Закрыть меню" onClick={onClose}
+              className="ml-auto grid size-11 shrink-0 place-items-center rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800">
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {/* Primary Action Button: + Новое занятие */}
@@ -62,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
 
         {/* Main Navigation */}
-        <nav className="space-y-1 mb-5">
+        <nav aria-label="Разделы" className="space-y-1 mb-5">
           <button
             type="button"
             onClick={() => onSelectTab('home')}
@@ -119,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
               }`}
             >
-              <span className="font-mono text-base font-bold leading-none w-4 text-center">
+              <span aria-hidden="true" className="font-mono text-base font-bold leading-none w-4 text-center">
                 Σ
               </span>
               <span>Математика</span>

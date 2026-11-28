@@ -124,7 +124,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   const [localEngineState, setLocalEngineState] = useState<SocraticSessionState>(() =>
     createInitialSessionState('binary_search')
   );
-  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState<boolean>(true);
+  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(() => window.matchMedia('(min-width: 48rem)').matches);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [infoBanner, setInfoBanner] = useState<string | null>(null);
 
@@ -234,7 +234,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   }, [newSessionCommand, startFreshSession]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [messages, isTyping]);
 
   const fireCompletionConfetti = () => {
@@ -520,16 +520,17 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   const isCompleted = session?.status === 'completed';
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] bg-[#F8FAF9] dark:bg-[#0C1014] overflow-hidden">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#F8FAF9] dark:bg-[#0C1014] overflow-hidden">
       {/* Top Session Control & Task Statement Bar */}
-      <div className="border-b border-gray-100 dark:border-[#262C36] bg-white/90 dark:bg-[#12161D]/95 backdrop-blur-xs px-4 sm:px-6 py-2.5">
+      <div className="border-b border-gray-100 dark:border-[#262C36] bg-white/90 dark:bg-[#12161D]/95 backdrop-blur-xs px-3 sm:px-6 py-1.5 sm:py-2.5 shrink-0">
         <div className="max-w-4xl mx-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <button
                 type="button"
+                aria-expanded={isWorkspaceOpen}
                 onClick={() => setIsWorkspaceOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] text-xs font-semibold hover:brightness-95 transition-all cursor-pointer"
+                className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] text-xs font-semibold hover:brightness-95 transition-all cursor-pointer"
               >
                 <SolarIcon name="code-circle-bold" className="w-4 h-4 text-[#21A038]" />
                 <span>Условие задачи</span>
@@ -553,7 +554,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                         : 'bg-amber-50 dark:bg-amber-950/30 border-amber-400/40 text-amber-700 dark:text-amber-300'
                     }`}
                   >
-                    <span>Hint Level H{session.hint_level}</span>
+                    <span>Подсказка H{session.hint_level}</span>
                   </span>
                 </>
               )}
@@ -564,7 +565,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                 type="button"
                 onClick={() => void startFreshSession()}
                 disabled={isCreatingNew || isTyping}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161B22] hover:bg-[#EAF7EE] dark:hover:bg-[#183124] text-gray-700 dark:text-gray-200 hover:text-[#21A038] dark:hover:text-[#8FE0A5] border border-gray-200 dark:border-[#262C36] hover:border-[#21A038]/50 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none shadow-2xs"
+                className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161B22] hover:bg-[#EAF7EE] dark:hover:bg-[#183124] text-gray-700 dark:text-gray-200 hover:text-[#21A038] dark:hover:text-[#8FE0A5] border border-gray-200 dark:border-[#262C36] hover:border-[#21A038]/50 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none shadow-2xs"
                 title="Начать новую сессию по теме"
               >
                 {isCreatingNew ? (
@@ -579,7 +580,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
 
           {/* Clean Task Statement Only */}
           {isWorkspaceOpen && session && (
-            <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+            <div className="mt-2 pt-2 max-h-[28dvh] overflow-y-auto border-t border-gray-100 dark:border-gray-800">
               <div className="p-3 rounded-xl bg-[#F8FAF9] dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] text-xs text-gray-700 dark:text-gray-200 leading-relaxed">
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#21A038]">
@@ -609,7 +610,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       </div>
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6">
         <div className="max-w-4xl mx-auto space-y-4">
           {/* Alert / Sync Banners */}
           {errorBanner && (
@@ -676,7 +677,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                 } transition-opacity duration-300`}
               >
                 <div
-                  className={`flex items-end gap-3 max-w-2xl ${
+                  className={`flex items-end gap-2 sm:gap-3 max-w-full sm:max-w-2xl ${
                     isTutor ? 'flex-row' : 'flex-row-reverse'
                   }`}
                 >
@@ -688,7 +689,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                   )}
 
                   <div
-                    className={`relative p-4 rounded-2xl text-sm leading-relaxed ${
+                    className={`relative min-w-0 [overflow-wrap:anywhere] p-3 sm:p-4 rounded-2xl text-sm leading-relaxed ${
                       isTutor
                         ? 'bg-white dark:bg-[#161B22] text-gray-800 dark:text-gray-100 rounded-tl-sm border border-gray-100 dark:border-[#262C36] shadow-xs'
                         : 'bg-[#D2F4DB] text-[#0C3B18] rounded-tr-sm font-medium shadow-xs'
@@ -797,18 +798,18 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       </div>
 
       {/* Bottom Area: Quick Chips & Input */}
-      <div className="p-4 sm:p-6 pt-1">
+      <div className="chat-composer shrink-0 px-3 sm:px-6 pt-1">
         <div className="max-w-4xl mx-auto space-y-2.5">
           {/* Quick Prompts Chips */}
           {!isCompleted && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap">
               {isBinarySearch && promptChips.map((chip, i) => (
                 <button
                   key={i}
                   type="button"
                   disabled={isTyping || isInitializing || isCreatingNew}
                   onClick={() => void handleSend(chip.text)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 hover:border-[#21A038] hover:text-[#21A038] dark:hover:border-[#21A038] transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-45 disabled:pointer-events-none"
+                  className="inline-flex min-h-10 sm:min-h-0 shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 hover:border-[#21A038] hover:text-[#21A038] dark:hover:border-[#21A038] transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-45 disabled:pointer-events-none"
                 >
                   {chip.icon}
                   <span>{chip.text}</span>
@@ -819,9 +820,9 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
 
           {/* Attached File Indicator */}
           {attachedFileInfo && (
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-[#EAF7EE] dark:bg-[#183124] border border-[#21A038]/30 text-xs text-[#12461D] dark:text-[#8FE0A5]">
+            <div className="inline-flex max-w-full items-center gap-2 px-3 py-1 rounded-xl bg-[#EAF7EE] dark:bg-[#183124] border border-[#21A038]/30 text-xs text-[#12461D] dark:text-[#8FE0A5]">
               <FileText className="w-3.5 h-3.5 text-[#21A038]" />
-              <span>Прикреплён текст: {attachedFileInfo}</span>
+              <span className="min-w-0 truncate">Прикреплён текст: {attachedFileInfo}</span>
               <button
                 type="button"
                 onClick={() => setAttachedFileInfo(null)}
@@ -847,7 +848,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
               type="button"
               onClick={handleFileAttachClick}
               disabled={isCompleted || isTyping}
-              className="p-2 text-gray-400 hover:text-[#21A038] dark:hover:text-[#8FE0A5] transition-colors cursor-pointer rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none"
+              className="grid size-11 sm:size-9 shrink-0 place-items-center text-gray-400 hover:text-[#21A038] dark:hover:text-[#8FE0A5] transition-colors cursor-pointer rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none"
               title="Прикрепить текстовые заметки (.txt, .md)"
             >
               <Paperclip className="w-5 h-5 rotate-45" />
@@ -866,15 +867,15 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                   ? 'Сессия завершена — нажмите «Начать новую задачу» для нового раунда'
                   : 'Напиши свой ход мысли или гипотезу...'
               }
-              className="flex-1 bg-transparent py-2 px-1 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none disabled:opacity-50"
+              className="flex-1 min-w-0 bg-transparent py-2 px-1 text-base sm:text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none disabled:opacity-50"
             />
 
             <button
               type="button"
               onClick={() => void handleSend()}
               disabled={!inputValue.trim() || isTyping || isInitializing || isCompleted}
-              className="w-10 h-10 rounded-full bg-[#21A038] hover:bg-[#1b852e] text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none shadow-xs hover:shadow-md cursor-pointer active:scale-95 flex-shrink-0"
-              title="Отправить"
+              className="size-11 sm:size-10 rounded-full bg-[#21A038] hover:bg-[#1b852e] text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none shadow-xs hover:shadow-md cursor-pointer active:scale-95 flex-shrink-0"
+              aria-label="Отправить" title="Отправить"
             >
               <Send className="w-4 h-4" />
             </button>

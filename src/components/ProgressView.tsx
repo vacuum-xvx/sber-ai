@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Flame } from 'lucide-react';
 import { UserProfile, TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
@@ -8,6 +8,16 @@ interface ProgressViewProps {
   user: UserProfile;
   onSelectTab: (tab: TabType) => void;
 }
+
+const activityColors = [
+  'bg-[#EEF1F3] dark:bg-[#252D36]',
+  'bg-[#D6EEDD] dark:bg-[#1A3928]',
+  'bg-[#A6DEB3] dark:bg-[#245738]',
+  'bg-[#61BF79] dark:bg-[#31854B]',
+  'bg-[#218844] dark:bg-[#47B566]',
+];
+const activityRow = 'grid grid-cols-[1.25rem_repeat(53,minmax(0,1fr))] items-center gap-0.5 sm:gap-1';
+const weekdayLabels = ['Пн', '', 'Ср', '', 'Пт', '', ''];
 
 export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab }) => {
   const [selectedDiscipline, setSelectedDiscipline] = useState<'cs' | 'math' | 'physics'>('cs');
@@ -108,9 +118,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
   };
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+    <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
       {/* Top Bar with Discipline Filters */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
             Дисциплина
@@ -119,10 +129,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         </div>
 
         {/* Discipline Filter Tabs */}
-        <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-[#161B22] border border-gray-200 dark:border-[#262C36] text-xs">
+        <div className="flex max-w-full flex-wrap p-1 rounded-xl bg-gray-100 dark:bg-[#161B22] border border-gray-200 dark:border-[#262C36] text-xs">
           <button
             onClick={() => setSelectedDiscipline('cs')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+            className={`min-h-10 px-2 sm:px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
               selectedDiscipline === 'cs'
                 ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs'
                 : 'text-gray-600 dark:text-gray-400'
@@ -132,7 +142,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           </button>
           <button
             onClick={() => setSelectedDiscipline('math')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+            className={`min-h-10 px-2 sm:px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
               selectedDiscipline === 'math'
                 ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs'
                 : 'text-gray-600 dark:text-gray-400'
@@ -142,7 +152,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           </button>
           <button
             onClick={() => setSelectedDiscipline('physics')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+            className={`min-h-10 px-2 sm:px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
               selectedDiscipline === 'physics'
                 ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs'
                 : 'text-gray-600 dark:text-gray-400'
@@ -156,12 +166,12 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
       {/* GitHub-style Activity Section (Realistic Organic Distribution) */}
       <div className="space-y-2">
         {/* Row above card: Contributions title & Fiery Amber-Orange Gradient Streak Pill */}
-        <div className="px-1 flex items-center justify-between">
+        <div className="px-1 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
             384 выполненных задания за последний год
           </span>
-          <div className="flex items-center gap-1.5 text-xs font-bold bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-white px-3.5 py-1 rounded-full shadow-sm shadow-amber-500/25 border border-amber-300/50">
-            <SolarIcon name="flame-bold" className="w-3.5 h-3.5 text-white" />
+          <div className="flex items-center gap-1.5 text-xs font-bold bg-[#FFF4DA] px-3 py-1 rounded-full text-[#885914] dark:bg-[#372B1D] dark:text-[#F4C76E]">
+            <Flame className="size-3.5" aria-hidden="true" />
             <span>14 дней стрик</span>
           </div>
         </div>
@@ -169,68 +179,47 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         {/* Main Grid: Stretched Card on left + Year selector column on right */}
         <div className="flex flex-col lg:flex-row items-start gap-4 w-full">
           {/* GitHub-style Card Box — Stretched 100% across the container */}
-          <div className="flex-1 w-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#161B22] p-4 sm:p-5 shadow-xs">
-            <div className="w-full">
-              {/* Month labels row */}
-              <div className="grid grid-cols-[repeat(53,minmax(0,1fr))] text-[10px] text-gray-400 font-sans mb-1.5 pl-6 w-full">
-                {monthLabels.map((m, idx) => (
-                  <div key={idx} style={{ gridColumnStart: m.col + 1 }} className="text-left whitespace-nowrap">
-                    {m.name}
+          <div className="flex-1 min-w-0 w-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#161B22] p-4 sm:p-5 shadow-xs">
+            <div tabIndex={0} role="region" aria-label="Календарь активности"
+              className="activity-scroll overflow-x-auto overscroll-x-contain pb-2">
+              <div className="min-w-[40rem] space-y-0.5 sm:space-y-1">
+                <div className={`${activityRow} mb-1.5 text-[10px] font-medium text-gray-500 dark:text-gray-400`}>
+                  {monthLabels.map((month) => (
+                    <span key={month.name} style={{ gridColumnStart: month.col + 2 }} className="whitespace-nowrap">
+                      {month.name}
+                    </span>
+                  ))}
+                </div>
+
+                {weekdayLabels.map((label, day) => (
+                  <div key={day} className={activityRow}>
+                    <span className="text-[9px] text-gray-500 dark:text-gray-400">{label}</span>
+                    {heatmapData.map((week, index) => {
+                      const intensity = week[day];
+                      const isStreakDay = index >= 51;
+                      return (
+                        <div key={index}
+                          className={`aspect-square rounded-[3px] ${isStreakDay ? 'activity-streak-cell' : activityColors[intensity]}`}
+                          title={`Неделя ${index + 1}, день ${day + 1}: ${intensity * 3} выполненных заданий${isStreakDay ? ' · серия' : ''}`}
+                        />
+                      );
+                    })}
                   </div>
                 ))}
               </div>
+            </div>
 
-              {/* Grid with Day-of-week labels and 53 Stretched Columns */}
-              <div className="flex items-start gap-2 w-full">
-                <div className="flex flex-col justify-between text-[9px] text-gray-400 font-sans h-[78px] sm:h-[86px] pr-1 select-none flex-shrink-0">
-                  <span>Пн</span>
-                  <span>Ср</span>
-                  <span>Пт</span>
-                </div>
-
-                {/* 53 Columns with Realistic Organic Activity */}
-                <div className="grid grid-cols-[repeat(53,minmax(0,1fr))] gap-[2px] sm:gap-[3px] w-full flex-1">
-                  {heatmapData.map((week, wIdx) => (
-                    <div key={wIdx} className="flex flex-col gap-[2px] sm:gap-[3px] w-full">
-                      {week.map((intensity, dIdx) => {
-                        const colors = [
-                          'bg-[#EBEDF0] dark:bg-gray-800',
-                          'bg-[#C7EDD2] dark:bg-[#153422]',
-                          'bg-[#8FE0A5] dark:bg-[#19562e]',
-                          'bg-[#4DD076] dark:bg-[#1b7e3b]',
-                          'bg-[#21A038] dark:bg-[#21A038]',
-                        ];
-
-                        const isStreakDay = wIdx >= 51;
-                        // Glowing fiery amber-gold gradient for active streak days!
-                        const squareColor = isStreakDay 
-                          ? 'bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 border border-amber-200/90 shadow-[0_0_6px_rgba(245,158,11,0.55)] scale-105' 
-                          : colors[intensity];
-
-                        return (
-                          <div
-                            key={dIdx}
-                            className={`w-full aspect-square rounded-[2px] sm:rounded-[2.5px] ${squareColor} hover:ring-1 hover:ring-black/50 dark:hover:ring-white transition-all cursor-pointer`}
-                            title={`Неделя ${wIdx + 1}, день ${dIdx + 1}: ${intensity * 3} выполненных заданий ${isStreakDay ? '(Активный стрик)' : ''}`}
-                          />
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-[11px] text-gray-500 dark:border-gray-800 dark:text-gray-400">
+              <div className="flex items-center gap-1">
+                <span>Меньше</span>
+                {activityColors.map((color) => (
+                  <span key={color} className={`size-2.5 rounded-[3px] ${color}`} aria-hidden="true" />
+                ))}
+                <span>Больше</span>
               </div>
-
-              {/* Footer inside card: Clean Legend on the right */}
-              <div className="mt-4 flex items-center justify-end text-xs text-gray-400 pt-2 border-t border-gray-100 dark:border-gray-800">
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <span>Меньше</span>
-                  <div className="w-[10px] h-[10px] rounded-[2px] bg-[#EBEDF0] dark:bg-gray-800" />
-                  <div className="w-[10px] h-[10px] rounded-[2px] bg-[#C7EDD2] dark:bg-[#153422]" />
-                  <div className="w-[10px] h-[10px] rounded-[2px] bg-[#8FE0A5] dark:bg-[#19562e]" />
-                  <div className="w-[10px] h-[10px] rounded-[2px] bg-[#4DD076] dark:bg-[#1b7e3b]" />
-                  <div className="w-[10px] h-[10px] rounded-[2px] bg-[#21A038]" />
-                  <span>Больше</span>
-                </div>
+              <div className="flex items-center gap-1">
+                <span className="activity-streak-cell size-2.5 rounded-[3px]" aria-hidden="true" />
+                <span>Серия</span>
               </div>
             </div>
           </div>
