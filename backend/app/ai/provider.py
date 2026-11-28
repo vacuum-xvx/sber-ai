@@ -11,6 +11,12 @@ class LLMProvider(Protocol):
         ...
 
 
+class StructuredProvider(Protocol):
+    async def generate_json(
+        self, *, instructions: str, data: str, schema: dict, max_tokens: int
+    ) -> str: ...
+
+
 class MockProvider:
     """Deterministic test provider. Its output represents no model judgment."""
 

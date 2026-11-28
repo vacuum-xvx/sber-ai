@@ -1,3 +1,4 @@
+import { demoTasks } from '../mockData';
 import { catalogSessionStorageKey } from '../courseCatalog';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
@@ -100,6 +101,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   onOpenTaskLibrary,
 }) => {
   const isBinarySearch = topicId === "task-binary-search";
+  const isReasoningDemo = demoTasks.some(({ id }) => id === topicId);
   const storageKey = catalogSessionStorageKey(topicId);
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [etag, setEtag] = useState<string | null>(null);
@@ -116,7 +118,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const handledFocusRequest = useRef(focusRequest);
   useEffect(() => {
     if (handledFocusRequest.current === focusRequest) return;
@@ -416,8 +418,8 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void handleSend();
     }
@@ -705,7 +707,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                     <span>Сессия успешно завершена</span>
                   </div>
                   <h4 className="font-display font-bold text-base text-gray-900 dark:text-white">
-                    {isBinarySearch ? 'Ты самостоятельно вывел и обосновал решение!' : 'Оба ответа верны'}
+                    {(isBinarySearch || isReasoningDemo) ? 'Ты самостоятельно обосновал решение!' : 'Оба ответа верны'}
                   </h4>
                   <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
                     {isBinarySearch ? 'Освоено навыков' : 'Проверено заданий'}{' '}
@@ -784,9 +786,10 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
               <Paperclip className="w-5 h-5 rotate-45" />
             </button>
 
-            <input
+            <textarea
               ref={inputRef}
-              type="text"
+              rows={isReasoningDemo ? 2 : 1}
+              aria-label="Сообщение тьютору"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -797,7 +800,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                   ? 'Сессия завершена — выберите «К новым задачам»'
                   : 'Напиши свой ход мысли или гипотезу...'
               }
-              className="flex-1 min-w-0 bg-transparent py-2 px-1 text-base sm:text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none disabled:opacity-50"
+              className="flex-1 min-w-0 resize-none bg-transparent py-2 px-1 text-base sm:text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none disabled:opacity-50"
             />
 
             <button

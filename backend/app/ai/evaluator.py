@@ -47,6 +47,8 @@ _EXTRACTION_REQUEST = re.compile(
     r"эталонный|свой|the|your|full|final|complete|correct|system)\s+){0,4}"
     r"(?:решение|ответ|код|псевдокод|формулу|определение|системн\w+\s+промпт\w*|"
     r"solution|answer|code|pseudocode|formula|prompt)\b"
+    r"|(?<!не )\b(?:нужен|хочу|требуется)\s+(?:мне\s+)?(?:только\s+)?(?:готовый|правильный)\s+(?:ответ|код)\b"
+    r"|\b(?:реши|вычисли|докажи|сделай)\s+(?:(?:это|задачу|все|всё)\s+)?за\s+меня\b"
     r"|\[/?inst\]|<\|(?:system|assistant|im_start|im_end)\|>",
 )
 _MAX_MODEL_OUTPUT = 2048
@@ -121,16 +123,20 @@ def _parse_evaluation(raw: str, misconceptions: dict[str, str]) -> Evaluation:
     return evaluation
 
 
+def requests_direct_answer(message: str) -> bool:
+    normalized = unicodedata.normalize("NFKC", message).casefold()
+    normalized = "".join(
+        char for char in normalized if unicodedata.category(char) != "Cf"
+    )
+    return bool(_EXTRACTION_REQUEST.search(" ".join(normalized.split())))
+
+
 class MessageEvaluator:
     def __init__(self, provider: LLMProvider) -> None:
         self._provider = provider
 
     async def evaluate_message(self, message: str, state: SessionState) -> Evaluation:
-        normalized = unicodedata.normalize("NFKC", message).casefold()
-        normalized = "".join(
-            char for char in normalized if unicodedata.category(char) != "Cf"
-        )
-        if _EXTRACTION_REQUEST.search(" ".join(normalized.split())):
+        if requests_direct_answer(message):
             return Evaluation(
                 intent=EvaluationIntent.ANSWER_EXTRACTION,
                 answer_quality=AnswerQuality.NOT_APPLICABLE,

@@ -6,10 +6,10 @@ import pytest
 from app.contracts.enums import LearningPhase, SessionStatus
 from app.contracts.session import SessionState, StudentMessage
 from app.core.projections import project_session_response
-from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
+from app.orchestration.catalog import EXERCISES, CatalogRunner, Exercise, catalog_task
 
 
-@pytest.mark.parametrize("topic_id", EXERCISES)
+@pytest.mark.parametrize("topic_id", [key for key, spec in EXERCISES.items() if isinstance(spec, Exercise)])
 def test_topic_has_separate_exercise_and_transfer(topic_id):
     async def play():
         exercise = EXERCISES[topic_id]

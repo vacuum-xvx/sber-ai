@@ -4,7 +4,7 @@ import { CourseProgram } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
-import { tasksCatalog } from '../mockData';
+import { demoTasks, tasksCatalog } from '../mockData';
 import { PersonalLearning } from './PersonalLearning';
 import type { Course, Subject } from '../personalLearningApi';
 
@@ -88,6 +88,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const displayedPersonalCourses = activeTab === 'all' ? personalCourses.filter((course) =>
     (selectedTag === 'all' || selectedTag === course.subject) &&
     course.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
+  ) : [];
+  const displayedDemos = activeTab === 'all' && onSelectTask ? demoTasks.filter((task) =>
+    (selectedTag === 'all' || selectedTag === task.discipline) &&
+    task.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
   ) : [];
   const disciplines = [
     { id: 'math', title: 'Математика' },
@@ -233,6 +237,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           );
         })}
       </div>
+
+      {displayedDemos.length > 0 && (
+        <section aria-labelledby="demo-tasks-title" className="space-y-3">
+          <h3 id="demo-tasks-title" className="font-display text-xl font-bold">Демонстрационные задания</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {displayedDemos.map((task) => (
+              <button key={task.id} type="button" onClick={() => onSelectTask?.(task)}
+                className="min-h-11 rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm font-medium hover:border-[#21A038] dark:border-gray-700 dark:bg-[#161B22]">
+                {task.title}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">

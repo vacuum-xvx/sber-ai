@@ -42,7 +42,35 @@ export const initialMessages: Message[] = [
   },
 ];
 
+const demoTaskDetails: Pick<TaskItem, 'id' | 'title' | 'discipline' | 'disciplineName' | 'description'>[] = [
+  { id: 'task-binary-search-implementation', title: 'Реализация бинарного поиска',
+    discipline: 'cs', disciplineName: 'Информатика',
+    description: 'Написание алгоритма и трассировка поиска отсутствующего элемента.' },
+  { id: 'task-limit-no-lhopital', title: 'Предел без правила Лопиталя',
+    discipline: 'math', disciplineName: 'Математика',
+    description: 'Вычисление предела с обоснованием алгебраического преобразования.' },
+  { id: 'task-pythagoras-proof', title: 'Доказательство теоремы Пифагора',
+    discipline: 'math', disciplineName: 'Математика',
+    description: 'Доказательство сравнением площадей и проверка обратной теоремы.' },
+  { id: 'task-newton-incline-reasoning', title: 'Наклонная плоскость и трение',
+    discipline: 'physics', disciplineName: 'Физика',
+    description: 'Применение второго закона Ньютона к бруску на наклонной плоскости.' },
+  { id: 'task-linked-list-implementation', title: 'Реализация односвязного списка',
+    discipline: 'cs', disciplineName: 'Информатика',
+    description: 'Реализация вставки и удаления в начале списка.' },
+];
+
+export const demoTasks: TaskItem[] = demoTaskDetails.map((task) => ({
+  ...task,
+  complexity: 'Средний',
+  timeEstimate: '20 мин',
+  status: 'not_started',
+  progressPercent: 0,
+  tags: [],
+}));
+
 export const tasksCatalog: TaskItem[] = [
+  ...demoTasks,
   {
     id: 'task-binary-search',
     title: 'Бинарный поиск',

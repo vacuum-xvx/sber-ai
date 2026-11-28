@@ -1,5 +1,6 @@
 from uuid import UUID, uuid4
 
+from app.ai.provider import StructuredProvider
 from app.contracts.api import (
     HistoryResponse,
     MessageResponse,
@@ -20,6 +21,7 @@ from app.core.projections import (
     project_session_response,
 )
 from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
+from app.orchestration.hard_cases import HARD_CASES
 from app.storage.errors import (
     IdempotencyConflictError,
     InvalidCursorError,
@@ -37,11 +39,13 @@ class SessionService:
         message_repo: MessageRepository,
         domain: Domain | None = None,
         turn_runner: TurnRunner | None = None,
+        catalog_provider: StructuredProvider | None = None,
     ) -> None:
         self._session_repo = session_repo
         self._message_repo = message_repo
         self._domain = domain
         self._turn_runner = turn_runner
+        self._catalog_runner = CatalogRunner(catalog_provider)
 
     def require_domain(self) -> Domain:
         if self._domain is None:
@@ -63,9 +67,9 @@ class SessionService:
         if topic_id in (None, "task-binary-search"):
             task = self.require_domain().generate_task(seed=seed)
             turn_runner = self.require_turn_runner()
-        elif topic_id in {"task-limit", "task-newton-incline"}:
+        elif topic_id in {"task-limit", "task-newton-incline"} or topic_id in HARD_CASES:
             task = catalog_task(topic_id)
-            turn_runner = CatalogRunner()
+            turn_runner = self._catalog_runner
         else:
             raise ValidationAppError("Неизвестная тема занятия")
         session_id = uuid4()
@@ -179,7 +183,7 @@ class SessionService:
             raise SessionNotActiveError(session_id, stored.state.status)
 
         turn_runner = (
-            CatalogRunner()
+            self._catalog_runner
             if stored.state.task.public.topic_id in EXERCISES
             else self.require_turn_runner()
         )

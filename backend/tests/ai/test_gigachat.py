@@ -275,3 +275,39 @@ def test_material_is_deleted_after_completion_or_error(
     assert json.loads(completion["body"])["model"] == model
     assert json.loads(completion["body"])["messages"][1]["attachments"] == ["test-file"]
     assert delete["path"] == retry["path"] == "/v1/files/test-file/delete"
+
+
+def test_catalog_runner_sends_question_decision_schema_over_gigachat_transport(
+    transport,
+):
+    from uuid import uuid4
+
+    from app.contracts.session import SessionState, StudentMessage
+    from app.orchestration.catalog import CatalogRunner, QuestionDecision, catalog_task
+
+    responses, calls = transport
+    responses.extend(
+        [
+            (200, oauth_response()),
+            (200, chat_response(content='{"redirect":false,"index":1}')),
+        ]
+    )
+    task = catalog_task("task-limit-no-lhopital")
+    state = SessionState(session_id=uuid4(), task_id=task.task_id, task=task)
+    runner = CatalogRunner(
+        GigaChatProvider(_FAKE_CREDENTIALS, base_url="https://example.test/v1/")
+    )
+    message = StudentMessage(
+        session_id=state.session_id,
+        message_id=uuid4(),
+        client_message_id=uuid4(),
+        message="Я застрял",
+    )
+    result = asyncio.run(runner.run_turn(message, state))
+    assert (
+        result.reply.reply == "При каком условии сокращение не меняет значение дроби?"
+    )
+    assert (
+        json.loads(calls[-1]["body"])["response_format"]["schema"]
+        == QuestionDecision.model_json_schema()
+    )

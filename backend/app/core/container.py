@@ -6,6 +6,7 @@ from typing import Any, cast
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.ai import create_gigachat_provider
+from app.ai.provider import StructuredProvider
 from app.config import Settings
 from app.contracts.protocols import Domain, Evaluator, SocraticFirewall, TurnRunner
 from app.core.auth import AuthProviders
@@ -143,6 +144,7 @@ class ServiceContainer:
     personal_learning_ai: PersonalLearningAI | None
     domain: Domain | None = None
     turn_runner: TurnRunner | None = None
+    catalog_provider: StructuredProvider | None = None
 
     def resolve_domain(self) -> Domain | None:
         if self.domain is None:
@@ -187,8 +189,8 @@ def build_container(
     owns_engine = engine is None
     resolved_engine = engine if engine is not None else create_engine(settings)
     session_factory = create_session_factory(resolved_engine)
-    personal_learning_ai = (
-        PersonalLearningAI(create_gigachat_provider(settings))
+    learning_provider = (
+        create_gigachat_provider(settings)
         if settings.llm_provider == "gigachat" and settings.gigachat_credentials
         else None
     )
@@ -201,7 +203,8 @@ def build_container(
         auth_repo=AuthRepository(session_factory),
         auth_providers=auth_providers,
         personal_learning_repo=PersonalLearningRepository(session_factory),
-        personal_learning_ai=personal_learning_ai,
+        personal_learning_ai=PersonalLearningAI(learning_provider) if learning_provider else None,
+        catalog_provider=learning_provider,
         domain=domain,
         turn_runner=turn_runner,
     )
