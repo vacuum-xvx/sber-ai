@@ -36,8 +36,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onSelectTask,
   onSelectTab, 
 }) => {
-  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom'; subject: Subject; search: string; tag: string }>('aporia.library-view.v1');
-  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>(selectedCourse ? 'custom' : savedView?.tab ?? 'all');
+  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom' | 'certificates'; subject: Subject; search: string; tag: string }>('aporia.library-view.v1');
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom' | 'certificates'>(selectedCourse ? 'custom' : savedView?.tab ?? 'all');
   const [searchQuery, setSearchQuery] = useState(savedView?.search ?? '');
   const [selectedTag, setSelectedTag] = useState(savedView?.tag ?? 'all');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
@@ -151,15 +151,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('custom')}
+            onClick={() => setActiveTab('certificates')}
             className={`text-lg sm:text-xl font-display font-bold transition-colors cursor-pointer relative pb-2 ${
-              activeTab === 'custom'
+              activeTab === 'certificates'
                 ? 'text-gray-900 dark:text-white'
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Мои курсы</span>
-            {activeTab === 'custom' && (
+            <span>Мои сертификаты</span>
+            {activeTab === 'certificates' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
           </button>
@@ -176,7 +176,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         )}
       </div>
 
-      {activeTab === 'custom' ? (
+      {activeTab === 'certificates' ? null : activeTab === 'custom' ? (
         <div className="space-y-4">
           <label className="block text-sm font-medium">
             Предмет
