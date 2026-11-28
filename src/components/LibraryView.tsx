@@ -1,13 +1,14 @@
 import { libraryViewNavigationKey, personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
-import { defaultCourses } from '../courseCatalog';
-import { expandCourseTask } from '../courseTopics';
+import { catalogSessionStorageKey, defaultCourses } from '../courseCatalog';
+import { courseTopics, expandCourseTask } from '../courseTopics';
 import { CourseProgram } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { demoTasks, tasksCatalog } from '../mockData';
+import { ApiError, getSession } from '../api';
 import { PersonalLearning } from './PersonalLearning';
-import type { Course, Subject } from '../personalLearningApi';
+import { learningApi, type Course, type Subject, type TopicSummary } from '../personalLearningApi';
 
 interface LibraryViewProps {
   selectedCourse: Course | null;
@@ -47,7 +48,51 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
+  const [liveProgress, setLiveProgress] = useState<Record<string, { steps: number; totalSteps: number; percent: number }>>({});
+  const [personalDialogues, setPersonalDialogues] = useState<Partial<Record<Subject, TopicSummary[]>>>({});
   const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? (subjectFilter === 'math' || subjectFilter === 'physics' || subjectFilter === 'cs' ? subjectFilter : savedView?.subject) ?? 'math');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const course of defaultCourses) {
+      const topicIds = [course.id, ...(courseTopics[course.id] ?? []).map(({ id }) => id)];
+      void Promise.all(topicIds.map(async (topicId) => {
+        const empty = { steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2 };
+        const sessionId = localStorage.getItem(catalogSessionStorageKey(topicId));
+        if (!sessionId) return empty;
+        try {
+          const { data } = await getSession(sessionId, controller.signal);
+          const belongsToTopic = topicId === 'task-binary-search'
+            ? data.task.topic_id == null : data.task.topic_id === topicId;
+          if (!belongsToTopic) return empty;
+          const totalSteps = data.progress.total;
+          const steps = data.status === 'completed' ? totalSteps : data.progress.completed;
+          return { steps: Math.min(totalSteps, Math.max(0, steps)), totalSteps };
+        } catch (cause) {
+          if (cause instanceof ApiError && cause.status === 404) return empty;
+          return empty;
+        }
+      })).then((items) => {
+        if (controller.signal.aborted) return;
+        const total = items.reduce((sum, item) => ({
+          steps: sum.steps + item.steps,
+          totalSteps: sum.totalSteps + item.totalSteps,
+        }), { steps: 0, totalSteps: 0 });
+        const percent = total.totalSteps > 0 ? Math.round((total.steps / total.totalSteps) * 100) : 0;
+        setLiveProgress((prev) => ({ ...prev, [course.id]: { ...total, percent } }));
+      });
+    }
+    for (const subj of ['math', 'physics', 'cs'] as Subject[]) {
+      void learningApi.dialogues(subj, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) {
+            setPersonalDialogues((prev) => ({ ...prev, [subj]: items }));
+          }
+        })
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     if (!selectedCourse && !initialBuiltInCourseId) {
       saveNavigation(libraryViewNavigationKey, { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
@@ -61,8 +106,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   // Filter courses by tab, search, and tag
   const displayedCourses = defaultCourses.filter((course) => {
+    const percent = liveProgress[course.id]?.percent ?? 0;
     const matchesTab =
-      activeTab !== 'completed' || course.status === 'completed';
+      activeTab !== 'completed' || percent === 100;
 
     const matchesSearch =
       course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -274,6 +320,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <div className="grid grid-cols-1 min-[520px]:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {builtIn.map((course) => {
                   const isFav = !!favorites[course.id];
+                  const progress = liveProgress[course.id];
+                  const percent = progress?.percent ?? 0;
 
                   return (
                     <div
@@ -307,34 +355,54 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         </button>
                       </div>
 
-                      {/* Bottom Row: Warm Amber/Yellow Progress Bar + Pace Subtext */}
+                      {/* Bottom Row: Sber Green Progress Bar + Pace Subtext */}
                       <div className="space-y-2 pt-4">
-                        {/* Progress Line in Sber Green (as requested: не желтым а зеленым) */}
                         <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
                           <div
                             className="h-full bg-[#21A038] rounded-full transition-all duration-500"
-                            style={{ width: `${course.progressPercent}%` }}
+                            style={{ width: `${percent}%` }}
                           />
                         </div>
 
-                        {/* Subtext below progress bar: Pace / Deadline */}
                         <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-gray-500 dark:text-gray-400">
-                          <span>{course.pace}</span>
+                          <span>{progress ? `${progress.steps} из ${progress.totalSteps} шагов` : course.pace}</span>
                           <span className="font-mono text-[11px] text-gray-400">
-                            {course.progressPercent}%
+                            {percent}%
                           </span>
                         </div>
                       </div>
                     </div>
                   );
                 })}
-                {personal.map((course) => (
-                  <button key={course.id} type="button" onClick={() => onOpenPersonalCourse(course)}
-                    className="flex min-h-[148px] flex-col items-start justify-between rounded-2xl border border-gray-200 bg-white p-5 text-left hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
-                    <span className="font-display text-sm font-bold text-gray-900 dark:text-white">{course.title}</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Тем в плане: {course.topics.length}</span>
-                  </button>
-                ))}
+                {personal.map((course) => {
+                  const subjHistory = personalDialogues[course.subject];
+                  const startedTitles = new Set(subjHistory?.filter((item) => item.course_id === course.id).map((item) => item.title));
+                  const started = new Set(course.topics.filter((topicTitle) => startedTitles.has(topicTitle))).size;
+                  const totalTopics = course.topics.length;
+                  const personalPercent = totalTopics > 0 ? Math.round((started / totalTopics) * 100) : 0;
+
+                  return (
+                    <button key={course.id} type="button" onClick={() => onOpenPersonalCourse(course)}
+                      className="flex min-h-[148px] flex-col items-stretch justify-between rounded-2xl border border-gray-200 bg-white p-5 text-left hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
+                      <div className="space-y-1">
+                        <span className="font-display text-sm font-bold text-gray-900 dark:text-white">{course.title}</span>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">Тем в плане: {totalTopics}</span>
+                      </div>
+                      <div className="w-full space-y-2 pt-4">
+                        <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                          <div
+                            className="h-full bg-[#21A038] rounded-full transition-all duration-500"
+                            style={{ width: `${personalPercent}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                          <span>{totalTopics ? `${started} из ${totalTopics} тем начато` : 'Нет тем'}</span>
+                          <span className="font-mono text-[11px] text-gray-400">{personalPercent}%</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           );
