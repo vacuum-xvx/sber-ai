@@ -227,3 +227,51 @@ def test_total_deadline_covers_oauth(monkeypatch):
 def test_unsafe_base_url_is_rejected(url):
     with pytest.raises(ValueError, match="must use HTTPS"):
         GigaChatProvider(_FAKE_CREDENTIALS, base_url=url)
+
+
+@pytest.mark.parametrize(
+    ("chat_status", "media_type", "model"),
+    [
+        (200, "text/plain", "text-model"),
+        (200, "image/png", "image-model"),
+        (500, "image/png", "image-model"),
+    ],
+)
+def test_material_is_deleted_after_completion_or_error(
+    transport, chat_status, media_type, model
+):
+    responses, calls = transport
+    responses.extend(
+        [
+            (200, oauth_response()),
+            (201, {"id": "test-file"}),
+            (chat_status, chat_response()),
+            (503, b""),
+            (200, {"deleted": True}),
+        ]
+    )
+    provider = GigaChatProvider(
+        _FAKE_CREDENTIALS, model="text-model", image_model="image-model"
+    )
+
+    async def request():
+        return await provider.generate_json(
+            instructions="instruction",
+            data="data",
+            schema={},
+            attachment=("material", b"sample material", media_type),
+        )
+
+    if chat_status == 200:
+        assert asyncio.run(request()) == _MODEL_CONTENT
+    else:
+        with pytest.raises(ProviderError):
+            asyncio.run(request())
+
+    _, upload, completion, delete, retry = calls
+    assert upload["path"] == "/v1/files"
+    assert b'name="purpose"' in upload["body"]
+    assert b"sample material" in upload["body"]
+    assert json.loads(completion["body"])["model"] == model
+    assert json.loads(completion["body"])["messages"][1]["attachments"] == ["test-file"]
+    assert delete["path"] == retry["path"] == "/v1/files/test-file/delete"

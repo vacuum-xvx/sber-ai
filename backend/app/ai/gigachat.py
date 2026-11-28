@@ -2,11 +2,13 @@ import asyncio
 import http.client
 import json
 import math
+import re
 import ssl
 import time
 from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
+import httpx
 from pydantic import SecretStr
 
 from app.contracts.evaluation import Evaluation
@@ -15,12 +17,14 @@ from .provider import ProviderError
 
 DEFAULT_BASE_URL = "https://api.giga.chat"
 DEFAULT_SCOPE = "GIGACHAT_API_PERS"
-DEFAULT_MODEL = "GigaChat"
+DEFAULT_MODEL = "GigaChat-2"
+DEFAULT_MULTIMODAL_MODEL = "GigaChat-2-Max"
 
 _OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
 _EVALUATION_SCHEMA = Evaluation.model_json_schema()
 _MAX_RESPONSE_BYTES = 64 * 1024
 _REFRESH_MARGIN_SECONDS = 30
+_FILE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 class _RejectedAccessToken(ProviderError):
@@ -34,6 +38,7 @@ class GigaChatProvider:
         *,
         scope: str = DEFAULT_SCOPE,
         model: str = DEFAULT_MODEL,
+        image_model: str | None = None,
         base_url: str = DEFAULT_BASE_URL,
         timeout_seconds: float = 10,
         ca_file: str | None = None,
@@ -59,33 +64,138 @@ class GigaChatProvider:
         self._chat_url = url._replace(
             path=f"{versioned_path}/chat/completions"
         ).geturl()
+        self._files_url = url._replace(path=f"{versioned_path}/files").geturl()
         self._ssl_context = ssl.create_default_context()
         if ca_file is not None:
             self._ssl_context.load_verify_locations(cafile=ca_file)
         self._credentials = credentials
         self._scope = scope
         self._model = model
+        self._image_model = image_model or model
         self._timeout = timeout_seconds
         self._token: str | None = None
         self._expires_at = 0.0
         self._token_lock = asyncio.Lock()
 
     async def classify(self, *, instructions: str, data: str) -> str:
+        return await self.generate_json(
+            instructions=instructions,
+            data=data,
+            schema=_EVALUATION_SCHEMA,
+            max_tokens=256,
+        )
+
+    async def generate_json(
+        self,
+        *,
+        instructions: str,
+        data: str,
+        schema: dict,
+        max_tokens: int = 1200,
+        attachment: tuple[str, bytes, str] | None = None,
+    ) -> str:
+        if attachment is None:
+            return await self._generate(instructions, data, schema, max_tokens)
+        # Allow the bounded upload/cleanup sequence to finish on client disconnect.
+        operation = asyncio.create_task(
+            self._generate_with_file(instructions, data, schema, max_tokens, attachment)
+        )
+        try:
+            return await asyncio.shield(operation)
+        except asyncio.CancelledError:
+            try:
+                await asyncio.shield(operation)
+            except ProviderError:
+                pass
+            raise
+
+    async def _generate_with_file(
+        self,
+        instructions: str,
+        data: str,
+        schema: dict,
+        max_tokens: int,
+        attachment: tuple[str, bytes, str],
+    ) -> str:
+        request = httpx.Request(
+            "POST",
+            self._files_url,
+            data={"purpose": "general"},
+            files={"file": attachment},
+        )
+        file_id = await self._file_request(
+            self._files_url, request.read(), request.headers["content-type"]
+        )
+        identifier = file_id.get("id")
+        if not isinstance(identifier, str) or not _FILE_ID.fullmatch(identifier):
+            raise ProviderError("GigaChat returned an invalid file identifier")
+        try:
+            model = (
+                self._image_model if attachment[2].startswith("image/") else self._model
+            )
+            return await self._generate(
+                instructions, data, schema, max_tokens, identifier, model=model
+            )
+        finally:
+            delete_url = f"{self._files_url}/{identifier}/delete"
+            try:
+                await self._file_request(delete_url, b"", "application/json")
+            except ProviderError:
+                await self._file_request(delete_url, b"", "application/json")
+
+    async def _file_request(self, url: str, body: bytes, content_type: str) -> dict:
+        token = None
+        try:
+            async with asyncio.timeout(self._timeout):
+                token = await self._access_token()
+                return await asyncio.to_thread(
+                    self._post,
+                    url,
+                    body,
+                    {"Authorization": f"Bearer {token}", "Content-Type": content_type},
+                )
+        except _RejectedAccessToken:
+            if self._token == token:
+                self._token = None
+            raise ProviderError("GigaChat rejected the access token") from None
+        except (
+            OSError,
+            http.client.HTTPException,
+            ValueError,
+            KeyError,
+            TypeError,
+            RecursionError,
+        ):
+            raise ProviderError("GigaChat file operation failed") from None
+
+    async def _generate(
+        self,
+        instructions: str,
+        data: str,
+        schema: dict,
+        max_tokens: int,
+        attachment_id: str | None = None,
+        *,
+        model: str | None = None,
+    ) -> str:
+        user_message = {"role": "user", "content": data}
+        if attachment_id is not None:
+            user_message["attachments"] = [attachment_id]
         body = json.dumps(
             {
-                "model": self._model,
+                "model": model or self._model,
                 "messages": [
                     {"role": "system", "content": instructions},
-                    {"role": "user", "content": data},
+                    user_message,
                 ],
                 "function_call": "none",
                 "response_format": {
                     "type": "json_schema",
-                    "schema": _EVALUATION_SCHEMA,
+                    "schema": schema,
                     "strict": True,
                 },
                 "temperature": 0.1,
-                "max_tokens": 256,
+                "max_tokens": max_tokens,
                 "stream": False,
             },
             ensure_ascii=False,
@@ -185,8 +295,12 @@ class GigaChatProvider:
                 "POST", parts.path, body, {"Accept": "application/json", **headers}
             )
             response = connection.getresponse()
-            if response.status != 200:
-                if response.status == 401 and url == self._chat_url:
+            if response.status == 204 and url.endswith("/delete"):
+                return {}
+            if response.status != 200 and not (
+                response.status == 201 and url == self._files_url
+            ):
+                if response.status == 401 and url != _OAUTH_URL:
                     raise _RejectedAccessToken
                 raise ProviderError("GigaChat returned an HTTP error")
             payload = response.read(_MAX_RESPONSE_BYTES + 1)

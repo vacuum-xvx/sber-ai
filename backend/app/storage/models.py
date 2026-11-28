@@ -140,3 +140,37 @@ class IdempotencyReceiptRecord(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+
+class PersonalCourseRecord(Base):
+    __tablename__ = "personal_courses"
+    __table_args__ = (Index("ix_personal_courses_owner_subject", "owner_id", "subject"),)
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"))
+    subject: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(120))
+    topics: Mapped[list[str]] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(Integer)
+
+
+class TopicDialogueRecord(Base):
+    __tablename__ = "topic_dialogues"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "start_key", name="uq_topic_dialogues_owner_start"),
+        Index("ix_topic_dialogues_owner_subject", "owner_id", "subject"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"))
+    course_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("personal_courses.id", ondelete="SET NULL")
+    )
+    subject: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(120))
+    start_key: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True))
+    start_fingerprint: Mapped[str] = mapped_column(String(64))
+    context: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+    turn_receipts: Mapped[dict[str, str]] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(Integer)

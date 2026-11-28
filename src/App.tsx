@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
+import { Home, BarChart2, Bookmark, Code2, Atom, Menu, X } from 'lucide-react';
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
@@ -14,15 +14,25 @@ import { NewSessionModal, StartSessionOptions } from './components/NewSessionMod
 import { SettingsModal } from './components/SettingsModal';
 
 export const App: React.FC = () => {
-  const [currentTab, setCurrentTab] = useState<TabType>('session');
+  const [currentTab, setCurrentTab] = useState<TabType>(() => {
+    const subject = sessionStorage.getItem('aporia.login-return-subject');
+    return subject === 'math' || subject === 'physics' || subject === 'cs'
+      ? `discipline_${subject}`
+      : 'session';
+  });
   const [user] = useState(initialUser);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
   const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
+
+  useEffect(() => {
+    sessionStorage.removeItem('aporia.login-return-subject');
+  }, []);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -109,23 +119,62 @@ export const App: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#F8FAF9] dark:bg-[#0C1014] text-[#12161A] dark:text-[#E6EDF3] font-sans">
-      {/* Left Sidebar */}
-      <Sidebar
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        onOpenNewSession={() => setIsNewSessionOpen(true)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        user={user}
-        activeSession={activeSession}
-        activeTopicId={topicId}
-        onSelectRecentTask={handleSelectTaskById}
-      />
+      {isMenuOpen && (
+        <button
+          type="button"
+          aria-label="Закрыть меню"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          onClick={() => setIsMenuOpen(false)}
+        />
+      )}
+      <div
+        id="app-navigation"
+        className={`${isMenuOpen ? 'fixed inset-y-0 left-0 z-50' : 'hidden'} md:static md:block`}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setIsMenuOpen(false);
+        }}
+      >
+        <Sidebar
+          currentTab={currentTab}
+          onSelectTab={(tab) => {
+            setCurrentTab(tab);
+            setIsMenuOpen(false);
+          }}
+          onOpenNewSession={() => {
+            setIsMenuOpen(false);
+            setIsNewSessionOpen(true);
+          }}
+          onOpenSettings={() => {
+            setIsMenuOpen(false);
+            setIsSettingsOpen(true);
+          }}
+          user={user}
+          activeSession={activeSession}
+          activeTopicId={topicId}
+          onSelectRecentTask={(taskId) => {
+            handleSelectTaskById(taskId);
+            setIsMenuOpen(false);
+          }}
+        />
+      </div>
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         {/* Top Header */}
         <Header
           title={headerMeta.title}
+          navigationToggle={
+            <button
+              type="button"
+              aria-label={isMenuOpen ? 'Закрыть навигацию' : 'Открыть навигацию'}
+              aria-controls="app-navigation"
+              aria-expanded={isMenuOpen}
+              className="shrink-0 rounded-lg p-1 md:hidden"
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+            >
+              {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          }
           badgeNode={headerMeta.badge}
           totalSteps={totalSteps}
           currentStep={currentStep}

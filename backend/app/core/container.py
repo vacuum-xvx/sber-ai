@@ -5,12 +5,15 @@ from typing import Any, cast
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.ai import create_gigachat_provider
 from app.config import Settings
 from app.contracts.protocols import Domain, Evaluator, SocraticFirewall, TurnRunner
 from app.core.auth import AuthProviders
 from app.core.errors import ServiceUnavailableAppError
+from app.core.personal_learning_ai import PersonalLearningAI
 from app.storage.auth import AuthRepository
 from app.storage.database import create_engine, create_session_factory
+from app.storage.personal_learning import PersonalLearningRepository
 from app.storage.repositories import MessageRepository, SessionRepository
 
 _DOMAIN_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -136,6 +139,8 @@ class ServiceContainer:
     message_repo: MessageRepository
     auth_repo: AuthRepository
     auth_providers: AuthProviders
+    personal_learning_repo: PersonalLearningRepository
+    personal_learning_ai: PersonalLearningAI | None
     domain: Domain | None = None
     turn_runner: TurnRunner | None = None
 
@@ -182,6 +187,11 @@ def build_container(
     owns_engine = engine is None
     resolved_engine = engine if engine is not None else create_engine(settings)
     session_factory = create_session_factory(resolved_engine)
+    personal_learning_ai = (
+        PersonalLearningAI(create_gigachat_provider(settings))
+        if settings.llm_provider == "gigachat" and settings.gigachat_credentials
+        else None
+    )
     return ServiceContainer(
         settings=settings,
         engine=resolved_engine,
@@ -190,6 +200,8 @@ def build_container(
         message_repo=MessageRepository(session_factory),
         auth_repo=AuthRepository(session_factory),
         auth_providers=auth_providers,
+        personal_learning_repo=PersonalLearningRepository(session_factory),
+        personal_learning_ai=personal_learning_ai,
         domain=domain,
         turn_runner=turn_runner,
     )

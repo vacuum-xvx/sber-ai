@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.api.auth import router as auth_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
+from app.api.personal_learning import LearningBodyLimit
+from app.api.personal_learning import router as personal_learning_router
 from app.api.sessions import router as sessions_router
 from app.config import Settings
 from app.contracts import CONTRACT_VERSION
@@ -56,6 +58,7 @@ def create_app(
     app.state.container = container
 
     register_error_handlers(app)
+    app.add_middleware(LearningBodyLimit)
 
     @app.middleware("http")
     async def set_sensitive_response_headers(
@@ -66,7 +69,7 @@ def create_app(
         path = request.url.path
         if path.startswith("/api/auth/"):
             response.headers["Referrer-Policy"] = "no-referrer"
-        if path.startswith(("/api/auth/", "/api/sessions")):
+        if path.startswith(("/api/auth/", "/api/sessions", "/api/courses", "/api/topic-dialogues")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -81,6 +84,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(sessions_router)
+    app.include_router(personal_learning_router, tags=["personal-learning"])
     logger.info("Aporia API configured for %s", resolved_settings.app_env)
     return app
 

@@ -32,7 +32,7 @@ Domain передаёт проверенный банк с уникальным�
 
 ## GigaChat
 
-Задайте `LLM_PROVIDER=gigachat` и передайте `GIGACHAT_CREDENTIALS` через окружение процесса или конфигурацию развёртывания. Пустые `GIGACHAT_SCOPE`, `GIGACHAT_MODEL` и `GIGACHAT_BASE_URL` используют `GIGACHAT_API_PERS`, `GigaChat` и `https://api.giga.chat` соответственно. `GIGACHAT_TIMEOUT_SECONDS` ограничивает общий сетевой этап и операции сокета. Адаптер получает токен по OAuth, проверяет сертификат и имя хоста и запрашивает ответ по JSON Schema. Для доверия к сертификату НУЦ Минцифры установите CA в системное хранилище или передайте путь к PEM через `create_evaluator(settings, ca_file=...)`.
+Задайте `LLM_PROVIDER=gigachat` и передайте `GIGACHAT_CREDENTIALS` через окружение процесса или конфигурацию развёртывания. Пустые `GIGACHAT_SCOPE`, `GIGACHAT_MODEL` и `GIGACHAT_BASE_URL` используют `GIGACHAT_API_PERS`, `GigaChat-2` и `https://api.giga.chat` соответственно. `GIGACHAT_TIMEOUT_SECONDS` ограничивает общий сетевой этап и операции сокета. Адаптер получает токен по OAuth, проверяет сертификат и имя хоста и запрашивает ответ по JSON Schema. Для доверия к сертификату НУЦ Минцифры установите CA в системное хранилище или передайте путь к PEM через `GIGACHAT_CA_FILE`.
 
 - [Авторизация GigaChat](https://developers.sber.ru/docs/ru/gigachat/api/reference/rest/gigachat-api)
 - [Сертификаты НУЦ Минцифры](https://developers.sber.ru/docs/ru/gigachat/certificates)
