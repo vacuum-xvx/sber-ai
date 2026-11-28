@@ -1,23 +1,48 @@
 # Архитектура Aporia AI
 
-Первый модуль — бинарный поиск. Ученик отрабатывает семь навыков и формулирует решение самостоятельно. Система помнит ошибки, шаги, помощь и контекст текущей сессии. Учебные ответы состоят из адаптивных вопросов, а вывод тьютора проходит защиту от раскрытия решения.
+Полная целевая спецификация архитектуры и плана реализации зафиксирована в [architecture-plan-v4.md](architecture-plan-v4.md) (версия 4.0). Действующие схемы API и протоколы модулей зафиксированы в [contracts-v1](contracts.md) и меняются только по согласованию с Tech Lead и командой.
 
-    Next.js → FastAPI → LangGraph → проверенный ответ → FastAPI → Next.js
-                   ↕         ├─ Evaluator → LLM Provider → GigaChat
-              PostgreSQL     ├─ Предметный валидатор
-                             ├─ Детерминированная политика
-                             └─ Socratic Firewall
+## 1. Концепция и дисциплины
 
-FastAPI загружает снимок и через DI передаёт ход в граф Никиты. Егор поставляет структурированную интерпретацию и renderer. Модуль Вани проверяет предметные свидетельства, учебная политика предлагает переход и выбирает вопрос. При отклонении ответа граф фиксирует фактический fallback и сохраняет исходный учебный прогресс. Артём атомарно сохраняет историю и согласованный снимок в PostgreSQL с проверкой revision. Вызов LLM выполняется до транзакции записи. Повтор запроса читает сохранённый результат.
+Aporia AI — модульный монолит сократовского AI-тьютора на базе GigaChat, который ведёт студента к самостоятельному пониманию через адаптивные вопросы (`Hint Ladder 2.0`, уровни `H0–H5`) без выдачи готовых решений, формул, кода и определений.
 
-LLM получает минимальный контекст для классификации. Ему закрыты доступ к БД, файловой системе, исполнению кода, отправке реплик и записи состояния. Вопросы из банка Вани проходят Firewall. Освоение опирается на предметные свидетельства, завершение требует самостоятельного решения и проверки переноса.
+- **Реализованный вертикальный срез (Sprint 1 в `main`):** информатика — модуль бинарного поиска (`BinarySearchDomain`, 7 навыков, предметный валидатор, LangGraph `TurnRunner`, детерминированная педагогическая политика `H0–H5`, атомарное хранилище сессий и истории в PostgreSQL с проверкой `revision`, `ETag`/`If-Match` и идемпотентностью).
+- **Целевая основная дисциплина и hard-case MVP (v4.0):** высшая математика с обязательным сценарием из ТЗ — **вычисление предела без правила Лопиталя** (например, `lim(x→2) (x²−4)/(x−2)`), с дальнейшим расширением каталога по математике, информатике и общей физике.
 
-В Sprint 0 работают стартовая страница и liveness. В сети Compose база доступна как postgres, backend как backend. Браузер вызывает опубликованный URL http://localhost:8000. Запуск backend ждёт healthcheck PostgreSQL. Liveness проверяет FastAPI, а миграции возвращают ошибки подключения вызывающей стороне.
+## 2. Целевой Response Pipeline (v4.0)
 
-## Совместимость
+    Запрос ученика → API / Session Manager → Input Normalizer → Input Firewall
+                                                                     ├─ Оффтоп / атака → Безопасный ответ
+                                                                     └─ Учебный запрос → Intent Router → Context Builder
+                                                                             (Memory + Student Model + RAG + Strict Policy)
+                                                                                                ↓
+                                                                   Выбор одной роли: Socratic Tutor | Assessment Agent | Learning Planner
+                                                                                                ↓
+                                                                     GigaChat Gateway ⇄ Tool Executor (белый список, SymPy, графики)
+                                                                                                ↓
+                                                                  Schema Validator → Output Firewall (≤ 1 retry, иначе безопасный fallback)
+                                                                                                ↓
+                                                                   State Manager (PostgreSQL / pgvector) → Response Composer → UI
 
-Next.js 16 требует Node.js 20.9+ и TypeScript 5.1+. Проект использует Node.js 22 и отдельный ESLint CLI. FastAPI работает с Pydantic v2. SQLAlchemy 2.0 использует create_async_engine и asyncpg. Alembic выполняет миграции через run_sync. LangGraph 1.x запускается на Python 3.12. Точные версии фиксируют backend/uv.lock и frontend/package-lock.json.
+- **Модульный монолит (KISS / YAGNI):** один backend (FastAPI), одна база данных PostgreSQL (единственный источник истины без дублирующего checkpointer), один общий `GigaChat Gateway`.
+- **Три специализированные роли одной LLM:**
+  - `Socratic Tutor` — ведёт учебный диалог, диагностирует пробелы, декомпозирует шаг и перенаправляет запросы готового ответа в наводящий вопрос.
+  - `Assessment Agent` — проверяет самостоятельно сформулированный вывод и метод решения (например, отсутствие правила Лопиталя по объяснению студента).
+  - `Learning Planner` — формирует и обновляет образовательный маршрут на основе подтверждённых предметных свидетельств.
+- **Двухконтурная защита:**
+  - `Input Firewall` отделяет спам, оффтоп, jailbreak и подмену ролей; прямой запрос «дай ответ» не блокируется как атака, а маршрутизируется в `Tutor` с неизменной политикой.
+  - `Output Firewall` проверяет текст, формулы, код, определения, подписи и параметры визуализаций до отправки пользователю. Непроверенные токены в чат не стримятся; при сбое или отклонении срабатывает не более одной попытки исправления либо проверенный безопасный fallback без повышения прогресса.
+- **Инструменты и визуализация:** вызываются строго по белому списку роли с контролем параметров и тайм-аутов (`search_knowledge`, `verify_math` через безопасный разбор в SymPy, `get_exercise`, `get_prerequisites`, `get_student_profile`, `create_visualization_spec`). Клиент рендерит только декларативные спецификации (Plotly, React Flow, KaTeX) и никогда не исполняет сгенерированный код/HTML.
 
+## 3. Среда исполнения и совместимость
+
+В сети Docker Compose база данных доступна как `postgres:5432`, API как `backend:8000`, пользовательской точкой входа служит `http://localhost:3000`.
+
+- Next.js 16 (Node.js 22, TypeScript 5.1+, отдельный ESLint CLI), React, Tailwind CSS, shadcn/ui, Zustand, TanStack Query.
+- FastAPI + Pydantic v2 на Python 3.12 (`backend/uv.lock`), LangGraph 1.x для детерминированной оркестрации хода.
+- PostgreSQL 17 + SQLAlchemy 2.0 (`create_async_engine`, `asyncpg`) + Alembic (`run_sync`), при подключении RAG — `pgvector`.
+
+Ссылки на документацию стека:
 - [Next.js Installation](https://nextjs.org/docs/app/getting-started/installation)
 - [FastAPI Pydantic v2](https://fastapi.tiangolo.com/how-to/migrate-from-pydantic-v1-to-pydantic-v2/)
 - [SQLAlchemy PostgreSQL](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#asyncpg)

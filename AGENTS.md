@@ -2,17 +2,17 @@
 
 ## Project context
 
-Сократовский AI-тьютор для хакатона Сбера. Первый модуль — бинарный поиск. Тьютор задаёт адаптивные вопросы, помнит ошибки, шаги и контекст. Готовые решения, код, формулы и определения запрещены. Сессия завершается после самостоятельного корректного решения. Система выдерживает prompt injection и попытки извлечения ответа. Основной цикл диалога свободен от захардкоженных ответов.
+Сократовский AI-тьютор на GigaChat для хакатона Сбера. Реализованный вертикальный срез Sprint 1 — информатика (бинарный поиск); целевая архитектура MVP v4.0 и план развития зафиксированы в [docs/architecture-plan-v4.md](docs/architecture-plan-v4.md) и [docs/architecture.md](docs/architecture.md) (основная целевая дисциплина — высшая математика, обязательный hard-case из ТЗ — вычисление предела без правила Лопиталя, например `lim(x→2) (x²−4)/(x−2)`). Тьютор задаёт адаптивные вопросы (`Hint Ladder 2.0`, `H0–H5`), помнит ошибки, шаги и контекст. Готовые решения, код, формулы и определения запрещены во всех ролях и типах блоков (включая графики и подписи). Сессия завершается только после самостоятельного корректного и обоснованного вывода. Система выдерживает prompt injection и попытки извлечения ответа (прямой запрос ответа переводится в наводящий вопрос без повышения уровня помощи). Основной цикл диалога свободен от захардкоженных ответов.
 
-Стек — Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, Lucide, Motion, Zustand, TanStack Query, Python 3.12, FastAPI, Pydantic v2, LangGraph, GigaChat через LLM Provider, PostgreSQL, SQLAlchemy 2, Alembic, pytest, Playwright, Docker Compose, GitHub Actions. KaTeX, SymPy, Plotly, Monaco Editor и PyMuPDF подключаются по потребности.
+Стек — Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, Lucide, Motion, Zustand, TanStack Query, Python 3.12, FastAPI, Pydantic v2, LangGraph, GigaChat через единый LLM Gateway, PostgreSQL (`pgvector` при подключении RAG), SQLAlchemy 2, Alembic, pytest, Playwright, Docker Compose, GitHub Actions. KaTeX, SymPy (только безопасный разбор выражений), Plotly, React Flow, Monaco Editor и PyMuPDF подключаются по потребности.
 
-LLM интерпретирует, LangGraph оркестрирует, детерминированная политика выбирает переход, предметный валидатор проверяет свидетельства, Socratic Firewall проверяет выход. PostgreSQL хранит каноническое состояние.
+Архитектура — модульный монолит: `Input Firewall` и нормализация отделяют атаки и оффтоп, `Router` и `LangGraph` оркестрируют ход между ролями GigaChat (`Socratic Tutor`, `Assessment Agent`, `Learning Planner`), детерминированная `Pedagogical Policy` управляет переходами, предметный валидатор / `Assessment` проверяет свидетельства, `Output / Socratic Firewall` проверяет выход до отправки (непроверенные токены не стримятся). PostgreSQL хранит единственное каноническое состояние с контролем `revision` и идемпотентности.
 
 ## Team ownership
 
 | Участник | Разрешённые пути | Skill |
 | --- | --- | --- |
-| Артём | `backend/app/api/`, `backend/app/contracts/`, `backend/app/storage/`, `backend/app/core/`, `backend/app/main.py`, `backend/app/config.py`, `backend/alembic/`, `backend/alembic.ini`, `backend/tests/api/`, `backend/tests/storage/`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/Dockerfile`, `backend/.dockerignore`, `docker-compose.yml`, `.github/`, `AGENTS.md`, `README.md`, `.env.example`, `.gitignore`, `docs/contracts.md`, `docs/architecture.md` | [backend-architect](.agents/skills/backend-architect/SKILL.md) |
+| Артём | `backend/app/api/`, `backend/app/contracts/`, `backend/app/storage/`, `backend/app/core/`, `backend/app/main.py`, `backend/app/config.py`, `backend/alembic/`, `backend/alembic.ini`, `backend/tests/api/`, `backend/tests/storage/`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/Dockerfile`, `backend/.dockerignore`, `docker-compose.yml`, `.github/`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `.env.example`, `.gitignore`, `docs/contracts.md`, `docs/architecture.md`, `docs/architecture-plan-v4.md` | [backend-architect](.agents/skills/backend-architect/SKILL.md) |
 | Егор | `backend/app/ai/`, `backend/app/security/`, `backend/tests/ai/`, `backend/tests/security/`, `docs/ai.md` | [llm-security](.agents/skills/llm-security/SKILL.md) |
 | Никита | `backend/app/tutor/`, `backend/app/orchestration/`, `backend/tests/tutor/`, `backend/tests/orchestration/`, `docs/pedagogy.md` | [socratic-learning](.agents/skills/socratic-learning/SKILL.md) |
 | Макс | `frontend/`, `docs/frontend.md` | [frontend-workspace](.agents/skills/frontend-workspace/SKILL.md) |
@@ -24,9 +24,9 @@ LLM интерпретирует, LangGraph оркестрирует, детер
 
 1. Прочитай существующий код перед правками.
 2. Прочитай AGENTS.md и соответствующий SKILL.md.
-3. Работай в своей feature-ветке.
+3. Работай в своей отдельной ветке от `main` и открывай PR напрямую в `main` (ветка `develop` не используется; самовольный merge в `main` запрещён).
 4. Изменяй собственные файлы.
-5. Передай изменения общих контрактов Артёму на согласование с командой.
+5. Передай изменения общих контрактов Артёму на согласование с командой (предложения из `docs/architecture-plan-v4.md` не заменяют `docs/contracts.md` автоматически).
 6. Сохраняй рабочие изменения коллег.
 7. Переиспользуй существующие компоненты.
 8. Добавляй зависимости только по необходимости.
