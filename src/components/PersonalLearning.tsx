@@ -326,10 +326,6 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
     return () => controller.abort();
   }, [subject, attempt]);
 
-  useEffect(() => {
-    if (coursesLoaded) onCoursesChanged(subject, courses);
-  }, [courses, coursesLoaded, subject, onCoursesChanged]);
-
   async function run(operation: () => Promise<void>) {
     setBusy(true);
     setError(null);
