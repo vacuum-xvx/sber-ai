@@ -45,14 +45,17 @@ export function createTelegramApi(token) {
   };
 }
 
-const subjectButtons = {
-  inline_keyboard: Object.entries(subjects).map(([id, subject]) => [
-    { text: subject.label, callback_data: `subject:${id}` },
-  ]),
+const newTaskButton = "↻ Новая задача";
+const subjectKeyboard = {
+  keyboard: [
+    [subjects.math.label, subjects.physics.label],
+    [subjects.cs.label, newTaskButton],
+  ],
+  is_persistent: true,
+  resize_keyboard: true,
 };
-const menuButton = { inline_keyboard: [[{ text: "📚 Предметы", callback_data: "subjects" }]] };
 
-function readUpdate(update) {
+function readUpdate(update, subjectMenu) {
   const callback = update.callback_query;
   const message = callback?.message ?? update.message;
   if (message?.chat?.type !== "private") return null;
@@ -62,9 +65,12 @@ function readUpdate(update) {
     const input = Object.hasOwn(subjects, id) ? `/subject ${id}` : "/topics";
     return { chatId: message.chat.id, input, callbackId: callback.id };
   }
+  const text = message.text ?? "";
+  const subject = subjectMenu && Object.keys(subjects).find((id) => subjects[id].label === text.trim());
+  const input = subject ? `/subject ${subject}` : subjectMenu && text === newTaskButton ? "/reset" : text;
   return {
     chatId: message.chat.id,
-    input: message.text ?? "",
+    input,
     incomingMessageId: message.message_id,
   };
 }
@@ -77,7 +83,7 @@ async function acknowledge(call, callbackId) {
   }
 }
 
-async function deliver(call, prepared, response) {
+async function deliver(call, prepared, response, subjectMenu) {
   if (prepared.progressId !== undefined) {
     try {
       await call("editMessageText", { ...response, message_id: prepared.progressId });
@@ -88,7 +94,7 @@ async function deliver(call, prepared, response) {
       prepared.progressId = undefined;
     }
   }
-  await call("sendMessage", response);
+  await call("sendMessage", subjectMenu ? { ...response, reply_markup: subjectKeyboard } : response);
 }
 
 export async function pollTelegram(call, { retry = delay, turn = mockTurn, subjectMenu = false } = {}) {
@@ -101,7 +107,7 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
       const allowed_updates = subjectMenu ? ["message", "callback_query"] : ["message"];
       const updates = await call("getUpdates", { offset, timeout: 25, allowed_updates });
       for (const update of updates) {
-        const event = update.callback_query && !subjectMenu ? null : readUpdate(update);
+        const event = update.callback_query && !subjectMenu ? null : readUpdate(update, subjectMenu);
         if (event) {
           const { chatId, input, callbackId, incomingMessageId } = event;
           if (prepared?.updateId !== update.update_id) {
@@ -137,9 +143,8 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
             const response = {
               chat_id: chatId,
               text: result.text,
-              ...(subjectMenu ? { reply_markup: result.menu ? subjectButtons : menuButton } : {}),
             };
-            await deliver(call, prepared, response);
+            await deliver(call, prepared, response, subjectMenu);
             if (result.session) {
               sessions.set(chatId, result.session);
             } else {

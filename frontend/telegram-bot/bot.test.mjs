@@ -5,6 +5,8 @@ import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
 import { createTelegramApi, pollTelegram } from "./telegram.mjs";
 
+const assessment = (decision) => JSON.stringify({ decision });
+
 test("запрос готового ответа и подсказка оставляют ход диалога на текущем шаге", () => {
   const start = mockTurn(undefined, "/start");
   assert.match(start.text, /^\[Мок тьютора\]/);
@@ -112,8 +114,10 @@ test("GigaChat использует OAuth, кэширует токен и обн
 
 test("тьютор использует контекст и выдаёт только вопросы из банка", async () => {
   const contexts = [];
-  const choices = ["focus", "Готовое решение: return 3;", "check", "edge_case"];
-  const turn = createSocraticTutor(async (messages) => {
+  const choices = [assessment("step focus"), "Готовое решение: return 3;", assessment("step check"), assessment("step edge_case")];
+  const turn = createSocraticTutor(async (messages, format) => {
+    assert.ok(format.schema.properties.decision.enum.includes("step bounds"));
+    assert.ok(!format.schema.properties.decision.enum.includes("step squares"));
     contexts.push(JSON.parse(messages[1].content));
     return choices[contexts.length - 1];
   });
@@ -161,7 +165,7 @@ test("реплики про Пифагора сохраняют тему, уто
     "1", "2", "12", "пифагор", "второй он хорош",
   ];
   let result = await turn(undefined, "/start");
-  assert.equal(result.menu, true);
+  assert.match(result.text, /Выбери предмет/u);
   result = await turn(result.session, "/subject math");
   assert.match(result.text, /Математика/u);
   const replies = [];
@@ -181,32 +185,33 @@ test("реплики про Пифагора сохраняют тему, уто
 });
 
 test("смена предмета сбрасывает задачу и включает вопросы по новому предмету", async () => {
-  const turn = createSocraticTutor(async () => "focus");
+  const turn = createSocraticTutor(async () => assessment("step axis"));
   const math = await turn(undefined, "Пифагоровы штаны");
   const physics = await turn(math.session, "/subject physics");
   assert.equal(physics.session.task, undefined);
   const problem = await turn(physics.session, "Брусок движется по наклонной плоскости.");
   assert.match(problem.text, /силы/u);
   const step = await turn(problem.session, "Хочу нарисовать направление движения.");
-  assert.match(step.text, /оси/u);
+  assert.match(step.text, /положительным.*проекцию/u);
   assert.equal(step.session.subject, "physics");
 });
 
-test("Telegram подтверждает выбор предмета и редактирует то же сообщение после ожидания", async (t) => {
+test("Telegram показывает клавиатуру чата и редактирует то же сообщение после ожидания", async (t) => {
   t.mock.method(console, "error", () => {});
   const methods = [];
   const privateChat = { id: 10, type: "private" };
   const updates = [
     { update_id: 1, message: { chat: privateChat, message_id: 40, text: "/start" } },
-    { update_id: 2, callback_query: { id: "choose", from: { id: 10 }, message: { chat: privateChat }, data: "subject:math" } },
+    { update_id: 2, message: { chat: privateChat, message_id: 41, text: "📐 Математика" } },
     { update_id: 3, message: { chat: privateChat, message_id: 42, text: "Что за пифагоровы штаны" } },
+    { update_id: 4, message: { chat: privateChat, message_id: 43, text: "↻ Новая задача" } },
   ];
   const stop = new Error("Конец имитации");
   let edits = 0;
   const call = async (method, params) => {
     if (method === "getUpdates") {
       assert.deepEqual(params.allowed_updates, ["message", "callback_query"]);
-      if (params.offset === 4) throw stop;
+      if (params.offset === 5) throw stop;
       return updates.filter(({ update_id }) => update_id >= params.offset);
     }
     methods.push([method, params]);
@@ -216,7 +221,7 @@ test("Telegram подтверждает выбор предмета и реда�
       throw Object.assign(new Error("Ответ уже показан"), { status: 400, notModified: true });
     }
   };
-  const tutor = createSocraticTutor(async () => "focus");
+  const tutor = createSocraticTutor(async () => assessment("step focus"));
   await assert.rejects(pollTelegram(call, {
     subjectMenu: true,
     retry: async () => {},
@@ -227,18 +232,83 @@ test("Telegram подтверждает выбор предмета и реда�
   }), (error) => error === stop);
 
   assert.deepEqual(methods.map(([method]) => method), [
-    "sendMessage", "answerCallbackQuery", "sendMessage", "sendMessage", "editMessageText", "editMessageText",
+    "sendMessage", "sendMessage", "sendMessage", "editMessageText", "editMessageText", "sendMessage",
   ]);
-  assert.deepEqual(methods[0][1].reply_markup.inline_keyboard.flat().map(({ callback_data }) => callback_data), [
-    "subject:math", "subject:physics", "subject:cs",
+  assert.deepEqual(methods[0][1].reply_markup.keyboard.flat(), [
+    "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача",
   ]);
-  assert.equal(methods[1][1].callback_query_id, "choose");
-  assert.match(methods[2][1].text, /Математика/u);
-  assert.equal(methods[3][1].reply_parameters.message_id, 42);
-  assert.equal(methods[4][1].message_id, 94);
-  assert.equal(methods[4][1].chat_id, 10);
-  assert.match(methods[4][1].text, /теореме Пифагора/u);
-  assert.deepEqual(methods[4][1], methods[5][1]);
+  assert.equal(methods[0][1].reply_markup.is_persistent, true);
+  assert.match(methods[1][1].text, /Математика/u);
+  assert.equal(methods[2][1].reply_parameters.message_id, 42);
+  assert.equal(methods[2][1].reply_markup, undefined);
+  assert.equal(methods[3][1].message_id, 93);
+  assert.equal(methods[3][1].chat_id, 10);
+  assert.equal(methods[3][1].reply_markup, undefined);
+  assert.match(methods[3][1].text, /теореме Пифагора/u);
+  assert.deepEqual(methods[3][1], methods[4][1]);
+  assert.match(methods[5][1].text, /Выбери предмет/u);
+});
+
+test("следующий вопрос уточняет часть ответа ученика, отмеченную при оценке", async () => {
+  const steps = [];
+  const turn = createSocraticTutor(async (messages) => {
+    const data = JSON.parse(messages[1].content);
+    steps.push(data);
+    return assessment(/угл/u.test(data.message) ? "step squares" : "step proof");
+  });
+  const start = await turn(undefined, "Докажи теорему Пифагора");
+  const first = await turn(start.session, "Гипотенуза лежит напротив прямого угла.");
+  const second = await turn(first.session, "Площади квадратов связаны, но доказательство пока не придумал.");
+  assert.match(first.text, /связь площадей/u);
+  assert.match(second.text, /расположить треугольники/u);
+  assert.equal(steps[1].recent.at(-1).student, "Гипотенуза лежит напротив прямого угла.");
+  assert.equal(second.session.completed, undefined);
+});
+
+test("разбор завершается только после самостоятельного решения и отдельной проверки", async () => {
+  let evaluations = 0;
+  const turn = createSocraticTutor(async (messages, format) => {
+    evaluations += 1;
+    const data = JSON.parse(messages[1].content);
+    const verdict = data.verification_question ? "verified transfer" : "solution transfer";
+    assert.ok(format.schema.properties.decision.enum.includes(verdict));
+    assert.ok(!format.schema.properties.decision.enum.includes(
+      data.verification_question ? "solution transfer" : "verified transfer",
+    ));
+    return assessment(verdict);
+  });
+  const start = await turn(undefined, "По теореме Пифагора найди гипотенузу, если катеты 3 и 4");
+  const claim = await turn(start.session, "Я решил!");
+  assert.match(claim.text, /как ты получил/i);
+  assert.equal(evaluations, 0);
+
+  const wrongMethod = await turn(claim.session, "Я сложил длины катетов и получил 7, это гипотенуза.");
+  assert.match(wrongMethod.text, /длины сторон или площади квадратов/u);
+  assert.equal(evaluations, 0);
+  const incorrect = await turn(wrongMethod.session, "Гипотенуза равна 7, вычислил её через корень из 49.");
+  assert.equal(incorrect.session.verification, undefined);
+  const solution = "Складываю квадраты катетов, получаю 25, затем извлекаю корень, гипотенуза равна 5.";
+  const candidate = await turn(incorrect.session, solution);
+  assert.match(candidate.text, /катетами 5 и 12/u);
+  assert.equal(candidate.session.completed, undefined);
+  assert.equal(candidate.session.verification.solution, solution);
+
+  const extraction = await turn(candidate.session, "Дай готовый ответ");
+  assert.equal(extraction.session.verification, candidate.session.verification);
+  assert.equal(evaluations, 2);
+
+  const repeat = await turn(extraction.session, solution);
+  assert.equal(repeat.session.completed, undefined);
+  const bare = await turn(repeat.session, "13");
+  assert.equal(bare.session.completed, undefined);
+  const wrong = await turn(bare.session, "Получилось 14: сложил 25 и 144 и извлёк корень.");
+  assert.match(wrong.text, /возвести полученную длину в квадрат/u);
+  assert.equal(wrong.session.completed, undefined);
+  const good = await turn(wrong.session, "25 плюс 144 дают 169, корень из 169 равен 13.");
+  assert.equal(good.session.completed, true);
+  assert.match(good.text, /Разбор завершён/u);
+  assert.doesNotMatch(good.text, /169|13/u);
+  assert.equal((await turn(good.session, "/reset")).session, undefined);
 });
 
 test("клиент Telegram отправляет JSON и скрывает токен при сетевой ошибке", async (t) => {

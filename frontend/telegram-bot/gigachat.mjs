@@ -32,7 +32,7 @@ export function createGigaChatProvider(env, fetcher = fetch) {
   const scope = env.GIGACHAT_SCOPE?.trim() || "GIGACHAT_API_PERS";
   if (!scopes.has(scope)) throw new Error("Укажи поддерживаемый GIGACHAT_SCOPE.");
 
-  const model = env.GIGACHAT_MODEL?.trim() || "GigaChat-3-Lightning";
+  const model = env.GIGACHAT_MODEL?.trim() || "GigaChat-2-Max";
   const timeoutMs = Number(env.GIGACHAT_TIMEOUT_SECONDS?.trim() || 10) * 1000;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error("Укажи корректный GIGACHAT_TIMEOUT_SECONDS.");
@@ -83,24 +83,31 @@ export function createGigaChatProvider(env, fetcher = fetch) {
     return refreshing;
   }
 
-  async function complete(messages, token) {
+  async function complete(messages, token, responseFormat) {
+    const payload = {
+      model,
+      messages,
+      temperature: 0.1,
+      max_tokens: responseFormat ? 80 : 24,
+      ...(responseFormat ? { response_format: responseFormat } : {}),
+    };
     const response = await request("chat/completions", chatUrl, {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: 24 }),
+      body: JSON.stringify(payload),
     });
     const content = response?.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new GigaChatError("chat/completions: отсутствует текст");
     return content;
   }
 
-  return async (messages) => {
+  return async (messages, responseFormat) => {
     const initialAccess = await accessToken();
     try {
-      return await complete(messages, initialAccess.token);
+      return await complete(messages, initialAccess.token, responseFormat);
     } catch (error) {
       if (error.status !== 401) throw error;
       if (access === initialAccess) access = undefined;
-      return complete(messages, (await accessToken()).token);
+      return complete(messages, (await accessToken()).token, responseFormat);
     }
   };
 }
