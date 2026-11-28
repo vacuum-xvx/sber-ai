@@ -105,3 +105,14 @@ Sprint 1 business logic not implemented yet.
 ## Known Limitations
 
 Реализован GET /api/health. Сессионные маршруты, таблицы, LangGraph workflow, адаптивность, LLM-интеграция, банк вопросов, предметная валидация и учебный интерфейс запланированы на Sprint 1. Health проверяет liveness API. Браузерный smoke изолирован через маркированный mock health.
+
+## Sber Design & Frontend Kit
+
+Дизайн-материалы из исходного коммита проекта сохранены:
+
+- [Sber design skill](.agents/skills/sber-design/SKILL.md) — поиск и применение рекомендаций бренда.
+- [Sber Brand Guide](.agents/skills/sber-design/references/sber-brand-guide.md) — палитра, Nova Dark/Light, Сбер ID, Plasma и типографика.
+- [Hackathon Frontend Toolkit](.agents/skills/sber-design/references/hackathon-frontend-toolkit.md) — каталог инструментов и компонентов.
+- [Code Templates](.agents/skills/sber-design/references/code-templates.md) — примеры токенов и UI-компонентов.
+
+При реализации Aporia AI действуют утверждённый стек и границы владения из [AGENTS.md](AGENTS.md).
