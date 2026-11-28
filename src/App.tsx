@@ -6,16 +6,14 @@ import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
-import { ChatSession, NewSessionCommand } from './components/ChatSession';
+import { ChatSession } from './components/ChatSession';
 import { DashboardView } from './components/DashboardView';
 import { ProgressView } from './components/ProgressView';
 import { LibraryView } from './components/LibraryView';
-import { DisciplineView } from './components/DisciplineView';
 import { ProfileView, type SocraticLevel } from './components/ProfileView';
 import { LoginView } from './components/LoginView';
-import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
 import { learningApi, type Course, type Subject } from './personalLearningApi';
-import { readNavigation, saveNavigation } from './navigationStorage';
+import { libraryViewNavigationKey, readNavigation, saveNavigation } from './navigationStorage';
 import { SolarIcon } from './components/SolarIcon';
 
 const preferencesKey = 'aporia.preferences';
@@ -46,7 +44,7 @@ interface Location {
   task: TaskItem | null;
   builtInCourseId: string | null;
   personalCourse: Course | null;
-  librarySubject?: TaskItem['discipline'];
+  librarySubject?: string;
 }
 
 const NAVIGATION_KEY = 'aporia.navigation.v1';
@@ -54,6 +52,27 @@ const PROFILE_KEY = 'aporia.local-profile.v1';
 const initialLocation: Location = {
   tab: 'home', task: null, builtInCourseId: null, personalCourse: null,
 };
+
+function restoreLocation(location: Location): Location {
+  const task = tasksCatalog.find((item) => item.id === location.task?.id);
+  const builtInCourseId = tasksCatalog.some((item) => item.id === location.builtInCourseId)
+    ? location.builtInCourseId : null;
+  location = {
+    ...location, task: task ?? null, builtInCourseId,
+    tab: location.tab === 'session' && location.task && !task ? 'library' : location.tab,
+  };
+  switch (location.tab) {
+    case 'discipline_math':
+    case 'discipline_physics':
+    case 'discipline_cs':
+      return {
+        ...location, tab: 'library', builtInCourseId: null, personalCourse: null,
+        librarySubject: location.tab.slice('discipline_'.length),
+      };
+    default:
+      return location;
+  }
+}
 
 function readLocalProfile() {
   try {
@@ -66,8 +85,8 @@ function readLocalProfile() {
 export const App: React.FC = () => {
   const [profileName, setProfileName] = useState(readLocalProfile);
   const savedNavigation = useRef(readNavigation<{ location: Location; history: Location[] }>(NAVIGATION_KEY));
-  const [location, setLocation] = useState<Location>(() => savedNavigation.current?.location ?? initialLocation);
-  const [backStack, setBackStack] = useState<Location[]>(() => savedNavigation.current?.history ?? []);
+  const [location, setLocation] = useState<Location>(() => restoreLocation(savedNavigation.current?.location ?? initialLocation));
+  const [backStack, setBackStack] = useState<Location[]>(() => savedNavigation.current?.history?.map(restoreLocation) ?? []);
   const libraryBack = useRef<(() => void) | null>(null);
   const registerLibraryBack = useCallback((action: (() => void) | null) => {
     libraryBack.current = action;
@@ -82,10 +101,9 @@ export const App: React.FC = () => {
   const [preferences, setPreferences] = useState(readPreferences);
   const { isDarkMode, socraticLevel } = preferences;
   const navigation = useRef<HTMLDialogElement>(null);
-  const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
-  const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
   const [resumeVersion, setResumeVersion] = useState(0);
 
   useEffect(() => {
@@ -161,10 +179,6 @@ export const App: React.FC = () => {
   };
 
   const [personalCourses, setPersonalCourses] = useState<Course[]>([]);
-  const visiblePersonalCourses = personalCourses.filter(
-    ({ title }) => !['линал', 'бд'].includes(title.trim().toLocaleLowerCase('ru')),
-  );
-
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -199,14 +213,11 @@ export const App: React.FC = () => {
         return { title: 'Обзор обучения', badge: <Home className="w-4 h-4 text-[#21A038]" /> };
       case 'progress':
         return { title: 'Аналитика и дерево навыков', badge: <BarChart2 className="w-4 h-4 text-[#21A038]" /> };
+      case 'discipline_math':
+      case 'discipline_physics':
+      case 'discipline_cs':
       case 'library':
         return { title: 'Курсы и планы', badge: <Bookmark className="w-4 h-4 text-[#21A038]" /> };
-      case 'discipline_math':
-        return { title: 'Высшая математика', badge: disciplineBadges.math };
-      case 'discipline_physics':
-        return { title: 'Общая физика', badge: disciplineBadges.physics };
-      case 'discipline_cs':
-        return { title: 'Алгоритмы и структуры данных', badge: disciplineBadges.cs, totalSteps: 5, currentStep: 2 };
       case 'profile':
         return { title: 'Параметры профиля', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" /> };
       case 'session':
@@ -220,9 +231,8 @@ export const App: React.FC = () => {
   const headerMeta = getHeaderMeta();
 
   function showLocation(next: Location) {
-    if (next.task?.id !== location.task?.id) {
+    if (next.tab !== 'session' || next.task?.id !== location.task?.id) {
       setActiveSession(null);
-      setNewSessionCommand(null);
     }
     setLocation(next);
   }
@@ -240,10 +250,10 @@ export const App: React.FC = () => {
   }
 
   function selectTab(tab: TabType) {
-    navigate({
+    navigate(restoreLocation({
       ...location, tab,
       ...(tab === 'library' ? { builtInCourseId: null, personalCourse: null, librarySubject: undefined } : {}),
-    });
+    }));
   }
 
   function goBack() {
@@ -261,11 +271,11 @@ export const App: React.FC = () => {
   }
 
   const openBuiltInCourse = (id: string) => navigate({
-    ...location, tab: 'library', builtInCourseId: id, personalCourse: null, librarySubject: undefined,
+    ...location, tab: 'library', builtInCourseId: id, personalCourse: null,
   });
 
   const openPersonalCourse = (personalCourse: Course) => navigate({
-    ...location, tab: 'library', builtInCourseId: null, personalCourse, librarySubject: undefined,
+    ...location, tab: 'library', builtInCourseId: null, personalCourse,
   });
 
   const handleSelectTask = (task: TaskItem) => navigate({ ...location, tab: 'session', task });
@@ -275,19 +285,15 @@ export const App: React.FC = () => {
     if (task) handleSelectTask(task);
   };
 
-  const openLibrary = (librarySubject: TaskItem['discipline']) => navigate({
-    ...location, tab: 'library', builtInCourseId: null, personalCourse: null, librarySubject,
-  });
+  const openLibrary = (librarySubject: TaskItem['discipline']) => {
+    saveNavigation(libraryViewNavigationKey, { tab: 'all', subject: librarySubject, search: '', tag: librarySubject });
+    navigate({ ...location, tab: 'library', builtInCourseId: null, personalCourse: null, librarySubject });
+  };
 
-  const handleStartNewSession = (tab: TabType, options?: StartSessionOptions) => {
-    const task = options?.topicId ? tasks.find(({ id }) => id === options.topicId) : undefined;
-    if (task) handleSelectTask(task);
-    else selectTab(tab);
-    setNewSessionCommand((prev) => ({
-      nonce: (prev?.nonce ?? 0) + 1,
-      seed: options?.seed,
-      initialTopicNote: options?.topicNote,
-    }));
+  const openTaskLibrary = () => {
+    saveNavigation(libraryViewNavigationKey, { tab: 'all', subject: 'math', search: '', tag: 'all' });
+    setCatalogVersion((version) => version + 1);
+    navigate({ ...initialLocation, tab: 'library' });
   };
 
   const resumeTelegram = (lesson: TelegramLesson) => {
@@ -297,7 +303,6 @@ export const App: React.FC = () => {
     const key = topic === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topic}`;
     localStorage.setItem(key, lesson.session_id);
     setActiveSession(null);
-    setNewSessionCommand(null);
     setResumeVersion((version) => version + 1);
     navigate({ ...location, tab: 'session', task });
   };
@@ -309,22 +314,13 @@ export const App: React.FC = () => {
 
   const sidebarProps = {
     currentTab,
-    personalCourses: visiblePersonalCourses,
-    onSelectBuiltInCourse: (id: string) => {
-      navigation.current?.close();
-      openBuiltInCourse(id);
-    },
-    onSelectCourse: (personalCourse: Course) => {
-      navigation.current?.close();
-      openPersonalCourse(personalCourse);
-    },
     onSelectTab: (tab: TabType) => {
       navigation.current?.close();
       selectTab(tab);
     },
     onOpenNewSession: () => {
       navigation.current?.close();
-      setIsNewSessionOpen(true);
+      openTaskLibrary();
     },
     onOpenSettings: () => {
       navigation.current?.close();
@@ -332,7 +328,7 @@ export const App: React.FC = () => {
     },
     user,
     activeSession,
-    activeTopicId: topicId,
+    activeTopicId: currentTab === 'session' ? topicId : null,
     onSelectRecentTask: (taskId: string) => {
       navigation.current?.close();
       handleSelectTaskById(taskId);
@@ -381,7 +377,7 @@ export const App: React.FC = () => {
             </div>
           }
           badgeNode={headerMeta.badge}
-          totalSteps={currentTab === 'session' || activeSession ? totalSteps : 0}
+          totalSteps={currentTab === 'session' ? totalSteps : 0}
           currentStep={currentStep}
           isSessionActive={activeSession?.status === 'active'}
           concepts={activeSession?.concepts}
@@ -395,59 +391,54 @@ export const App: React.FC = () => {
           onToggleDarkMode={toggleDarkMode}
         />
 
-        {/* Keep ChatSession mounted so live Socratic session & scroll state persist across tabs */}
-        <div className={currentTab === 'session' ? 'flex-1 flex flex-col min-h-0' : 'hidden'}>
+        {currentTab === 'session' && (
           <ChatSession
             key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
             focusRequest={taskFocusRequest}
             onSessionChange={setActiveSession}
-            newSessionCommand={newSessionCommand}
+            onOpenTaskLibrary={openTaskLibrary}
           />
-        </div>
+        )}
 
         {currentTab === 'home' && (
           <DashboardView
             user={user}
-            personalCourses={visiblePersonalCourses}
+            personalCourses={personalCourses}
             onSelectCourse={openPersonalCourse}
             onSelectBuiltInCourse={openBuiltInCourse}
             onSelectTab={selectTab}
-            onOpenNewSession={() => setIsNewSessionOpen(true)}
+            onOpenSubject={openLibrary}
+            onSelectTask={handleSelectTaskById}
+            onOpenNewSession={openTaskLibrary}
           />
         )}
         {currentTab === 'progress' && (
           <ProgressView user={user} onSelectTab={selectTab} />
         )}
-        <div className={currentTab === 'library' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-          <LibraryView
-            key={selectedCourse?.id ?? selectedBuiltInCourseId ?? librarySubject ?? 'catalog'}
-            initialBuiltInCourseId={selectedBuiltInCourseId}
-            onOpenBuiltInCourse={openBuiltInCourse}
-            registerBack={registerLibraryBack}
-            onBackToCatalog={() => {
-              const previous = backStack[backStack.length - 1];
-              if (previous?.tab === 'library' && !previous.builtInCourseId && !previous.personalCourse && !previous.librarySubject) goBack();
-              else selectTab('library');
-            }}
-            selectedCourse={selectedCourse}
-            personalCourses={visiblePersonalCourses}
-            onOpenPersonalCourse={openPersonalCourse}
-            onCoursesChanged={updatePersonalCourses}
-            tasks={tasks}
-            subjectFilter={librarySubject}
-            onSelectTab={selectTab}
-            onSelectTask={handleSelectTask}
-          />
-        </div>
-        {currentTab === 'discipline_math' && (
-          <DisciplineView discipline="math" onOpenLibrary={openLibrary} onSelectTask={handleSelectTaskById} />
-        )}
-        {currentTab === 'discipline_physics' && (
-          <DisciplineView discipline="physics" onOpenLibrary={openLibrary} onSelectTask={handleSelectTaskById} />
-        )}
-        {currentTab === 'discipline_cs' && (
-          <DisciplineView discipline="cs" onOpenLibrary={openLibrary} onSelectTask={handleSelectTaskById} />
+        {currentTab === 'library' && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <LibraryView
+              key={selectedCourse?.id ?? selectedBuiltInCourseId ?? `catalog:${catalogVersion}`}
+              initialBuiltInCourseId={selectedBuiltInCourseId}
+              onOpenBuiltInCourse={openBuiltInCourse}
+              registerBack={registerLibraryBack}
+              onBackToCatalog={() => {
+                const previous = backStack[backStack.length - 1];
+                if (previous?.tab === 'library' && !previous.builtInCourseId && !previous.personalCourse) goBack();
+                else selectTab('library');
+              }}
+              selectedCourse={selectedCourse}
+              personalCourses={personalCourses}
+              onOpenPersonalCourse={openPersonalCourse}
+              onCoursesChanged={updatePersonalCourses}
+              tasks={tasks}
+              subjectFilter={librarySubject}
+              onFilterChange={(librarySubject) => setLocation((current) => ({ ...current, librarySubject }))}
+              onSelectTab={selectTab}
+              onSelectTask={handleSelectTask}
+            />
+          </div>
         )}
         {currentTab === 'profile' && (
           <ProfileView
@@ -463,12 +454,6 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* New Session Modal */}
-      <NewSessionModal
-        isOpen={isNewSessionOpen}
-        onClose={() => setIsNewSessionOpen(false)}
-        onStartSession={handleStartNewSession}
-      />
     </div>
   );
 };

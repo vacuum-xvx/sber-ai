@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Code2, Check, Search, ArrowRight } from 'lucide-react';
-import { TabType } from '../types';
-import { demoTasks } from '../mockData';
+import { tasksCatalog } from '../mockData';
 import { SolarIcon } from './SolarIcon';
 
 export interface StartSessionOptions {
@@ -13,30 +12,10 @@ export interface StartSessionOptions {
 interface NewSessionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onStartSession: (tab: TabType, options?: StartSessionOptions) => void;
+  onStartSession: (options: StartSessionOptions) => void;
 }
 
-const allKnowledgeTopics = [
-  { title: 'Бинарный поиск (Binary Search)', discipline: 'cs' },
-  { title: 'Быстрая сортировка (QuickSort)', discipline: 'cs' },
-  { title: 'Сортировка слиянием (MergeSort)', discipline: 'cs' },
-  { title: 'Связные списки и указатели', discipline: 'cs' },
-  { title: 'Двоичные деревья поиска (BST)', discipline: 'cs' },
-  { title: 'Дерево отрезков (Segment Tree)', discipline: 'cs' },
-  { title: 'Обход графа в глубину (DFS)', discipline: 'cs' },
-  { title: 'Поиск кратчайшего пути (Дейкстра)', discipline: 'cs' },
-  { title: 'Динамическое программирование', discipline: 'cs' },
-  { title: 'Предел функции и правило Лопиталя', discipline: 'math' },
-  { title: 'Геометрический смысл производной', discipline: 'math' },
-  { title: 'Интегрирование по частям', discipline: 'math' },
-  { title: 'Теорема Виета и квадратные уравнения', discipline: 'math' },
-  { title: 'Матрицы и метод Гаусса', discipline: 'math' },
-  { title: 'Второй закон Ньютона (F = m · a)', discipline: 'physics' },
-  { title: 'Закон сохранения импульса', discipline: 'physics' },
-  { title: 'Закон всемирного тяготения', discipline: 'physics' },
-  { title: 'Сила упругости и закон Гука', discipline: 'physics' },
-  { title: 'Колебательный контур и маятник', discipline: 'physics' },
-];
+const allKnowledgeTopics = tasksCatalog;
 
 export const NewSessionModal: React.FC<NewSessionModalProps> = ({
   isOpen,
@@ -76,10 +55,16 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const seed = Number(seedInput);
-    onStartSession('session', {
+    const query = topic.trim().toLocaleLowerCase('ru');
+    const match = suggestions.find(({ title }) => title.toLocaleLowerCase('ru') === query)
+      ?? (suggestions.length === 1 ? suggestions[0] : undefined);
+    onStartSession({
+      topicId: match?.id,
+      topicNote: match ? undefined : topic.trim() || undefined,
       seed: seedInput.trim() && Number.isSafeInteger(seed) ? seed : undefined,
     });
     setSeedInput('');
+    setTopic('');
     onClose();
   };
 
@@ -122,23 +107,6 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
-              Демонстрационные задания
-            </legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {demoTasks.map((task) => (
-                <button key={task.id} type="button"
-                  className="min-h-11 rounded-xl border border-gray-200 px-3 py-2 text-left text-sm font-medium hover:border-[#21A038] dark:border-gray-700"
-                  onClick={() => {
-                    onStartSession('session', { topicId: task.id });
-                    onClose();
-                  }}>
-                  {task.title}
-                </button>
-              ))}
-            </div>
-          </fieldset>
           {/* Discipline Selection */}
           <div>
             <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-2">
@@ -217,9 +185,9 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-2 py-1 block">
                   Подходящие темы:
                 </span>
-                {suggestions.map((item, idx) => (
+                {suggestions.map((item) => (
                   <button
-                    key={idx}
+                    key={item.id}
                     type="button"
                     onClick={() => setTopic(item.title)}
                     className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EAF7EE] dark:hover:bg-[#153422] text-xs text-gray-800 dark:text-gray-200 hover:text-[#12461D] dark:hover:text-[#8FE0A5] transition-colors flex items-center justify-between cursor-pointer group"

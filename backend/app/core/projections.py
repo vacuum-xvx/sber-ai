@@ -18,6 +18,7 @@ from app.contracts.session import SessionState
 from app.contracts.task import PublicTaskSpec
 from app.core.errors import ValidationAppError
 from app.orchestration.catalog import EXERCISES
+from app.orchestration.hard_cases import ReasoningExercise
 
 _STRONG_ETAG_PATTERN = re.compile(r'^"[0-9]+"\Z')
 
@@ -114,10 +115,20 @@ def project_session_response(
         if state.task.public.topic_id
         else None
     )
+    statement = state.task.public.statement
+    if exercise:
+        if state.phase in (LearningPhase.TRANSFER, LearningPhase.COMPLETED):
+            statement = (
+                exercise.transfer.statement
+                if isinstance(exercise, ReasoningExercise)
+                else exercise.transfer
+            )
+        else:
+            statement = exercise.statement
     public_task = PublicTaskSpec(
         task_id=state.task.public.task_id,
         topic_id=state.task.public.topic_id,
-        statement=exercise.statement if exercise else state.task.public.statement,
+        statement=statement,
         array=list(state.task.public.array),
         target=state.task.public.target,
     )

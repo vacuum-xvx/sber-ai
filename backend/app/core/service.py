@@ -21,6 +21,7 @@ from app.core.projections import (
     project_session_response,
 )
 from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
+from app.orchestration.hard_cases import HARD_CASES
 from app.storage.errors import (
     IdempotencyConflictError,
     InvalidCursorError,
@@ -66,7 +67,7 @@ class SessionService:
         if topic_id in (None, "task-binary-search"):
             task = self.require_domain().generate_task(seed=seed)
             turn_runner = self.require_turn_runner()
-        elif topic_id in EXERCISES:
+        elif topic_id in {"task-limit", "task-newton-incline"} or topic_id in HARD_CASES:
             task = catalog_task(topic_id)
             turn_runner = self._catalog_runner
         else:

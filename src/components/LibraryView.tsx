@@ -1,11 +1,10 @@
-import { personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
+import { libraryViewNavigationKey, personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { defaultCourses } from '../courseCatalog';
 import { CourseProgram } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
-import { tasksCatalog } from '../mockData';
-import { expandCourseTask } from '../courseTopics';
+import { demoTasks, tasksCatalog } from '../mockData';
 import { PersonalLearning } from './PersonalLearning';
 import type { Course, Subject } from '../personalLearningApi';
 
@@ -19,7 +18,8 @@ interface LibraryViewProps {
   registerBack: (action: (() => void) | null) => void;
   onCoursesChanged: (subject: Subject, courses: Course[]) => void;
   tasks?: TaskItem[];
-  subjectFilter?: TaskItem['discipline'];
+  subjectFilter?: string;
+  onFilterChange: (tag: string) => void;
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
@@ -35,38 +35,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onCoursesChanged,
   tasks = tasksCatalog, 
   subjectFilter,
+  onFilterChange,
   onSelectTask,
   onSelectTab, 
 }) => {
-  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom' | 'certificates'; subject: Subject; search: string; tag: string }>('aporia.library-view.v1');
-  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom' | 'certificates'>(selectedCourse ? 'custom' : savedView?.tab ?? 'all');
-  const [searchQuery, setSearchQuery] = useState(savedView?.search ?? '');
-  const [selectedTag, setSelectedTag] = useState(savedView?.tag ?? 'all');
+  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom' | 'certificates'; subject: Subject; search: string; tag: string }>(libraryViewNavigationKey);
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom' | 'certificates'>(selectedCourse ? 'custom' : subjectFilter && subjectFilter !== savedView?.tag ? 'all' : savedView?.tab ?? 'all');
+  const [searchQuery, setSearchQuery] = useState(subjectFilter && subjectFilter !== savedView?.tag ? '' : savedView?.search ?? '');
+  const selectedTag = subjectFilter ?? savedView?.tag ?? 'all';
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? savedView?.subject ?? 'math');
+  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? (subjectFilter === 'math' || subjectFilter === 'physics' || subjectFilter === 'cs' ? subjectFilter : savedView?.subject) ?? 'math');
   useEffect(() => {
-    if (!selectedCourse) {
-      saveNavigation('aporia.library-view.v1', { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
+    if (!selectedCourse && !initialBuiltInCourseId) {
+      saveNavigation(libraryViewNavigationKey, { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
     }
-  }, [activeTab, subject, searchQuery, selectedTag, selectedCourse]);
-
-  if (subjectFilter) {
-    const subjectTasks = tasks.filter((task) => task.discipline === subjectFilter).flatMap(expandCourseTask);
-    return (
-      <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
-        <CourseProgram
-          title={subjectTasks[0]?.disciplineName ?? 'Задачи раздела'}
-          description="Все задачи раздела"
-          topics={subjectTasks.map((task) => task.title)}
-          backLabel="К общей библиотеке"
-          onBack={() => onSelectTab('library')}
-          onTopic={(index) => onSelectTask?.(subjectTasks[index])}
-        />
-      </div>
-    );
-  }
+  }, [activeTab, subject, searchQuery, selectedTag, selectedCourse, initialBuiltInCourseId]);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -104,6 +89,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     (selectedTag === 'all' || selectedTag === course.subject) &&
     course.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
   ) : [];
+  const displayedDemos = activeTab === 'all' && onSelectTask ? demoTasks.filter((task) =>
+    (selectedTag === 'all' || selectedTag === task.discipline) &&
+    task.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
+  ) : [];
   const disciplines = [
     { id: 'math', title: 'Математика' },
     { id: 'physics', title: 'Физика' },
@@ -113,7 +102,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
-    const courseTasks = mainTask ? expandCourseTask(mainTask) : [];
+    const courseTasks = mainTask ? [mainTask] : [];
     return (
       <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram
@@ -140,7 +129,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Курсы</span>
+            <span>Внешние курсы</span>
             {activeTab === 'all' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
@@ -188,7 +177,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         )}
       </div>
 
-      {activeTab === 'certificates' ? null : activeTab === 'custom' ? (
+      {activeTab === 'certificates' ? (
+        <p className="rounded-2xl border border-gray-200 p-6 text-center text-sm text-gray-600 dark:border-gray-800 dark:text-gray-300">
+          У вас пока нет сертификатов
+        </p>
+      ) : activeTab === 'custom' ? (
         <div className="space-y-4">
           <label className="block text-sm font-medium">
             Предмет
@@ -201,7 +194,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </label>
           <PersonalLearning key={subject} subject={subject}
             initialCourse={selectedCourse?.subject === subject ? selectedCourse : null}
-            onCoursesChanged={onCoursesChanged} registerBack={registerBack} />
+            onCoursesChanged={onCoursesChanged} registerBack={registerBack} onBackToCatalog={onBackToCatalog} />
         </div>
       ) : (<>
       {/* Search Input Bar (matching reference) */}
@@ -231,10 +224,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => setSelectedTag(item.id)}
+              aria-pressed={isSelected}
+              onClick={() => onFilterChange(item.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isSelected
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? 'bg-[#21A038] text-white shadow-xs'
                   : 'bg-white dark:bg-[#161B22] text-gray-600 dark:text-gray-400 border border-gray-200/80 dark:border-gray-800 hover:bg-gray-50'
               }`}
             >
@@ -244,10 +238,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         })}
       </div>
 
+      {displayedDemos.length > 0 && (
+        <section aria-labelledby="demo-tasks-title" className="space-y-3">
+          <h3 id="demo-tasks-title" className="font-display text-xl font-bold">Демонстрационные задания</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {displayedDemos.map((task) => (
+              <button key={task.id} type="button" onClick={() => onSelectTask?.(task)}
+                className="min-h-11 rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm font-medium hover:border-[#21A038] dark:border-gray-700 dark:bg-[#161B22]">
+                {task.title}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-display font-bold text-gray-900 dark:text-white">
-            {activeTab === 'completed' ? 'Завершённые курсы' : 'Курсы'}
+            {activeTab === 'completed' ? 'Завершённые курсы' : 'Внешние курсы'}
           </h3>
           <span className="text-xs text-gray-400 font-medium">
             Найдено: {displayedCourses.length + displayedPersonalCourses.length}

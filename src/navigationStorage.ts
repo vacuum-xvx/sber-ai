@@ -14,6 +14,8 @@ export function saveNavigation<T>(key: string, value: T): void {
   }
 }
 
+export const libraryViewNavigationKey = 'aporia.library-view.v1';
+
 export function personalLearningNavigationKey(subject: string, courseId?: string): string {
   return `aporia.personal-learning:${subject}:${courseId ?? 'library'}`;
 }

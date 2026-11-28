@@ -1,6 +1,5 @@
 import { ApiError, getSession } from '../api';
 import { catalogSessionStorageKey, defaultCourses } from '../courseCatalog';
-import { courseTopics } from '../courseTopics';
 import React, { useEffect, useState } from 'react';
 import { Play, ArrowRight, Clock, Flame, Target, Trophy } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
@@ -44,6 +43,8 @@ interface DashboardViewProps {
   onSelectCourse: (course: Course) => void;
   onSelectBuiltInCourse: (id: string) => void;
   onSelectTab: (tab: TabType) => void;
+  onOpenSubject: (subject: Subject) => void;
+  onSelectTask: (taskId: string) => void;
   onOpenNewSession: () => void;
 }
 
@@ -53,6 +54,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectCourse,
   onSelectBuiltInCourse,
   onSelectTab,
+  onOpenSubject,
+  onSelectTask,
   onOpenNewSession,
 }) => {
   const [catalogProgress, setCatalogProgress] = useState<Partial<Record<string, CourseProgress | null>>>({});
@@ -60,7 +63,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(() => {
     const controller = new AbortController();
     for (const course of defaultCourses) {
-      const topicIds = [course.id, ...(courseTopics[course.id] ?? []).map((topic) => topic.id)];
+      const topicIds = [course.id];
       void Promise.all(topicIds.map(async (topicId) => {
         const empty = { steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2 };
         const sessionId = localStorage.getItem(catalogSessionStorageKey(topicId));
@@ -146,6 +149,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <span>Выбрать другую тему</span>
               <ArrowRight className="w-4 h-4 text-gray-600" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTask('task-limit')}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-900 hover:border-[#21A038]"
+            >
+              <Play className="w-4 h-4" aria-hidden="true" />
+              Решить задачу про предел
             </button>
           </div>
         </div>
@@ -277,7 +288,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* Recommendation 2 */}
             <div
-              onClick={() => onSelectTab('discipline_physics')}
+              onClick={() => onOpenSubject('physics')}
               className="min-h-[96px] p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
             >
               <div className="space-y-1">
@@ -301,7 +312,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* Recommendation 3 */}
             <div
-              onClick={() => onSelectTab('discipline_math')}
+              onClick={() => onOpenSubject('math')}
               className="min-h-[96px] p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
             >
               <div className="space-y-1">
@@ -346,7 +357,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   }), { steps: 0, totalSteps: 0 });
               return (
                 <section key={subject} className="space-y-2">
-                  <h4 className="text-sm font-bold">{subjectLabels[subject]}</h4>
+                  <h4 className="text-sm font-bold">
+                    <button type="button" onClick={() => onOpenSubject(subject)} className="hover:text-[#147C2B]">
+                      {subjectLabels[subject]}
+                    </button>
+                  </h4>
                   {progress && <ProgressBar title={subjectLabels[subject]} progress={progress} />}
                   <p className="text-[11px] text-gray-500 dark:text-gray-400">{showProgress(progress)}</p>
                   <ul className="space-y-2 border-l border-gray-200 pl-3 dark:border-gray-700">

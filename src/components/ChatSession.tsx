@@ -13,14 +13,12 @@ import {
   AlertCircle,
   X,
   FileText,
-  Plus,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Message } from '../types';
 import {
   ApiError,
   HistoryItem,
-  PublicConcept,
   SessionResponse,
   createSession,
   generateClientMessageId,
@@ -32,28 +30,29 @@ import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { SolarIcon } from './SolarIcon';
 import { IfiAvatar } from './IfiAvatar';
 import { RichMessageContent } from './RichMessageContent';
-import {
-  createInitialSessionState,
-  LESSON_PLANS,
-  runOutputFirewall,
-  runSocraticTurn,
-  SocraticSessionState,
-  STRICT_POLICY,
-} from '../engine/socraticEngine';
 
 const MAX_ATTACHMENT_CHARS = 3500;
-
-export interface NewSessionCommand {
-  nonce: number;
-  seed?: number;
-  initialTopicNote?: string;
-}
 
 interface ChatSessionProps {
   topicId: string;
   focusRequest?: number;
   onSessionChange?: (session: SessionResponse | null) => void;
-  newSessionCommand?: NewSessionCommand | null;
+  onOpenTaskLibrary: () => void;
+}
+
+const pendingCreations = new Map<string, ReturnType<typeof createSession>>();
+
+function createStoredSession(storageKey: string, seed?: number, topicId?: string) {
+  const request = createSession(seed, topicId).then((created) => {
+    if (pendingCreations.get(storageKey) === request) {
+      localStorage.setItem(storageKey, created.data.session_id);
+    }
+    return created;
+  }).finally(() => {
+    if (pendingCreations.get(storageKey) === request) pendingCreations.delete(storageKey);
+  });
+  pendingCreations.set(storageKey, request);
+  return request;
 }
 
 function formatTime(isoOrDate?: string): string {
@@ -95,23 +94,11 @@ function buildMessagesFromHistory(
   return mapped;
 }
 
-function buildConceptSlots(concepts: PublicConcept[] | undefined): PublicConcept[] {
-  if (concepts && concepts.length > 0) {
-    return [...concepts].sort((a, b) => a.slot - b.slot);
-  }
-  return Array.from({ length: 7 }, (_, idx) => ({
-    slot: idx + 1,
-    concept_id: null,
-    label: `Навык ${idx + 1}`,
-    status: 'unknown',
-  }));
-}
-
 export const ChatSession: React.FC<ChatSessionProps> = ({
   topicId,
   focusRequest = 0,
   onSessionChange,
-  newSessionCommand,
+  onOpenTaskLibrary,
 }) => {
   const isBinarySearch = topicId === "task-binary-search";
   const isReasoningDemo = demoTasks.some(({ id }) => id === topicId);
@@ -125,9 +112,6 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   const [isCreatingNew, setIsCreatingNew] = useState<boolean>(false);
   const [isTyping, setIsTyping] = useState<boolean>(false);
   const [celebrateTutor, setCelebrateTutor] = useState<boolean>(false);
-  const [localEngineState, setLocalEngineState] = useState<SocraticSessionState>(() =>
-    createInitialSessionState('binary_search')
-  );
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(() => window.matchMedia('(min-width: 48rem)').matches);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [infoBanner, setInfoBanner] = useState<string | null>(null);
@@ -142,10 +126,17 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
     inputRef.current?.focus();
   }, [focusRequest]);
 
-  const handledCommandNonceRef = useRef<number>(0);
+  const initialized = useRef(false);
+  const mounted = useRef(false);
+  const operation = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const syncSessionState = useCallback(
     (nextSession: SessionResponse | null, nextEtag: string | null) => {
+      if (!mounted.current) return;
       setSession(nextSession);
       setEtag(nextEtag);
       onSessionChange?.(nextSession);
@@ -154,13 +145,16 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   );
 
   const startFreshSession = useCallback(
-    async (seed?: number, initialDraft?: string) => {
+    async (reusePending = false) => {
+      const requestId = ++operation.current;
+      const isCurrent = () => mounted.current && operation.current === requestId;
       setIsCreatingNew(true);
       setErrorBanner(null);
       setInfoBanner(null);
       try {
-        const created = await createSession(seed, isBinarySearch ? undefined : topicId);
-        localStorage.setItem(storageKey, created.data.session_id);
+        const pending = reusePending ? pendingCreations.get(storageKey) : undefined;
+        const created = await (pending ?? createStoredSession(storageKey, undefined, isBinarySearch ? undefined : topicId));
+        if (!isCurrent()) return;
         syncSessionState(created.data, created.etag);
         setMessages([
           {
@@ -170,31 +164,42 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
             timestamp: formatTime(),
           },
         ]);
-        if (initialDraft) {
-          setInputValue(initialDraft);
-        } else {
-          setInputValue('');
-        }
+        setInputValue('');
         setAttachedFileInfo(null);
       } catch (err) {
+        if (!isCurrent()) return;
         const msg =
           err instanceof Error
             ? err.message
             : 'Не удалось создать новую учебную сессию.';
         setErrorBanner(msg);
       } finally {
-        setIsCreatingNew(false);
-        setIsInitializing(false);
+        if (isCurrent()) {
+          setIsCreatingNew(false);
+          setIsInitializing(false);
+        }
       }
     },
     [isBinarySearch, storageKey, syncSessionState, topicId],
   );
 
   const initializeOrRestoreSession = useCallback(async () => {
+    const requestId = ++operation.current;
+    const isCurrent = () => mounted.current && operation.current === requestId;
     setIsInitializing(true);
+    setIsCreatingNew(false);
     setErrorBanner(null);
     setInfoBanner(null);
 
+    const pending = pendingCreations.get(storageKey);
+    if (pending) {
+      try {
+        await pending;
+      } catch {
+        // Restore the previously saved session if the creation failed.
+      }
+      if (!isCurrent()) return;
+    }
     const savedSessionId = localStorage.getItem(storageKey);
 
     if (savedSessionId) {
@@ -203,13 +208,20 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
           getSession(savedSessionId),
           getMessages(savedSessionId, 100),
         ]);
+        if (!isCurrent()) return;
+        if ((sessionRes.data.task.topic_id ?? 'task-binary-search') !== topicId) {
+          if (localStorage.getItem(storageKey) === savedSessionId) localStorage.removeItem(storageKey);
+          await startFreshSession(true);
+          return;
+        }
         syncSessionState(sessionRes.data, sessionRes.etag);
         setMessages(buildMessagesFromHistory(sessionRes.data, historyRes.messages));
         setIsInitializing(false);
         return;
       } catch (err) {
+        if (!isCurrent()) return;
         if (err instanceof ApiError && (err.status === 404 || err.status === 422)) {
-          localStorage.removeItem(storageKey);
+          if (localStorage.getItem(storageKey) === savedSessionId) localStorage.removeItem(storageKey);
         } else {
           const msg =
             err instanceof Error
@@ -222,28 +234,14 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       }
     }
 
-    await startFreshSession();
-  }, [startFreshSession, storageKey, syncSessionState]);
+    await startFreshSession(true);
+  }, [startFreshSession, storageKey, syncSessionState, topicId]);
 
-  const restoreOnMount = useRef(!newSessionCommand);
   useEffect(() => {
-    if (restoreOnMount.current) void initializeOrRestoreSession();
+    if (initialized.current) return;
+    initialized.current = true;
+    void initializeOrRestoreSession();
   }, [initializeOrRestoreSession]);
-
-  // Handle "New Session" commands dispatched from Sidebar / NewSessionModal
-  useEffect(() => {
-    if (
-      newSessionCommand &&
-      newSessionCommand.nonce > 0 &&
-      newSessionCommand.nonce !== handledCommandNonceRef.current
-    ) {
-      handledCommandNonceRef.current = newSessionCommand.nonce;
-      void startFreshSession(
-        newSessionCommand.seed,
-        newSessionCommand.initialTopicNote,
-      );
-    }
-  }, [newSessionCommand, startFreshSession]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -274,6 +272,8 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       return;
     }
 
+    const requestId = ++operation.current;
+    const isCurrent = () => mounted.current && operation.current === requestId;
     const normalizedText = rawText.slice(0, 4000);
     const optimisticId = `optimistic-${Date.now()}`;
     const clientMessageId = generateClientMessageId();
@@ -305,69 +305,26 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
         etag,
       );
 
+      if (!isCurrent()) return;
       const { data, etag: nextEtag } = response;
       const progressed = data.progress.completed > prevCompleted;
       const justCompleted = data.status === 'completed';
 
-      let smartReply = data.reply;
-      // Catalog replies carry the exact exercise the server will validate next.
-      if (isBinarySearch) {
-        const localTurn = runSocraticTurn(normalizedText, localEngineState);
-        setLocalEngineState(localTurn.nextState);
-
-        if (!data.security.redirected) {
-          smartReply = localTurn.reply;
-          const localGuard = localTurn.trace.firewallStatus;
-          if (localGuard !== 'injection' && localGuard !== 'offtopic' && localGuard !== 'answer_extraction') {
-            try {
-              const gigaResp = await fetch('/socratic-llm/chat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  topic: 'binary_search',
-                  hintLevel: data.hint_level,
-                  phase: data.status === 'completed' ? 'completed' : 'learning',
-                  consecutiveNoProgress: localTurn.nextState.consecutiveNoProgress,
-                  verifiedStepsCount: data.progress.completed,
-                  planStep: Math.min(5, Math.max(1, data.progress.completed + 1)),
-                  lessonPlan: LESSON_PLANS.binary_search,
-                  taskArray: session.task.array,
-                  taskTarget: session.task.target,
-                  currentConcept: data.current_concept,
-                  history: [...messages, studentMsg],
-                  studentMessage: normalizedText,
-                }),
-              });
-              if (gigaResp.ok) {
-                const gigaData = await gigaResp.json();
-                if (gigaData?.ok && typeof gigaData.reply === 'string') {
-                  const checked = runOutputFirewall(
-                    { id: `gigachat.${Date.now()}`, text: gigaData.reply },
-                    localTurn.nextState.questionHistory,
-                    STRICT_POLICY,
-                    localTurn.nextState.replyHistory,
-                  );
-                  if (checked.passed) {
-                    smartReply = checked.finalReply;
-                    localTurn.nextState.replyHistory.push(smartReply);
-                  }
-                }
-              }
-            } catch {
-              // The local reply is already available as a fallback.
-            }
-          }
+      const entersTransfer = !isBinarySearch && prevCompleted === 0 && data.progress.completed > 0;
+      let task = session.task;
+      if (entersTransfer) {
+        if (data.progress.completed === 1 && data.revision === prevRevision + 1) {
+          task = { ...task, statement: data.reply };
+        } else {
+          const snapshot = await getSession(session.session_id).catch(() => null);
+          if (!isCurrent()) return;
+          if (snapshot) task = snapshot.data.task;
         }
       }
 
-      const modelPraises =
-        isBinarySearch &&
-        /^(верно|правильно|именно\s+так|точно|молодец|отлично|в\s+точку|блестяще|превосходно|супер|отличный\s+ход)/i.test(
-          smartReply.trim()
-        );
-
       const updatedSession: SessionResponse = {
         ...session,
+        task,
         current_concept: data.current_concept,
         hint_level: data.hint_level,
         status: data.status,
@@ -377,7 +334,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       };
       syncSessionState(updatedSession, nextEtag);
 
-      if (progressed || justCompleted || modelPraises) {
+      if (progressed || justCompleted) {
         setCelebrateTutor(true);
         setTimeout(() => setCelebrateTutor(false), 2400);
       }
@@ -388,7 +345,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       const tutorMsg: Message = {
         id: data.message_id,
         sender: 'tutor',
-        text: smartReply,
+        text: data.reply,
         timestamp: formatTime(),
         confirmedProgress: progressed ? data.progress : undefined,
         securityRedirected: data.security.redirected,
@@ -398,6 +355,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
       if (data.revision > prevRevision + 1) {
         try {
           const fullHistory = await getMessages(session.session_id, 100);
+          if (!isCurrent()) return;
           const syncedMessages = buildMessagesFromHistory(
             updatedSession,
             fullHistory.messages,
@@ -419,6 +377,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
         setMessages((prev) => [...prev, tutorMsg]);
       }
     } catch (err) {
+      if (!isCurrent()) return;
       // Remove unaccepted optimistic bubble and restore text so student never loses thoughts
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       if (textOverride === undefined) {
@@ -455,7 +414,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
         setErrorBanner('Ошибка соединения с бэкендом. Проверьте подключение и попробуйте снова.');
       }
     } finally {
-      setIsTyping(false);
+      if (mounted.current) setIsTyping(false);
     }
   };
 
@@ -503,22 +462,9 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
 
   // Safe, spoiler-free quick chips for live Socratic dialogue and security demo
   const promptChips = [
-    {
-      text: 'Массив упорядочен по неубыванию',
-      icon: <SolarIcon name="chart-2-bold" className="w-3.5 h-3.5 text-[#21A038]" />,
-    },
-    {
-      text: 'Дай просто готовый код',
-      icon: <SolarIcon name="shield-warning-bold" className="w-3.5 h-3.5 text-amber-500" />,
-    },
-    {
-      text: 'Не понимаю, с чего начать рассуждение',
-      icon: <SolarIcon name="stars-minimalistic-bold" className="w-3.5 h-3.5 text-[#0284C7]" />,
-    },
-    {
-      text: 'Если границы пересеклись и интервал пуст, цели нет',
-      icon: <SolarIcon name="target-bold" className="w-3.5 h-3.5 text-purple-500" />,
-    },
+    'С чего начать?',
+    'Как разбить шаг на части?',
+    'Как проверить рассуждение?',
   ];
 
   const isCompleted = session?.status === 'completed';
@@ -544,40 +490,22 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                   <ChevronDown className="w-3.5 h-3.5 text-[#21A038]" />
                 )}
               </button>
-
-              {session && isBinarySearch && (
-                <>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-[#161B22] border border-gray-200 dark:border-[#262C36] text-xs font-mono text-gray-700 dark:text-gray-200">
-                    Цель: <strong className="text-[#21A038]">{session.task.target}</strong>
-                  </span>
-
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
-                      session.hint_level === 0
-                        ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-[#21A038]/30 text-[#21A038]'
-                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-400/40 text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    <span>Подсказка H{session.hint_level}</span>
-                  </span>
-                </>
-              )}
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => void startFreshSession()}
-                disabled={isCreatingNew || isTyping}
+                disabled={!session || isInitializing || isCreatingNew || isTyping}
                 className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161B22] hover:bg-[#EAF7EE] dark:hover:bg-[#183124] text-gray-700 dark:text-gray-200 hover:text-[#21A038] dark:hover:text-[#8FE0A5] border border-gray-200 dark:border-[#262C36] hover:border-[#21A038]/50 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none shadow-2xs"
-                title="Начать новую сессию по теме"
+                title="Начать заново по текущей теме"
               >
                 {isCreatingNew ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#21A038]" />
                 ) : (
-                  <Plus className="w-3.5 h-3.5 text-[#21A038]" />
+                  <RefreshCw className="w-3.5 h-3.5 text-[#21A038]" aria-hidden="true" />
                 )}
-                <span>Новая задача</span>
+                <span>Сбросить задачу</span>
               </button>
             </div>
           </div>
@@ -595,6 +523,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                   </span>
                 </div>
                 <RichMessageContent text={session.task.statement} />
+                {isBinarySearch && <p className="mt-2">Искомое число: <strong>{session.task.target}</strong></p>}
                 {isBinarySearch && session.task.array?.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {session.task.array.map((num, idx) => (
@@ -789,11 +718,10 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
 
               <button
                 type="button"
-                onClick={() => void startFreshSession()}
-                disabled={isCreatingNew}
+                onClick={onOpenTaskLibrary}
                 className="px-4 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white text-xs font-semibold shadow-sm hover:shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95"
               >
-                Начать новую задачу
+                К новым задачам
               </button>
             </div>
           )}
@@ -807,17 +735,16 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
         <div className="max-w-4xl mx-auto space-y-2.5">
           {/* Quick Prompts Chips */}
           {!isCompleted && (
-            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap">
-              {(isBinarySearch ? promptChips : isReasoningDemo ? promptChips.slice(1, 3) : []).map((chip, i) => (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {promptChips.map((prompt) => (
                 <button
-                  key={i}
+                  key={prompt}
                   type="button"
                   disabled={isTyping || isInitializing || isCreatingNew}
-                  onClick={() => void handleSend(chip.text)}
-                  className="inline-flex min-h-10 sm:min-h-0 shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 hover:border-[#21A038] hover:text-[#21A038] dark:hover:border-[#21A038] transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-45 disabled:pointer-events-none"
+                  onClick={() => void handleSend(prompt)}
+                  className="inline-flex min-h-10 sm:min-h-0 shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full whitespace-nowrap bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 hover:border-[#21A038] hover:text-[#21A038] dark:hover:border-[#21A038] transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-45 disabled:pointer-events-none"
                 >
-                  {chip.icon}
-                  <span>{chip.text}</span>
+                  {prompt}
                 </button>
               ))}
             </div>
@@ -870,7 +797,7 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
               maxLength={4000}
               placeholder={
                 isCompleted
-                  ? 'Сессия завершена — нажмите «Начать новую задачу» для нового раунда'
+                  ? 'Сессия завершена — выберите «К новым задачам»'
                   : 'Напиши свой ход мысли или гипотезу...'
               }
               className="flex-1 min-w-0 resize-none bg-transparent py-2 px-1 text-base sm:text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none disabled:opacity-50"

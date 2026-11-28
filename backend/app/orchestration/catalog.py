@@ -47,6 +47,19 @@ EXERCISES: dict[str, Exercise | ReasoningExercise] = {
         "В графе с рёбрами A–B, B–C, A–D, D–C, C–E, D–E сколько рёбер в кратчайшем пути $A \\to E$?",
         2,
     ),
+    "task-newton-incline": Exercise(
+        "Брусок массой 2 кг скользит вниз по наклонной плоскости. "
+        "Синус угла наклона равен 0,6, косинус — 0,8. "
+        "Коэффициент трения скольжения равен 0,25. Прими g = 10 м/с². "
+        "С помощью второго закона Ньютона найди ускорение бруска вдоль плоскости в м/с².",
+        4,
+        "Какие силы влияют на движение вдоль плоскости и в какую сторону они направлены?",
+        "Брусок массой 3 кг скользит вниз по другой наклонной плоскости. "
+        "Синус угла наклона равен 0,8, косинус — 0,6. "
+        "Коэффициент трения скольжения равен 0,5. Прими g = 10 м/с². "
+        "Найди ускорение бруска вдоль плоскости в м/с².",
+        5,
+    ),
     "task-newton-second": Exercise(
         "На тело массой $4\\,\\text{кг}$ действуют противоположные силы $20\\,\\text{Н}$ и $8\\,\\text{Н}$. Каков модуль ускорения в м/с²?",
         3,
@@ -62,10 +75,10 @@ EXERCISES: dict[str, Exercise | ReasoningExercise] = {
         14,
     ),
     "task-limit": Exercise(
-        "Чему равен предел $\\displaystyle\\lim_{x\\to3}\\frac{x^2-9}{x-3}$?",
+        "Чему равен предел без использования правила Лопиталя $\\displaystyle\\lim_{x\\to3}\\frac{x^2-9}{x-3}$?",
         6,
         "Как переписать числитель в виде произведения?",
-        "Чему равен предел $\\displaystyle\\lim_{x\\to4}\\frac{x^2-16}{x-4}$?",
+        "Чему равен предел без использования правила Лопиталя $\\displaystyle\\lim_{x\\to4}\\frac{x^2-16}{x-4}$?",
         8,
     ),
     "task-integration": Exercise(
@@ -144,17 +157,33 @@ class CatalogRunner:
             state.concepts[0].evidence_ids = [message.message_id]
             state.phase = LearningPhase.TRANSFER
             return self._reply(state, "transfer", exercise.transfer)
-        if transfer:
-            return self._reply(
-                state,
-                "retry-transfer",
-                f"{exercise.transfer} Проверь промежуточные шаги и введи целое число.",
+        phase = "transfer" if transfer else "original"
+        hints = (
+            (
+                "Какая часть твоего предыдущего рассуждения подходит к новому условию?",
+                "Что изменилось в условии и какой промежуточный шаг нужно пересмотреть?",
+                "Как можно независимо проверить полученный результат?",
             )
-        return self._reply(
-            state,
-            "hint",
-            f"{exercise.hint} Когда получишь результат, введи целое число.",
+            if transfer
+            else (
+                exercise.hint,
+                "Какую промежуточную величину или закономерность можно проверить первой?",
+                "Как ты проверишь, что результат согласуется с исходным условием?",
+            )
         )
+        prefix = f"hint-{phase}-"
+        previous = state.question_history[-1] if state.question_history else ""
+        question_ids = [f"{prefix}{index}" for index in range(len(hints))]
+        request = message.message.casefold()
+        if "проверить" in request:
+            index = 2
+        elif "разбить" in request:
+            index = 1
+        else:
+            index = 0
+        if question_ids[index] == previous:
+            index = (index + 1) % len(hints)
+        return self._reply(state, question_ids[index], hints[index])
 
     async def _reasoning_turn(
         self, state: SessionState, message: StudentMessage, exercise: ReasoningExercise
