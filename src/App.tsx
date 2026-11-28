@@ -161,6 +161,9 @@ export const App: React.FC = () => {
   };
 
   const [personalCourses, setPersonalCourses] = useState<Course[]>([]);
+  const visiblePersonalCourses = personalCourses.filter(
+    ({ title }) => !['линал', 'бд'].includes(title.trim().toLocaleLowerCase('ru')),
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -261,6 +264,10 @@ export const App: React.FC = () => {
     ...location, tab: 'library', builtInCourseId: id, personalCourse: null, librarySubject: undefined,
   });
 
+  const openPersonalCourse = (personalCourse: Course) => navigate({
+    ...location, tab: 'library', builtInCourseId: null, personalCourse, librarySubject: undefined,
+  });
+
   const handleSelectTask = (task: TaskItem) => navigate({ ...location, tab: 'session', task });
 
   const handleSelectTaskById = (taskId: string) => {
@@ -300,16 +307,14 @@ export const App: React.FC = () => {
 
   const sidebarProps = {
     currentTab,
-    personalCourses,
+    personalCourses: visiblePersonalCourses,
     onSelectBuiltInCourse: (id: string) => {
       navigation.current?.close();
       openBuiltInCourse(id);
     },
     onSelectCourse: (personalCourse: Course) => {
       navigation.current?.close();
-      navigate({
-        ...location, tab: 'library', builtInCourseId: null, personalCourse, librarySubject: undefined,
-      });
+      openPersonalCourse(personalCourse);
     },
     onSelectTab: (tab: TabType) => {
       navigation.current?.close();
@@ -402,6 +407,9 @@ export const App: React.FC = () => {
         {currentTab === 'home' && (
           <DashboardView
             user={user}
+            personalCourses={visiblePersonalCourses}
+            onSelectCourse={openPersonalCourse}
+            onSelectBuiltInCourse={openBuiltInCourse}
             onSelectTab={selectTab}
             onOpenNewSession={() => setIsNewSessionOpen(true)}
           />
@@ -421,6 +429,8 @@ export const App: React.FC = () => {
               else selectTab('library');
             }}
             selectedCourse={selectedCourse}
+            personalCourses={visiblePersonalCourses}
+            onOpenPersonalCourse={openPersonalCourse}
             onCoursesChanged={updatePersonalCourses}
             tasks={tasks}
             subjectFilter={librarySubject}

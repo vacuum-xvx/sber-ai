@@ -175,7 +175,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="truncate" title={course.title}>{course.title}</span>
               </button>
             ))}
-            {personalCourses.filter((course) => !['линал', 'бд'].includes(course.title.trim().toLocaleLowerCase('ru'))).map((course) => (
+            {personalCourses.map((course) => (
               <button key={course.id} type="button" onClick={() => onSelectCourse(course)}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800/60">
                 <Folder size={16} className="shrink-0 text-[#21A038]" aria-hidden="true" />

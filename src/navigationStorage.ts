@@ -13,3 +13,7 @@ export function saveNavigation<T>(key: string, value: T): void {
     // Navigation still works when browser storage is unavailable.
   }
 }
+
+export function personalLearningNavigationKey(subject: string, courseId?: string): string {
+  return `aporia.personal-learning:${subject}:${courseId ?? 'library'}`;
+}

@@ -1,4 +1,4 @@
-import { readNavigation, saveNavigation } from '../navigationStorage';
+import { personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { CourseProgram } from './CourseProgram';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { Folder, MessageCircle, Plus } from 'lucide-react';
@@ -299,7 +299,7 @@ export function PersonalLearning({ subject, initialCourse, onCoursesChanged, reg
   registerBack: (action: (() => void) | null) => void;
   onCoursesChanged: (subject: Subject, courses: Course[]) => void;
 }) {
-  const navigationKey = `aporia.personal-learning:${subject}:${initialCourse?.id ?? 'library'}`;
+  const navigationKey = personalLearningNavigationKey(subject, initialCourse?.id);
   const [courses, setCourses] = useState<Course[]>(initialCourse ? [initialCourse] : []);
   const [coursesLoaded, setCoursesLoaded] = useState(false);
   const [history, setHistory] = useState<TopicSummary[]>([]);
@@ -437,7 +437,7 @@ export function PersonalLearning({ subject, initialCourse, onCoursesChanged, reg
           className={primary}
           disabled={auth === 'loading' || auth === 'failed' || busy}
           onClick={() => { setFile(null); launch({ type: 'create' }); }}
-        ><Plus size={17} aria-hidden="true" />Добавить свой курс</button>
+        ><Plus size={17} aria-hidden="true" />Добавить курс</button>
         <button
           type="button"
           className={secondary}

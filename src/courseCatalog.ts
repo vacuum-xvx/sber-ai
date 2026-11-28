@@ -66,3 +66,8 @@ export const defaultCourses = [
     isOlympiad: true,
   },
 ];
+
+
+export function catalogSessionStorageKey(topicId: string): string {
+  return topicId === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topicId}`;
+}

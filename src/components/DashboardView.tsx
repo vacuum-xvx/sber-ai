@@ -1,20 +1,113 @@
-import React from 'react';
+import { ApiError, getSession } from '../api';
+import { catalogSessionStorageKey, defaultCourses } from '../courseCatalog';
+import { courseTopics } from '../courseTopics';
+import React, { useEffect, useState } from 'react';
 import { Play, ArrowRight, Clock, Flame, Target, Trophy } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
+import { learningApi, type Course, type Subject, type TopicSummary } from '../personalLearningApi';
+
+const subjectLabels: Record<Subject, string> = {
+  math: 'Математика',
+  physics: 'Физика',
+  cs: 'Информатика',
+};
+
+interface CourseProgress {
+  steps: number;
+  totalSteps: number;
+}
+
+function showProgress(progress: CourseProgress | null | undefined): string {
+  if (progress === undefined) return 'Загружаем прогресс…';
+  if (progress === null) return 'Прогресс недоступен';
+  return `${progress.steps} из ${progress.totalSteps} шагов`;
+}
+
+function ProgressBar({ title, progress }: { title: string; progress: CourseProgress }) {
+  const percent = Math.round((progress.steps / progress.totalSteps) * 100);
+  return (
+    <>
+      <div className="mb-1 flex justify-end text-xs font-semibold text-[#21A038]">{percent}%</div>
+      <div role="progressbar" aria-label={title} aria-valuenow={progress.steps} aria-valuemax={progress.totalSteps}
+        className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+        <div className="h-full rounded-full bg-[#21A038]" style={{ width: `${percent}%` }} />
+      </div>
+    </>
+  );
+}
 
 interface DashboardViewProps {
   user: UserProfile;
+  personalCourses: Course[];
+  onSelectCourse: (course: Course) => void;
+  onSelectBuiltInCourse: (id: string) => void;
   onSelectTab: (tab: TabType) => void;
   onOpenNewSession: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   user,
+  personalCourses,
+  onSelectCourse,
+  onSelectBuiltInCourse,
   onSelectTab,
   onOpenNewSession,
 }) => {
+  const [catalogProgress, setCatalogProgress] = useState<Partial<Record<string, CourseProgress | null>>>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const course of defaultCourses) {
+      const topicIds = [course.id, ...(courseTopics[course.id] ?? []).map((topic) => topic.id)];
+      void Promise.all(topicIds.map(async (topicId) => {
+        const empty = { steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2 };
+        const sessionId = localStorage.getItem(catalogSessionStorageKey(topicId));
+        if (!sessionId) return empty;
+        try {
+          const { data } = await getSession(sessionId, controller.signal);
+          const belongsToTopic = topicId === 'task-binary-search'
+            ? data.task.topic_id == null : data.task.topic_id === topicId;
+          if (!belongsToTopic) return empty;
+          const totalSteps = data.progress.total;
+          const steps = data.status === 'completed' ? totalSteps : data.progress.completed;
+          return { steps: Math.min(totalSteps, Math.max(0, steps)), totalSteps };
+        } catch (cause) {
+          if (cause instanceof ApiError && cause.status === 404) return empty;
+          throw cause;
+        }
+      })).then((progress) => {
+        if (!controller.signal.aborted) {
+          const total = progress.reduce((sum, item) => ({
+            steps: sum.steps + item.steps, totalSteps: sum.totalSteps + item.totalSteps,
+          }), { steps: 0, totalSteps: 0 });
+          setCatalogProgress((previous) => ({ ...previous, [course.id]: total }));
+        }
+      }).catch(() => {
+        if (!controller.signal.aborted) setCatalogProgress((previous) => ({ ...previous, [course.id]: null }));
+      });
+    }
+    return () => controller.abort();
+  }, []);
+
+  const [dialogues, setDialogues] = useState<Partial<Record<Subject, TopicSummary[] | null>>>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const subjects: Subject[] = ['math', 'physics', 'cs'];
+    for (const subject of subjects) {
+      void learningApi.dialogues(subject, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) setDialogues((previous) => ({ ...previous, [subject]: items }));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setDialogues((previous) => ({ ...previous, [subject]: null }));
+        });
+    }
+    return () => controller.abort();
+  }, []);
+
   return (
     <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
       {/* Welcome Hero Banner with Sber Light Gradient + Luminous White Radial Wash under button */}
@@ -238,51 +331,70 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
               Прогресс по предметам
             </h3>
-            <HelpTip text="Соотношение пройденных тем ко всей программе курса по каждой дисциплине." />
+            <HelpTip text="Прогресс предмета складывается из пройденных шагов во встроенных курсах. Для личных курсов показаны начатые темы." />
           </div>
 
           <div className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex-1 flex flex-col justify-between space-y-4">
-            {/* CS */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-gray-800 dark:text-gray-200">
-                  Информатика
-                </span>
-                <span className="text-[#21A038] font-bold">92%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                <div className="h-full bg-[#21A038] rounded-full transition-all duration-500" style={{ width: '92%' }} />
-              </div>
-              <span className="text-[11px] text-gray-400 mt-1 block">18 из 20 тем освоено</span>
-            </div>
+            {(Object.keys(subjectLabels) as Subject[]).map((subject) => {
+              const courses = defaultCourses.filter((course) => course.discipline === subject);
+              const values = courses.map((course) => catalogProgress[course.id]);
+              const progress = values.some((value) => value === undefined) ? undefined :
+                values.some((value) => value === null) ? null :
+                  values.reduce<CourseProgress>((sum, value) => ({
+                    steps: sum.steps + (value?.steps ?? 0),
+                    totalSteps: sum.totalSteps + (value?.totalSteps ?? 0),
+                  }), { steps: 0, totalSteps: 0 });
+              return (
+                <section key={subject} className="space-y-2">
+                  <h4 className="text-sm font-bold">{subjectLabels[subject]}</h4>
+                  {progress && <ProgressBar title={subjectLabels[subject]} progress={progress} />}
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">{showProgress(progress)}</p>
+                  <ul className="space-y-2 border-l border-gray-200 pl-3 dark:border-gray-700">
+                    {courses.map((course) => (
+                      <li key={course.id} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs">
+                        <button type="button" onClick={() => onSelectBuiltInCourse(course.id)}
+                          className="text-left font-medium text-gray-800 hover:text-[#147C2B] dark:text-gray-200">
+                          {course.title}
+                        </button>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {showProgress(catalogProgress[course.id])}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
 
-            {/* Math */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-gray-800 dark:text-gray-200">
-                  Математика
-                </span>
-                <span className="text-purple-600 font-bold">78%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                <div className="h-full bg-purple-500 rounded-full transition-all duration-500" style={{ width: '78%' }} />
-              </div>
-              <span className="text-[11px] text-gray-400 mt-1 block">14 из 18 тем освоено</span>
-            </div>
+            {personalCourses.map((course) => {
+              const history = dialogues[course.subject];
+              const startedTitles = new Set(history?.filter((item) => item.course_id === course.id).map((item) => item.title));
+              const started = new Set(course.topics.filter((title) => startedTitles.has(title))).size;
+              const total = course.topics.length;
+              const percent = total ? Math.round((started / total) * 100) : 0;
 
-            {/* Physics */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-gray-800 dark:text-gray-200">
-                  Физика
-                </span>
-                <span className="text-blue-600 font-bold">65%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                <div className="h-full bg-blue-500 rounded-full transition-all duration-500" style={{ width: '65%' }} />
-              </div>
-              <span className="text-[11px] text-gray-400 mt-1 block">10 из 16 тем освоено</span>
-            </div>
+              return (
+                <div key={course.id}>
+                  <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                    <button type="button" onClick={() => onSelectCourse(course)}
+                      className="min-w-0 break-words text-left font-semibold text-gray-800 hover:text-[#147C2B] dark:text-gray-200">
+                      {course.title}
+                    </button>
+                    {history && total > 0 && <span className="shrink-0 font-bold text-[#21A038]">{percent}%</span>}
+                  </div>
+                  {history && total > 0 && (
+                    <div role="progressbar" aria-label={course.title} aria-valuenow={started} aria-valuemax={total}
+                      className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div className="h-full rounded-full bg-[#21A038]" style={{ width: `${percent}%` }} />
+                    </div>
+                  )}
+                  <span className="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">
+                    {!total ? 'В курсе пока нет тем' : history === undefined ? 'Загружаем прогресс…' :
+                      history === null ? 'Прогресс недоступен' : `${started} из ${total} тем начато`}
+                  </span>
+                </div>
+              );
+            })}
 
             <button
               onClick={() => onSelectTab('progress')}
