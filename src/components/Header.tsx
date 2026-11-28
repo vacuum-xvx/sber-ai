@@ -1,29 +1,24 @@
 import React, { useState } from 'react';
 import { ChevronDown, CheckCircle2, Circle } from 'lucide-react';
 import { SolarIcon } from './SolarIcon';
+import { LessonPlanStep, LESSON_PLANS } from '../engine/socraticEngine';
 
 interface HeaderProps {
   title: string;
   badgeNode?: React.ReactNode;
   totalSteps?: number;
   currentStep?: number;
+  planSteps?: LessonPlanStep[];
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
 }
-
-const sessionStepsDetails = [
-  { step: 1, title: 'Анализ условия и свойство отсортированности', done: true },
-  { step: 2, title: 'Нахождение середины массива и сравнение', done: true, current: true },
-  { step: 3, title: 'Сдвиг границ (L = mid + 1 или R = mid - 1)', done: false },
-  { step: 4, title: 'Базовый случай выхода из цикла (L > R)', done: false },
-  { step: 5, title: 'Реализация на Python и сложность O(log N)', done: false },
-];
 
 export const Header: React.FC<HeaderProps> = ({
   title,
   badgeNode,
   totalSteps = 5,
   currentStep = 2,
+  planSteps = LESSON_PLANS.binary_search,
   isDarkMode,
   onToggleDarkMode,
 }) => {
@@ -91,34 +86,38 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               <div className="space-y-2.5">
-                {sessionStepsDetails.map((item) => (
-                  <div
-                    key={item.step}
-                    className={`flex items-start gap-2.5 p-2 rounded-xl text-xs transition-colors ${
-                      item.current
-                        ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] font-semibold'
-                        : item.done
-                        ? 'text-gray-800 dark:text-gray-300'
-                        : 'text-gray-400 dark:text-gray-500 opacity-75'
-                    }`}
-                  >
-                    <div className="mt-0.5">
-                      {item.done ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
-                      ) : (
-                        <Circle className="w-3.5 h-3.5 text-gray-300 dark:border-gray-600" />
-                      )}
+                {planSteps.map((item) => {
+                  const isDone = item.step < currentStep || (currentStep === totalSteps && item.step === totalSteps);
+                  const isCurrent = item.step === currentStep;
+                  return (
+                    <div
+                      key={item.step}
+                      className={`flex items-start gap-2.5 p-2 rounded-xl text-xs transition-colors ${
+                        isCurrent
+                          ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] font-semibold'
+                          : isDone
+                          ? 'text-gray-800 dark:text-gray-300'
+                          : 'text-gray-400 dark:text-gray-500 opacity-75'
+                      }`}
+                    >
+                      <div className="mt-0.5">
+                        {isDone ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5 text-gray-300 dark:border-gray-600" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div>Шаг {item.step}: {item.title}</div>
+                        {isCurrent && (
+                          <span className="inline-block mt-0.5 text-[10px] uppercase font-bold text-[#21A038]">
+                            Текущий этап
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <div>Шаг {item.step}: {item.title}</div>
-                      {item.current && (
-                        <span className="inline-block mt-0.5 text-[10px] uppercase font-bold text-[#21A038]">
-                          Текущий этап
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[11px] text-gray-400">

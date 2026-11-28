@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
 import { TabType } from './types';
 import { initialUser } from './mockData';
+import { LESSON_PLANS, TopicId } from './engine/socraticEngine';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatSession } from './components/ChatSession';
@@ -20,6 +21,8 @@ export const App: React.FC = () => {
   const [user, setUser] = useState(initialUser);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
+  const [activeTopic, setActiveTopic] = useState<TopicId>('binary_search');
+  const [planStep, setPlanStep] = useState<number>(2);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -46,7 +49,17 @@ export const App: React.FC = () => {
   const getHeaderMeta = () => {
     switch (currentTab) {
       case 'session':
-        return { title: 'Бинарный поиск', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return {
+          title: activeTopic === 'binary_search' ? 'Бинарный поиск' : 'Предел (без Лопиталя)',
+          badge:
+            activeTopic === 'binary_search' ? (
+              <Code2 className="w-4 h-4 text-[#21A038]" />
+            ) : (
+              <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span>
+            ),
+          totalSteps: 5,
+          currentStep: planStep,
+        };
       case 'home':
         return { title: 'Главная', badge: <Home className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'progress':
@@ -92,12 +105,20 @@ export const App: React.FC = () => {
           badgeNode={headerMeta.badge}
           totalSteps={headerMeta.totalSteps}
           currentStep={headerMeta.currentStep}
+          planSteps={LESSON_PLANS[activeTopic]}
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
         />
 
         {/* Tab View Switcher */}
-        {currentTab === 'session' && <ChatSession />}
+        {currentTab === 'session' && (
+          <ChatSession
+            onPlanProgress={(step, topic) => {
+              setPlanStep(step);
+              setActiveTopic(topic);
+            }}
+          />
+        )}
         {currentTab === 'home' && (
           <DashboardView
             user={user}
