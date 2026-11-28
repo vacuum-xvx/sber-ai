@@ -93,7 +93,7 @@ export const App: React.FC = () => {
     setCurrentTab('session');
   };
 
-  const handleSelectRecentTask = (taskId: string) => {
+  const handleSelectTaskById = (taskId: string) => {
     const task = tasksCatalog.find((item) => item.id === taskId);
     if (task) handleSelectTask(task);
   };
@@ -118,7 +118,7 @@ export const App: React.FC = () => {
         user={user}
         activeSession={activeSession}
         activeTopicId={topicId}
-        onSelectRecentTask={handleSelectRecentTask}
+        onSelectRecentTask={handleSelectTaskById}
       />
 
       {/* Main Content Area */}
@@ -163,13 +163,13 @@ export const App: React.FC = () => {
           />
         )}
         {currentTab === 'discipline_math' && (
-          <DisciplineView discipline="math" onSelectTab={setCurrentTab} />
+          <DisciplineView discipline="math" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'discipline_physics' && (
-          <DisciplineView discipline="physics" onSelectTab={setCurrentTab} />
+          <DisciplineView discipline="physics" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'discipline_cs' && (
-          <DisciplineView discipline="cs" onSelectTab={setCurrentTab} />
+          <DisciplineView discipline="cs" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
         )}
       </main>
 
