@@ -19,6 +19,7 @@ from app.core.projections import (
     project_progress_response,
     project_session_response,
 )
+from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
 from app.storage.errors import (
     IdempotencyConflictError,
     InvalidCursorError,
@@ -44,16 +45,12 @@ class SessionService:
 
     def require_domain(self) -> Domain:
         if self._domain is None:
-            raise ServiceUnavailableAppError(
-                "Обязательный учебный модуль не подключён"
-            )
+            raise ServiceUnavailableAppError("Обязательный учебный модуль не подключён")
         return self._domain
 
     def require_turn_runner(self) -> TurnRunner:
         if self._turn_runner is None:
-            raise ServiceUnavailableAppError(
-                "Обязательный учебный модуль не подключён"
-            )
+            raise ServiceUnavailableAppError("Обязательный учебный модуль не подключён")
         return self._turn_runner
 
     async def create_session(
@@ -61,11 +58,16 @@ class SessionService:
         seed: int | None = None,
         *,
         owner_id: UUID | None = None,
+        topic_id: str | None = None,
     ) -> tuple[SessionResponse, str]:
-        domain = self.require_domain()
-        turn_runner = self.require_turn_runner()
-
-        task = domain.generate_task(seed=seed)
+        if topic_id in (None, "task-binary-search"):
+            task = self.require_domain().generate_task(seed=seed)
+            turn_runner = self.require_turn_runner()
+        elif topic_id in EXERCISES:
+            task = catalog_task(topic_id)
+            turn_runner = CatalogRunner()
+        else:
+            raise ValidationAppError("Неизвестная тема занятия")
         session_id = uuid4()
         initial_state = SessionState(
             session_id=session_id,
@@ -167,10 +169,7 @@ class SessionService:
                 request.client_message_id,
             )
 
-        if (
-            expected_if_match is not None
-            and expected_if_match != stored.state.revision
-        ):
+        if expected_if_match is not None and expected_if_match != stored.state.revision:
             raise RevisionConflictError(
                 stored.state.revision,
                 had_if_match=True,
@@ -179,7 +178,11 @@ class SessionService:
         if stored.state.status != SessionStatus.ACTIVE:
             raise SessionNotActiveError(session_id, stored.state.status)
 
-        turn_runner = self.require_turn_runner()
+        turn_runner = (
+            CatalogRunner()
+            if stored.state.task.public.topic_id in EXERCISES
+            else self.require_turn_runner()
+        )
         student_msg = StudentMessage(
             session_id=session_id,
             message_id=uuid4(),

@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
-import { 
-  Search, 
-  Play, 
-  Clock, 
-  Plus 
+import {
+  Search,
+  Play,
+  Clock,
+  Plus
 } from 'lucide-react';
-import { TaskItem, TabType } from '../types';
+import { TaskItem } from '../types';
 import { tasksCatalog } from '../mockData';
 import { MathDisplay } from './MathDisplay';
 
 interface LibraryViewProps {
-  onSelectTab: (tab: TabType) => void;
+  onSelectTask: (task: TaskItem) => void;
   onOpenNewSession: () => void;
 }
 
-export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTab, onOpenNewSession }) => {
+export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNewSession }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | 'cs' | 'math' | 'physics'>('all');
 
@@ -159,7 +159,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTab, onOpenNew
                 </div>
 
                 <button
-                  onClick={() => onSelectTab('session')}
+                  onClick={() => onSelectTask(task)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     task.status === 'completed'
                       ? 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200'

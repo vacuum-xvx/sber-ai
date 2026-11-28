@@ -855,3 +855,36 @@ async def test_openapi_schema_generated_without_db_or_llm() -> None:
     assert "TaskSpec" not in component_schemas
     assert "HiddenCase" not in component_schemas
     assert "SessionState" not in component_schemas
+
+
+@pytest.mark.anyio
+async def test_catalog_topics_keep_separate_sessions(test_settings: Settings) -> None:
+    app = create_app(settings=test_settings, domain=MockTestDomain(), turn_runner=MockTestTurnRunner())
+    async with _open_client(app) as client:
+        async def create(topic_id):
+            response = await client.post("/api/sessions", json={"topic_id": topic_id})
+            assert response.status_code == 201
+            return response.json()
+
+        limits = await create("task-limit")
+        lists = await create("task-linked-list")
+        assert limits["task"]["topic_id"] == "task-limit"
+        assert lists["task"]["topic_id"] == "task-linked-list"
+        assert lists["task"]["statement"] != limits["task"]["statement"]
+        assert lists["session_id"] != limits["session_id"]
+
+        session_url = f"/api/sessions/{limits['session_id']}"
+        for answer, expected in (("6", 1), ("8", 2)):
+            response = await client.post(
+                f"{session_url}/messages",
+                json={"message": answer, "client_message_id": str(uuid4())},
+            )
+            assert response.status_code == 200
+            assert response.json()["progress"] == {"completed": expected, "total": 2}
+
+        restored = await client.get(session_url)
+        assert restored.json()["status"] == "completed"
+        unchanged = await client.get(f"/api/sessions/{lists['session_id']}")
+        assert unchanged.json()["revision"] == 0
+        invalid = await client.post("/api/sessions", json={"topic_id": "unknown"})
+        assert invalid.status_code == 422

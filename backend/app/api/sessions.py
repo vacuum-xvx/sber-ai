@@ -50,7 +50,11 @@ async def create_session(
     payload: Annotated[CreateSessionRequest | None, Body()] = None,
 ) -> SessionResponse:
     seed = payload.seed if payload is not None else None
-    result, etag = await service.create_session(seed=seed, owner_id=user.user_id if user else None)
+    result, etag = await service.create_session(
+        seed=seed,
+        owner_id=user.user_id if user else None,
+        topic_id=payload.topic_id if payload else None,
+    )
     response.headers["ETag"] = etag
     return result
 

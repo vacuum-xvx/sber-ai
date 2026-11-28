@@ -16,6 +16,7 @@ class HealthResponse(ContractModel):
 
 
 class CreateSessionRequest(ContractModel):
+    topic_id: str | None = None
     seed: int | None = None
 
 
@@ -33,7 +34,7 @@ class PublicConcept(ContractModel):
 
 class Progress(ContractModel):
     completed: int = Field(ge=0, le=7)
-    total: Literal[7] = 7
+    total: Literal[2, 7] = 7
 
 
 class ProgressResponse(ContractModel):
