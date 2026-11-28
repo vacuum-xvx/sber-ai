@@ -4,6 +4,7 @@ from . import ContractModel
 
 
 class PublicTaskSpec(ContractModel):
+    topic_id: str | None = None
     task_id: UUID
     statement: str
     array: list[int]

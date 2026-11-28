@@ -15,6 +15,7 @@ services:
       retries: 20
   backend:
     build: ./backend
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     ports:
       - "8000:8000"
     environment:
@@ -26,15 +27,27 @@ services:
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-}
       GIGACHAT_MODEL: ${GIGACHAT_MODEL:-}
       GIGACHAT_BASE_URL: ${GIGACHAT_BASE_URL:-}
+      GIGACHAT_CA_FILE: ${GIGACHAT_CA_FILE:-}
       GIGACHAT_TIMEOUT_SECONDS: ${GIGACHAT_TIMEOUT_SECONDS:-10}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-false}
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-http://localhost:8000}
+      AUTH_SUCCESS_URL: ${AUTH_SUCCESS_URL:-http://localhost:3000/}
+      TELEGRAM_CLIENT_ID: ${TELEGRAM_CLIENT_ID:-}
+      TELEGRAM_CLIENT_SECRET: ${TELEGRAM_CLIENT_SECRET:-}
+      SBER_ID_ENVIRONMENT: ${SBER_ID_ENVIRONMENT:-sandbox}
+      SBER_ID_CLIENT_ID: ${SBER_ID_CLIENT_ID:-}
+      SBER_ID_CLIENT_SECRET: ${SBER_ID_CLIENT_SECRET:-}
+      SBER_ID_ISSUER: ${SBER_ID_ISSUER:-id.sber.ru}
+      SBER_ID_CERT_FILE: ${SBER_ID_CERT_FILE:-}
+      SBER_ID_KEY_FILE: ${SBER_ID_KEY_FILE:-}
+      SBER_ID_CA_FILE: ${SBER_ID_CA_FILE:-}
     depends_on:
       postgres:
         condition: service_healthy
   frontend:
     build:
-      context: ./frontend
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      context: .
+      dockerfile: Dockerfile.ui
     ports:
       - "3000:3000"
     depends_on:

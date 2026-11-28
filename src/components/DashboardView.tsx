@@ -41,7 +41,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => onSelectTab('session')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-semibold text-sm transition-all shadow-lg shadow-[#21A038]/30 ring-2 ring-white border border-[#1b852e] active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-medium text-sm transition-all shadow-sm active:scale-95 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Продолжить «Бинарный поиск»</span>
@@ -143,7 +143,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-2 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <SolarIcon name="stars-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
+              <SolarIcon name="lightbulb-bolt-bold" className="w-4 h-4 text-[#21A038]" />
               <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
                 Рекомендации от GigaChat Тьютора
               </h3>

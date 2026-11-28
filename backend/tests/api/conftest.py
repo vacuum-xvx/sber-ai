@@ -202,7 +202,8 @@ async def test_settings(postgres_test_url: str) -> AsyncIterator[Settings]:
         async with engine.begin() as conn:
             await conn.execute(
                 text(
-                    "TRUNCATE TABLE idempotency_receipts, messages, sessions "
+                    "TRUNCATE TABLE idempotency_receipts, messages, sessions, "
+                    "login_attempts, login_sessions, users "
                     "RESTART IDENTITY CASCADE"
                 )
             )

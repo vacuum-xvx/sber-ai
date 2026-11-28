@@ -50,7 +50,7 @@ Frontend — http://localhost:3000. Backend — http://localhost:8000. Liveness 
 | --- | --- |
 | Приложение | APP_ENV, BACKEND_CORS_ORIGINS (через запятую) |
 | PostgreSQL | POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, DATABASE_URL |
-| AI | LLM_PROVIDER, GIGACHAT_CREDENTIALS, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_BASE_URL, GIGACHAT_TIMEOUT_SECONDS |
+| AI | LLM_PROVIDER, GIGACHAT_CREDENTIALS, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_BASE_URL, GIGACHAT_CA_FILE, GIGACHAT_TIMEOUT_SECONDS |
 | Frontend | NEXT_PUBLIC_API_URL — публичный URL backend, фиксируется при сборке frontend |
 
 .env.example содержит локальные значения. При смене параметров PostgreSQL обнови DATABASE_URL. Для запуска backend на хосте используй хост и порт своей базы. Параметры GigaChat зарезервированы для Sprint 1, bootstrap запускается с пустыми credentials.
@@ -62,6 +62,32 @@ Frontend — http://localhost:3000. Backend — http://localhost:8000. Liveness 
     uv run --locked uvicorn app.main:app --reload --port 8000
 
 Точные версии — в backend/uv.lock. Для применения миграций внутри запущенного Compose используй make migrate. Ревизии прикладной схемы добавляются в Sprint 1.
+
+### Вход через Сбер ID и Telegram
+
+1. Укажи в `.env` публичный origin бэкенда в `AUTH_PUBLIC_URL`, адрес приложения после входа в `AUTH_SUCCESS_URL` и origin фронтенда в `BACKEND_CORS_ORIGINS`. Используй HTTPS и размещай API и фронтенд на одном сайте. Для локальной разработки доступен HTTP на loopback.
+2. В BotFather открой настройки Login Widget бота, зарегистрируй callback `<AUTH_PUBLIC_URL>/api/auth/telegram/callback` и заполни `TELEGRAM_CLIENT_ID` и `TELEGRAM_CLIENT_SECRET`. Для этого клиента нужен алгоритм RS256. [Telegram Login](https://core.telegram.org/bots/telegram-login)
+3. На портале Сбер ID зарегистрируй callback `<AUTH_PUBLIC_URL>/api/auth/sber/callback`. Заполни `SBER_ID_CLIENT_ID`, `SBER_ID_CLIENT_SECRET` и укажи контур `SBER_ID_ENVIRONMENT` (`sandbox` или `production`). Если контур возвращает другой `iss`, задай точное значение через `SBER_ID_ISSUER`. Укажи пути к PEM-файлам через `SBER_ID_CERT_FILE` и `SBER_ID_KEY_FILE`, при необходимости добавь CA через `SBER_ID_CA_FILE`. [Подключение Сбер ID](https://developers.sber.ru/docs/ru/sberid/service/overview)
+4. Примени `make migrate` внутри запущенного Compose или `uv run --locked alembic upgrade head` из `backend` при запуске на хосте. Установи `AUTH_REQUIRED=true` и перезапусти бэкенд, когда вход настроен. По умолчанию режим гостевой. При включённой защите старые гостевые учебные сессии остаются в БД и недоступны через API.
+
+Для Сбер ID в Docker задай пути внутри контейнера и подключи каталог с сертификатами в локальном Compose override. Пользователю контейнера `10001` нужен доступ на чтение ключа и сертификата.
+
+```yaml
+services:
+  backend:
+    volumes:
+      - ./secrets/sber-id:/run/secrets/sber-id:ro
+```
+
+При настройке обратного прокси исключи query string callback-маршрутов из access log. Контракт входа и учебных маршрутов описан в [docs/contracts.md](docs/contracts.md).
+
+### Свои курсы и разборы тем
+
+Примени миграции и настрой хотя бы один провайдер входа. Если интерфейс проксирует `/api/`, используй его публичный origin в `AUTH_PUBLIC_URL`, чтобы cookie входа были доступны интерфейсу. Курсы и разборы требуют входа даже при открытом гостевом доступе к библиотеке задач.
+
+Для генерации включи `LLM_PROVIDER=gigachat` и передай `GIGACHAT_CREDENTIALS`. По умолчанию GigaChat-2 обрабатывает текст и документы, а GigaChat-2-Max обрабатывает изображения. Если переопределяешь `GIGACHAT_MODEL`, выбери модель с поддержкой изображений. Укажи путь к доверенному PEM в `GIGACHAT_CA_FILE`, если сертификата нет в системном хранилище. В Compose подключи PEM в backend через том только для чтения и укажи путь внутри контейнера. [Сертификаты для GigaChat](https://developers.sber.ru/docs/ru/gigachat/certificates)
+
+Для работы с интерфейсом предметов на хосте запусти `npm ci` и `npm run dev` из корня. Vite перенаправляет `/api/` на `BACKEND_URL` или `http://localhost:8000`.
 
 ## Frontend Development
 

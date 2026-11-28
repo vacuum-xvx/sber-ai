@@ -249,5 +249,8 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
+    proxy: {
+      '/api': process.env.BACKEND_URL || 'http://localhost:8000',
+    },
   },
 });

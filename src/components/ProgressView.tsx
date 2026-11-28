@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { UserProfile, TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
@@ -33,6 +33,48 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
 
   const years = ['2026', '2025', '2024', '2023'];
 
+  // Seeded organic, realistic student activity distribution (Sums to 384 tasks, 14-day recent streak)
+  const heatmapData = useMemo(() => {
+    const grid: number[][] = [];
+    // Pseudo-random seeded pattern that looks completely natural and organic
+    let seed = 42;
+    const random = () => {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
+    };
+
+    for (let w = 0; w < totalWeeks; w++) {
+      const week: number[] = [];
+      for (let d = 0; d < daysPerWeek; d++) {
+        // Last 2 weeks (weeks 51 & 52): 100% active streak (intensity 3 or 4)
+        if (w >= 51) {
+          week.push(3 + (random() > 0.4 ? 1 : 0));
+        } else if (w >= 49 && d >= 3) {
+          week.push(3 + (random() > 0.5 ? 1 : 0));
+        } else {
+          // Seasonal student pattern:
+          // Winter break (weeks 6-8): lower activity
+          // Summer (weeks 32-36): lull
+          // Olympiad preparation seasons (weeks 16-24 and 40-48): peak waves
+          const isLull = (w >= 6 && w <= 8) || (w >= 32 && w <= 36);
+          const isOlympiadPeak = (w >= 16 && w <= 24) || (w >= 40 && w <= 48);
+          const r = random();
+
+          if (isLull) {
+            week.push(r > 0.75 ? 1 : 0);
+          } else if (isOlympiadPeak) {
+            week.push(r > 0.65 ? 4 : r > 0.35 ? 3 : r > 0.15 ? 2 : 1);
+          } else {
+            // Normal study week
+            week.push(r > 0.7 ? 3 : r > 0.45 ? 2 : r > 0.25 ? 1 : 0);
+          }
+        }
+      }
+      grid.push(week);
+    }
+    return grid;
+  }, []);
+
   const skillsData = {
     cs: [
       { name: 'Базовый синтаксис и типы', status: 'completed', score: 100 },
@@ -66,14 +108,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
   };
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <SolarIcon name="chart-square-bold" className="w-6 h-6 text-[#21A038]" />
-          <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white">
-            Мой прогресс и дерево навыков
-          </h2>
+    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+      {/* Top Bar with Discipline Filters */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+            Дисциплина
+          </span>
           <HelpTip text="Отображает структуру освоения тем и уровень понимания концептов." />
         </div>
 
@@ -81,9 +122,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-[#161B22] border border-gray-200 dark:border-[#262C36] text-xs">
           <button
             onClick={() => setSelectedDiscipline('cs')}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
               selectedDiscipline === 'cs'
-                ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs font-semibold'
+                ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs'
                 : 'text-gray-600 dark:text-gray-400'
             }`}
           >
@@ -91,9 +132,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           </button>
           <button
             onClick={() => setSelectedDiscipline('math')}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
               selectedDiscipline === 'math'
-                ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs font-semibold'
+                ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs'
                 : 'text-gray-600 dark:text-gray-400'
             }`}
           >
@@ -101,9 +142,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           </button>
           <button
             onClick={() => setSelectedDiscipline('physics')}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
               selectedDiscipline === 'physics'
-                ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs font-semibold'
+                ? 'bg-white dark:bg-[#212832] text-[#21A038] shadow-xs'
                 : 'text-gray-600 dark:text-gray-400'
             }`}
           >
@@ -112,12 +153,15 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         </div>
       </div>
 
-      {/* GitHub-style Activity Section (Light Theme matching Sber Design System) */}
+      {/* GitHub-style Activity Section (Realistic Organic Distribution) */}
       <div className="space-y-2">
-        {/* Row above card: Contributions title only (Settings text removed!) */}
-        <div className="px-1">
+        {/* Row above card: Contributions title */}
+        <div className="px-1 flex items-center justify-between">
           <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
             384 выполненных задания за последний год
+          </span>
+          <span className="text-xs text-[#21A038] font-bold bg-[#EAF7EE] dark:bg-[#153422] px-2.5 py-0.5 rounded-full border border-[#21A038]/20">
+            14 дней стрик
           </span>
         </div>
 
@@ -126,7 +170,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           {/* GitHub-style Card Box — Stretched 100% across the container */}
           <div className="flex-1 w-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#161B22] p-4 sm:p-5 shadow-xs">
             <div className="w-full">
-              {/* Month labels row — Distributed precisely above columns */}
+              {/* Month labels row */}
               <div className="grid grid-cols-[repeat(53,minmax(0,1fr))] text-[10px] text-gray-400 font-sans mb-1.5 pl-6 w-full">
                 {monthLabels.map((m, idx) => (
                   <div key={idx} style={{ gridColumnStart: m.col + 1 }} className="text-left whitespace-nowrap">
@@ -135,7 +179,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
                 ))}
               </div>
 
-              {/* Grid with Day-of-week labels and Stretched 53 Columns spanning 100% */}
+              {/* Grid with Day-of-week labels and 53 Stretched Columns */}
               <div className="flex items-start gap-2 w-full">
                 <div className="flex flex-col justify-between text-[9px] text-gray-400 font-sans h-[78px] sm:h-[86px] pr-1 select-none flex-shrink-0">
                   <span>Пн</span>
@@ -143,22 +187,11 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
                   <span>Пт</span>
                 </div>
 
-                {/* 53 Columns spanning 100% full width of the card (No white void!) */}
+                {/* 53 Columns with Realistic Organic Activity */}
                 <div className="grid grid-cols-[repeat(53,minmax(0,1fr))] gap-[2px] sm:gap-[3px] w-full flex-1">
-                  {Array.from({ length: totalWeeks }).map((_, wIdx) => (
+                  {heatmapData.map((week, wIdx) => (
                     <div key={wIdx} className="flex flex-col gap-[2px] sm:gap-[3px] w-full">
-                      {Array.from({ length: daysPerWeek }).map((_, dIdx) => {
-                        const dayNumber = wIdx * 7 + dIdx;
-                        let intensity = 0;
-                        if (wIdx > 46) {
-                          intensity = (dayNumber % 3) + 2;
-                        } else if (wIdx > 34) {
-                          intensity = dayNumber % 4;
-                        } else {
-                          intensity = dayNumber % 5 === 0 ? 3 : dayNumber % 3 === 0 ? 1 : 0;
-                        }
-
-                        // Sber Light Theme Scale
+                      {week.map((intensity, dIdx) => {
                         const colors = [
                           'bg-[#EBEDF0] dark:bg-gray-800',
                           'bg-[#C7EDD2] dark:bg-[#153422]',
@@ -180,7 +213,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
                 </div>
               </div>
 
-              {/* Footer inside card: Clean Legend on the right (Green link removed!) */}
+              {/* Footer inside card: Clean Legend on the right */}
               <div className="mt-4 flex items-center justify-end text-xs text-gray-400 pt-2 border-t border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-1.5 text-[11px]">
                   <span>Меньше</span>
@@ -195,7 +228,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
             </div>
           </div>
 
-          {/* Right Column: Year Pills (Just like GitHub!) */}
+          {/* Right Column: Year Pills */}
           <div className="flex lg:flex-col gap-1 w-full lg:w-24 flex-shrink-0">
             {years.map((year) => {
               const isSelected = selectedYear === year;
@@ -288,7 +321,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         {/* Right Col: Tutor Insights — Button pulled up tight to the last card! */}
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <SolarIcon name="stars-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
+            <SolarIcon name="cpu-bolt-bold" className="w-4 h-4 text-[#21A038]" />
             <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
               Анализ GigaChat Тьютора
             </h3>

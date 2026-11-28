@@ -1,12 +1,40 @@
-import React, { useState } from 'react';
-import { X, Sparkles, Upload, Code2, Atom, ChevronRight } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { X, Code2, Check, Search, ArrowRight } from 'lucide-react';
 import { TabType } from '../types';
+import { SolarIcon } from './SolarIcon';
+
+export interface StartSessionOptions {
+  seed?: number;
+  topicNote?: string;
+}
 
 interface NewSessionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onStartSession: (tab: TabType) => void;
+  onStartSession: (tab: TabType, options?: StartSessionOptions) => void;
 }
+
+const allKnowledgeTopics = [
+  { title: 'Бинарный поиск (Binary Search)', discipline: 'cs' },
+  { title: 'Быстрая сортировка (QuickSort)', discipline: 'cs' },
+  { title: 'Сортировка слиянием (MergeSort)', discipline: 'cs' },
+  { title: 'Связные списки и указатели', discipline: 'cs' },
+  { title: 'Двоичные деревья поиска (BST)', discipline: 'cs' },
+  { title: 'Дерево отрезков (Segment Tree)', discipline: 'cs' },
+  { title: 'Обход графа в глубину (DFS)', discipline: 'cs' },
+  { title: 'Поиск кратчайшего пути (Дейкстра)', discipline: 'cs' },
+  { title: 'Динамическое программирование', discipline: 'cs' },
+  { title: 'Предел функции и правило Лопиталя', discipline: 'math' },
+  { title: 'Геометрический смысл производной', discipline: 'math' },
+  { title: 'Интегрирование по частям', discipline: 'math' },
+  { title: 'Теорема Виета и квадратные уравнения', discipline: 'math' },
+  { title: 'Матрицы и метод Гаусса', discipline: 'math' },
+  { title: 'Второй закон Ньютона (F = m · a)', discipline: 'physics' },
+  { title: 'Закон сохранения импульса', discipline: 'physics' },
+  { title: 'Закон всемирного тяготения', discipline: 'physics' },
+  { title: 'Сила упругости и закон Гука', discipline: 'physics' },
+  { title: 'Колебательный контур и маятник', discipline: 'physics' },
+];
 
 export const NewSessionModal: React.FC<NewSessionModalProps> = ({
   isOpen,
@@ -15,193 +43,235 @@ export const NewSessionModal: React.FC<NewSessionModalProps> = ({
 }) => {
   const [selectedDiscipline, setSelectedDiscipline] = useState<'cs' | 'math' | 'physics'>('cs');
   const [topic, setTopic] = useState('');
-  const [tutorStyle, setTutorStyle] = useState<'socratic' | 'theory' | 'verify'>('socratic');
+  const [seedInput, setSeedInput] = useState('');
+  const [tutorStyle, setTutorStyle] = useState<'socratic' | 'theory'>('socratic');
+
+  // Dynamic suggestions: ONLY when user enters text!
+  const suggestions = useMemo(() => {
+    const query = topic.trim().toLowerCase();
+    if (!query) return [];
+    return allKnowledgeTopics
+      .filter(
+        (item) =>
+          item.discipline === selectedDiscipline &&
+          item.title.toLowerCase().includes(query)
+      )
+      .slice(0, 4);
+  }, [topic, selectedDiscipline]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onStartSession('session');
+    const seed = Number(seedInput);
+    onStartSession('session', {
+      seed: seedInput.trim() && Number.isSafeInteger(seed) ? seed : undefined,
+    });
+    setSeedInput('');
     onClose();
   };
 
-  const quickTopics = [
-    'Бинарный поиск',
-    'Быстрая сортировка',
-    'Второй закон Ньютона',
-    'Предел функции',
-    'Дерево отрезков',
-  ];
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] rounded-3xl w-full max-w-lg p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+      {/* Spacious Modal Container (max-w-2xl, generous padding) */}
+      <div className="bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] rounded-3xl w-full max-w-2xl p-6 sm:p-8 shadow-2xl relative select-none max-h-[92vh] overflow-y-auto">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-1.5 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          className="absolute top-6 right-6 p-2 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          title="Закрыть"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-9 h-9 rounded-xl bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center">
-            <Sparkles className="w-5 h-5" />
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center shadow-xs">
+            <SolarIcon name="pen-new-square-bold" className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-display font-bold text-lg text-gray-900 dark:text-white">
+            <h3 className="font-display font-bold text-xl text-gray-900 dark:text-white">
               Новое занятие с ИИ-тьютором
             </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Выбери предмет и тему или загрузи фото задачи
-            </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-6">
           {/* Discipline Selection */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-2">
               Предмет
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-3">
               <button
                 type="button"
-                onClick={() => setSelectedDiscipline('cs')}
-                className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                onClick={() => {
+                  setSelectedDiscipline('cs');
+                  setTopic('');
+                }}
+                className={`py-3 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   selectedDiscipline === 'cs'
-                    ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038]'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50'
+                    ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038] ring-2 ring-[#21A038]/20 shadow-xs'
+                    : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                 }`}
               >
-                <Code2 className="w-3.5 h-3.5" />
+                <Code2 className="w-4 h-4 text-[#21A038]" />
                 <span>Информатика</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setSelectedDiscipline('math')}
-                className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                onClick={() => {
+                  setSelectedDiscipline('math');
+                  setTopic('');
+                }}
+                className={`py-3 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   selectedDiscipline === 'math'
-                    ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-500 text-purple-600'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50'
+                    ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038] ring-2 ring-[#21A038]/20 shadow-xs'
+                    : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                 }`}
               >
-                <span className="font-mono text-sm">Σ</span>
+                <span className="font-mono text-base font-bold text-[#21A038]">Σ</span>
                 <span>Математика</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setSelectedDiscipline('physics')}
-                className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                onClick={() => {
+                  setSelectedDiscipline('physics');
+                  setTopic('');
+                }}
+                className={`py-3 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   selectedDiscipline === 'physics'
-                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-600'
-                    : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50'
+                    ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038] text-[#21A038] ring-2 ring-[#21A038]/20 shadow-xs'
+                    : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                 }`}
               >
-                <Atom className="w-3.5 h-3.5" />
+                <SolarIcon name="atom-bold" className="w-4 h-4 text-[#21A038]" />
                 <span>Физика</span>
               </button>
             </div>
           </div>
 
-          {/* Topic Input */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              Тема или условие
+          {/* Topic Input with Dynamic Autocomplete Suggestions (NO static clutter!) */}
+          <div className="relative">
+            <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-2">
+              Тема или условие задачи
             </label>
-            <input
-              type="text"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="Например: Бинарный поиск или Теорема Виета..."
-              className="w-full bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2.5 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#21A038]/30 focus:border-[#21A038]"
-            />
-
-            {/* Quick tags */}
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {quickTopics.map((item, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setTopic(item)}
-                  className="text-[11px] px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 hover:bg-[#EAF7EE] hover:text-[#21A038] text-gray-600 dark:text-gray-400 transition-colors cursor-pointer"
-                >
-                  {item}
-                </button>
-              ))}
+            <div className="relative">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Начни вводить тему (например: бинарный, ньютон, предел)..."
+                className="w-full bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl pl-10 pr-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#21A038]/30 focus:border-[#21A038]"
+              />
             </div>
+
+            {/* Dynamic Suggestions List: Shows ONLY when typing! */}
+            {suggestions.length > 0 && (
+              <div className="mt-2 p-1.5 rounded-xl bg-white dark:bg-[#1A202A] border border-gray-200 dark:border-gray-700 shadow-lg space-y-1 animate-in fade-in slide-in-from-top-1 duration-150">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-2 py-1 block">
+                  Подходящие темы:
+                </span>
+                {suggestions.map((item, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setTopic(item.title)}
+                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EAF7EE] dark:hover:bg-[#153422] text-xs text-gray-800 dark:text-gray-200 hover:text-[#12461D] dark:hover:text-[#8FE0A5] transition-colors flex items-center justify-between cursor-pointer group"
+                  >
+                    <span>{item.title}</span>
+                    <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#21A038] transition-opacity" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Tutor Style Selection */}
+          {/* Tutor Style Selection — Spacious Cards with Top-Right Checkmark */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-2">
               Стиль работы тьютора
             </label>
-            <div className="grid grid-cols-1 gap-2 text-xs">
-              <label
-                className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-colors ${
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() => setTutorStyle('socratic')}
+                className={`relative p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                   tutorStyle === 'socratic'
-                    ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038]'
-                    : 'border-gray-200 dark:border-gray-700'
+                    ? 'bg-[#EAF7EE]/60 dark:bg-[#183124] border-[#21A038] ring-2 ring-[#21A038]/25 shadow-xs'
+                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-[#161B22] hover:border-gray-300'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="tutorStyle"
-                    checked={tutorStyle === 'socratic'}
-                    onChange={() => setTutorStyle('socratic')}
-                    className="accent-[#21A038]"
-                  />
-                  <div>
-                    <span className="font-semibold block text-gray-900 dark:text-white">
-                      Сократический диалог (Рекомендуется)
-                    </span>
-                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Тьютор задает наводящие вопросы и помогает дойти до мысли самому
-                    </span>
+                {tutorStyle === 'socratic' && (
+                  <div className="absolute top-3.5 right-3.5 w-5 h-5 rounded-full bg-[#21A038] text-white flex items-center justify-center shadow-xs">
+                    <Check className="w-3 h-3 stroke-[3]" />
                   </div>
+                )}
+                <div>
+                  <div className="p-2 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038] w-fit mb-2.5">
+                    <SolarIcon name="compass-bold" className="w-4 h-4" />
+                  </div>
+                  <div className="font-semibold text-xs text-gray-900 dark:text-white pr-6">
+                    Сократический диалог (Рекомендуется)
+                  </div>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                    Тьютор задает наводящие вопросы и помогает дойти до мысли самому
+                  </p>
                 </div>
-              </label>
+              </button>
 
-              <label
-                className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-colors ${
+              <button
+                type="button"
+                onClick={() => setTutorStyle('theory')}
+                className={`relative p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                   tutorStyle === 'theory'
-                    ? 'bg-[#EAF7EE] dark:bg-[#183124] border-[#21A038]'
-                    : 'border-gray-200 dark:border-gray-700'
+                    ? 'bg-[#EAF7EE]/60 dark:bg-[#183124] border-[#21A038] ring-2 ring-[#21A038]/25 shadow-xs'
+                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-[#161B22] hover:border-gray-300'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="tutorStyle"
-                    checked={tutorStyle === 'theory'}
-                    onChange={() => setTutorStyle('theory')}
-                    className="accent-[#21A038]"
-                  />
-                  <div>
-                    <span className="font-semibold block text-gray-900 dark:text-white">
-                      Разбор теории с нуля
-                    </span>
-                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Подробные визуальные карточки, формулы и базовые примеры
-                    </span>
+                {tutorStyle === 'theory' && (
+                  <div className="absolute top-3.5 right-3.5 w-5 h-5 rounded-full bg-[#21A038] text-white flex items-center justify-center shadow-xs">
+                    <Check className="w-3 h-3 stroke-[3]" />
                   </div>
+                )}
+                <div>
+                  <div className="p-2 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038] w-fit mb-2.5">
+                    <SolarIcon name="book-bookmark-bold" className="w-4 h-4" />
+                  </div>
+                  <div className="font-semibold text-xs text-gray-900 dark:text-white pr-6">
+                    Разбор теории с нуля
+                  </div>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                    Подробные визуальные карточки, формулы и базовые примеры
+                  </p>
                 </div>
-              </label>
+              </button>
             </div>
           </div>
 
+          <label className="block text-xs text-gray-700 dark:text-gray-300">
+            Seed для бинарного поиска (необязательно)
+            <input
+              type="number"
+              step="1"
+              value={seedInput}
+              onChange={(event) => setSeedInput(event.target.value)}
+              className="mt-1 block w-full rounded-xl border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700"
+            />
+          </label>
+
           {/* Submit Button */}
-          <button
-            type="submit"
-            className="w-full py-3 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-semibold text-sm transition-all shadow-md active:scale-98 cursor-pointer mt-2"
-          >
-            Начать занятие
-          </button>
+          <div className="pt-2">
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-semibold text-sm transition-all shadow-md active:scale-[0.99] cursor-pointer"
+            >
+              Начать занятие
+            </button>
+          </div>
         </form>
       </div>
     </div>
