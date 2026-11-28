@@ -1,7 +1,7 @@
 import { libraryViewNavigationKey, personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { catalogSessionStorageKey, defaultCourses } from '../courseCatalog';
 import { courseTopics, expandCourseTask } from '../courseTopics';
-import { CourseProgram } from './CourseProgram';
+import { CourseProgram, type TopicProgressStatus } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
@@ -49,6 +49,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     'task-binary-search': true,
   });
   const [liveProgress, setLiveProgress] = useState<Record<string, { steps: number; totalSteps: number; percent: number }>>({});
+  const [topicStatusesById, setTopicStatusesById] = useState<Record<string, TopicProgressStatus>>({});
   const [personalDialogues, setPersonalDialogues] = useState<Partial<Record<Subject, TopicSummary[]>>>({});
   const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? (subjectFilter === 'math' || subjectFilter === 'physics' || subjectFilter === 'cs' ? subjectFilter : savedView?.subject) ?? 'math');
 
@@ -57,7 +58,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     for (const course of defaultCourses) {
       const topicIds = [course.id, ...(courseTopics[course.id] ?? []).map(({ id }) => id)];
       void Promise.all(topicIds.map(async (topicId) => {
-        const empty = { steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2 };
+        const empty = { topicId, steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2, completed: false };
         const sessionId = localStorage.getItem(catalogSessionStorageKey(topicId));
         if (!sessionId) return empty;
         try {
@@ -66,14 +67,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             ? data.task.topic_id == null : data.task.topic_id === topicId;
           if (!belongsToTopic) return empty;
           const totalSteps = data.progress.total;
-          const steps = data.status === 'completed' ? totalSteps : data.progress.completed;
-          return { steps: Math.min(totalSteps, Math.max(0, steps)), totalSteps };
+          const completed = data.status === 'completed';
+          const steps = completed ? totalSteps : data.progress.completed;
+          return { topicId, steps: Math.min(totalSteps, Math.max(0, steps)), totalSteps, completed };
         } catch (cause) {
           if (cause instanceof ApiError && cause.status === 404) return empty;
           return empty;
         }
       })).then((items) => {
         if (controller.signal.aborted) return;
+        const nextStatuses: Record<string, TopicProgressStatus> = {};
+        for (const item of items) {
+          nextStatuses[item.topicId] = item.completed
+            ? { status: 'completed' }
+            : item.steps > 0
+            ? { status: 'in_progress', label: `${item.steps}/${item.totalSteps}` }
+            : { status: 'not_started' };
+        }
+        setTopicStatusesById((prev) => ({ ...prev, ...nextStatuses }));
         const total = items.reduce((sum, item) => ({
           steps: sum.steps + item.steps,
           totalSteps: sum.totalSteps + item.totalSteps,
@@ -155,6 +166,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <CourseProgram
           title={openCourse.title}
           topics={courseTasks.map((task) => task.title)}
+          topicStatuses={courseTasks.map((task) => topicStatusesById[task.id] ?? { status: 'not_started' })}
           onBack={onBackToCatalog}
           onTopic={(index) => onSelectTask ? onSelectTask(courseTasks[index]) : onSelectTab('session')}
         />
