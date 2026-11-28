@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
 import {
-  Bookmark,
   Search,
-  Filter,
   Play,
-  CheckCircle2,
   Clock,
-  Sparkles,
   Plus
 } from 'lucide-react';
 import { TaskItem } from '../types';
 import { tasksCatalog } from '../mockData';
+import { MathDisplay } from './MathDisplay';
 
 interface LibraryViewProps {
   onSelectTask: (task: TaskItem) => void;
@@ -20,7 +17,6 @@ interface LibraryViewProps {
 export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNewSession }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | 'cs' | 'math' | 'physics'>('all');
-  const [complexityFilter, setComplexityFilter] = useState<'all' | 'Базовый' | 'Средний' | 'Олимпиадный'>('all');
 
   const filteredTasks = tasksCatalog.filter((task) => {
     const matchesSearch =
@@ -28,45 +24,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNe
       task.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
 
     const matchesDiscipline = disciplineFilter === 'all' || task.discipline === disciplineFilter;
-    const matchesComplexity = complexityFilter === 'all' || task.complexity === complexityFilter;
-
-    return matchesSearch && matchesDiscipline && matchesComplexity;
+    return matchesSearch && matchesDiscipline;
   });
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Bookmark className="w-6 h-6 text-[#21A038]" />
-            <span>Библиотека задач и тем</span>
-          </h2>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Коллекция интерактивных занятий с сократическим тьютором GigaChat
-          </p>
-        </div>
-
-        <button
-          onClick={onOpenNewSession}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white text-xs font-semibold shadow-xs cursor-pointer active:scale-95 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Своя задача</span>
-        </button>
-      </div>
-
-      {/* Search & Filters Bar */}
+    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+      {/* Search & Filters Bar with Action Button (No duplicate title above!) */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex flex-col md:flex-row items-center gap-3">
         {/* Search Input */}
         <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Поиск по теме, формуле или тегу (например, O(log N), Ньютон, Массивы)..."
-            className="w-full bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl pl-9 pr-4 py-2 text-xs text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#21A038]/30 focus:border-[#21A038]"
+            placeholder="Поиск по теме, формуле или тегу (например: O(log N), Ньютон, Массивы)..."
+            className="w-full bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl pl-10 pr-4 py-2.5 text-xs text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#21A038]/30 focus:border-[#21A038]"
           />
         </div>
 
@@ -81,9 +54,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNe
             <button
               key={item.id}
               onClick={() => setDisciplineFilter(item.id as any)}
-              className={`px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 disciplineFilter === item.id
-                  ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
+                  ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038]'
                   : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
             >
@@ -91,9 +64,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNe
             </button>
           ))}
         </div>
+
+        {/* Action Button: Своя задача */}
+        <button
+          onClick={onOpenNewSession}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white text-xs font-semibold shadow-xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Своя задача</span>
+        </button>
       </div>
 
-      {/* Task Cards Grid */}
+      {/* Clean Task Cards Grid (De-cluttered, NO '#' on tags, NO background on level) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredTasks.map((task) => {
           const isBinarySearch = task.id === 'task-binary-search';
@@ -108,27 +90,28 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNe
               }`}
             >
               <div>
-                {/* Discipline Tag & Complexity */}
-                <div className="flex items-center justify-between gap-2 mb-2">
+                {/* Discipline Tag & Level Text ONLY (NO background on level!) */}
+                <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span
                     className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
                       task.discipline === 'cs'
                         ? 'bg-[#EAF7EE] text-[#21A038]'
                         : task.discipline === 'math'
-                        ? 'bg-purple-50 text-purple-600'
-                        : 'bg-blue-50 text-blue-600'
+                        ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
+                        : 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
                     }`}
                   >
                     {task.disciplineName}
                   </span>
 
+                  {/* Level — Pure colored text without any background pill! */}
                   <span
-                    className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                    className={`text-xs font-semibold ${
                       task.complexity === 'Базовый'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                        ? 'text-emerald-600 dark:text-emerald-400'
                         : task.complexity === 'Средний'
-                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-                        : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-rose-600 dark:text-rose-400'
                     }`}
                   >
                     {task.complexity}
@@ -141,20 +124,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTask, onOpenNe
                 </h3>
 
                 {/* Description */}
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-3">
+                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-3 line-clamp-2">
                   {task.description}
                 </p>
 
-                {/* Tags */}
-                <div className="flex flex-wrap gap-1.5 mb-4">
-                  {task.tags.map((tag, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-100 dark:border-gray-700"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
+                {/* Tags without '#' hashtag — Clean search tags & LaTeX */}
+                <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                  {task.tags.map((tag, idx) => {
+                    // Strip '#' if present
+                    const cleanTag = tag.replace(/^#/, '');
+                    const isMath = cleanTag.includes('\\') || cleanTag.includes('=') || cleanTag.includes('log') || cleanTag.includes('int');
+
+                    return (
+                      <span
+                        key={idx}
+                        className="text-[11px] px-2.5 py-0.5 rounded-md bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-100 dark:border-gray-700 inline-flex items-center font-medium"
+                      >
+                        {isMath ? (
+                          <MathDisplay math={cleanTag} inline={true} />
+                        ) : (
+                          cleanTag
+                        )}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
 

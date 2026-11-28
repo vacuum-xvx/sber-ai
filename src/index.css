@@ -85,29 +85,29 @@
   100% { transform: scale(1.08) rotate(0deg); }
 }
 
-/* Multi-directional particle burst animations (left, top, right) */
-@keyframes burst-left {
-  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
-  35% { opacity: 1; transform: translate(-26px, -14px) scale(1.2) rotate(-22deg); }
-  100% { opacity: 0; transform: translate(-42px, -30px) scale(0.7) rotate(-40deg); }
+/* Multi-directional particle burst animations (perfect 18px radial spacing, zero overlap!) */
+@keyframes burst-far-left {
+  0% { opacity: 0; transform: translate(-27px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(-30px, -10px) scale(1.15) rotate(-20deg); }
+  100% { opacity: 0; transform: translate(-36px, -24px) scale(0.7) rotate(-35deg); }
 }
 
-@keyframes burst-right {
-  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
-  35% { opacity: 1; transform: translate(14px, -14px) scale(1.2) rotate(22deg); }
-  100% { opacity: 0; transform: translate(28px, -30px) scale(0.7) rotate(40deg); }
+@keyframes burst-mid-left {
+  0% { opacity: 0; transform: translate(-9px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(-10px, -22px) scale(1.2) rotate(-6deg); }
+  100% { opacity: 0; transform: translate(-12px, -34px) scale(0.75) rotate(-12deg); }
 }
 
-@keyframes burst-top {
-  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
-  35% { opacity: 1; transform: translate(-50%, -18px) scale(1.3); }
-  100% { opacity: 0; transform: translate(-50%, -38px) scale(0.75); }
+@keyframes burst-mid-right {
+  0% { opacity: 0; transform: translate(9px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(10px, -22px) scale(1.2) rotate(6deg); }
+  100% { opacity: 0; transform: translate(12px, -34px) scale(0.75) rotate(12deg); }
 }
 
-@keyframes burst-top-left {
-  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
-  35% { opacity: 1; transform: translate(-18px, -20px) scale(1.15) rotate(-12deg); }
-  100% { opacity: 0; transform: translate(-28px, -36px) scale(0.7) rotate(-25deg); }
+@keyframes burst-far-right {
+  0% { opacity: 0; transform: translate(27px, 0) scale(0.4); }
+  35% { opacity: 1; transform: translate(30px, -10px) scale(1.15) rotate(20deg); }
+  100% { opacity: 0; transform: translate(36px, -24px) scale(0.7) rotate(35deg); }
 }
 
 .animate-ear-wiggle-pro {
@@ -115,18 +115,18 @@
   animation: ear-wiggle-pro 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.animate-burst-left {
-  animation: burst-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+.animate-burst-far-left {
+  animation: burst-far-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
-.animate-burst-right {
-  animation: burst-right 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+.animate-burst-mid-left {
+  animation: burst-mid-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
-.animate-burst-top {
-  animation: burst-top 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+.animate-burst-mid-right {
+  animation: burst-mid-right 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
-.animate-burst-top-left {
-  animation: burst-top-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+.animate-burst-far-right {
+  animation: burst-far-right 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }

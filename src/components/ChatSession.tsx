@@ -734,11 +734,8 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                         <IfiAvatar size="sm" isHappyTrigger={true} />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 text-xs font-bold text-[#12461D] dark:text-[#8FE0A5]">
-                            <SolarIcon
-                              name="stars-minimalistic-bold"
-                              className="w-3.5 h-3.5 text-[#21A038]"
-                            />
-                            <span>ИФИ радуется твоему самостоятельному выводу!</span>
+                            <SolarIcon name="cup-star-bold" className="w-3.5 h-3.5 text-[#21A038]" />
+                            <span>ИФИ радуется твоему ходу мысли!</span>
                           </div>
                           <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">
                             Шаг рассуждения подтверждён предметным валидатором. Освоено навыков:{' '}
