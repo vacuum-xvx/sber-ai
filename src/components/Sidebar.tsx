@@ -1,19 +1,13 @@
 import React from 'react';
 import {
   Plus,
-  Home,
-  BarChart2,
-  Bookmark,
-  Code2,
-  Atom,
   Play,
-  Settings,
-  MessageSquareCode,
   CheckCircle2,
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
 import { SessionResponse } from '../api';
 import { recentSessions } from '../mockData';
+import { SolarIcon } from './SolarIcon';
 
 interface SidebarProps {
   currentTab: TabType;
@@ -21,9 +15,9 @@ interface SidebarProps {
   onOpenNewSession: () => void;
   onOpenSettings: () => void;
   user: UserProfile;
-  activeTopicId: string;
-  onSelectRecentTask: (taskId: string) => void;
   activeSession?: SessionResponse | null;
+  activeTopicId?: string;
+  onSelectRecentTask: (taskId: string) => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -56,13 +50,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onOpenNewSession}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#21A038] hover:bg-[#1a832d] active:scale-[0.98] text-white font-medium text-sm transition-all shadow-xs hover:shadow-md cursor-pointer mb-5"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#21A038] hover:bg-[#1a832d] active:scale-[0.98] text-white font-semibold text-sm transition-all shadow-xs hover:shadow-md cursor-pointer mb-5"
         >
           <Plus className="w-4 h-4" />
           <span>Новое занятие</span>
         </button>
 
-        {/* Main Navigation */}
+        {/* Main Navigation with Unified Solar Icons */}
         <nav className="space-y-1 mb-5">
           <button
             type="button"
@@ -73,7 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
             }`}
           >
-            <Home className="w-4 h-4 flex-shrink-0" />
+            <SolarIcon name="home-2-bold" className="w-4 h-4 flex-shrink-0" />
             <span>Главная</span>
           </button>
 
@@ -86,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
             }`}
           >
-            <BarChart2 className="w-4 h-4 flex-shrink-0" />
+            <SolarIcon name="chart-square-bold" className="w-4 h-4 flex-shrink-0" />
             <span>Мой прогресс</span>
           </button>
 
@@ -99,11 +93,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
             }`}
           >
-            <Bookmark className="w-4 h-4 flex-shrink-0" />
+            <SolarIcon name="bookmark-bold" className="w-4 h-4 flex-shrink-0" />
             <span>Библиотека задач</span>
           </button>
 
-          {/* AI Interactive Chat Hub */}
+          {/* Socratic Dialogue Session */}
           <button
             type="button"
             onClick={() => onSelectTab('session')}
@@ -113,7 +107,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
             }`}
           >
-            <MessageSquareCode className="w-4 h-4 flex-shrink-0" />
+            <SolarIcon name="chat-round-line-bold" className="w-4 h-4 flex-shrink-0" />
             <span>Диалог с тьютором</span>
           </button>
         </nav>
@@ -133,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
               }`}
             >
-              <span className="font-mono text-base font-bold leading-none w-4 text-center">
+              <span className="font-mono text-base font-bold leading-none w-4 text-center text-[#21A038]">
                 Σ
               </span>
               <span>Математика</span>
@@ -148,7 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
               }`}
             >
-              <Atom className="w-4 h-4 flex-shrink-0" />
+              <SolarIcon name="atom-bold" className="w-4 h-4 flex-shrink-0 text-[#21A038]" />
               <span>Физика</span>
             </button>
 
@@ -161,13 +155,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
               }`}
             >
-              <Code2 className="w-4 h-4 flex-shrink-0" />
+              <SolarIcon name="code-circle-bold" className="w-4 h-4 flex-shrink-0 text-[#21A038]" />
               <span>Информатика</span>
             </button>
           </div>
         </div>
 
-        {/* Последние занятия */}
+        {/* Последние занятия — Highlight last started session in Sber Green! */}
         <div>
           <div className="px-3 mb-2 text-xs font-semibold text-gray-400 dark:text-gray-500 tracking-wide uppercase">
             Последние занятия
@@ -175,7 +169,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="space-y-1">
             {recentSessions.map((item) => {
               const session = item.taskId === activeTopicId ? activeSession : null;
-              // Highlight the last started dialog in green always!
               const isLastStarted = item.taskId === activeTopicId;
               const liveSubtitle = session
                 ? `${session.status === 'completed' ? 'Завершено' : 'Активно'} · ${session.progress.completed}/${session.progress.total}`
@@ -222,10 +215,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* User Profile Footer */}
-      <div className="p-3 border-t border-gray-100 dark:border-[#262C36] bg-gray-50/50 dark:bg-[#161B22]/60">
+      {/* User Profile Footer — Clicking opens dedicated Profile & Settings */}
+      <div 
+        onClick={() => onSelectTab('profile')}
+        className={`p-3 border-t border-gray-100 dark:border-[#262C36] transition-colors cursor-pointer ${
+          currentTab === 'profile'
+            ? 'bg-[#EAF7EE] dark:bg-[#183124]'
+            : 'bg-gray-50/50 dark:bg-[#161B22]/60 hover:bg-gray-100/70 dark:hover:bg-gray-800/60'
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
+            {/* User Initials Circle */}
             <div className="w-9 h-9 rounded-full bg-[#D1F2D9] dark:bg-[#154622] text-[#12461D] dark:text-[#8FE0A5] flex items-center justify-center font-bold text-xs flex-shrink-0 border border-[#21A038]/30">
               {user.initials}
             </div>
@@ -245,11 +246,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
-            onClick={onOpenSettings}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectTab('profile');
+            }}
             className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-            title="Настройки профиля"
+            title="Перейти в настройки профиля"
           >
-            <Settings className="w-4 h-4" />
+            <SolarIcon name="settings-bold" className="w-4 h-4" />
           </button>
         </div>
       </div>
