@@ -191,18 +191,28 @@ def judge(text, concept, task):
             return True
         if len(numbers) >= 2 and re.search(r"(?:границ\w*|индекс\w*|интервал|диапазон|left|right|от\s+-?\d+)", text):
             return (numbers[0], numbers[1]) == (0, last_idx)
-        if re.search(r"(?:от\s+начала\s+до\s+конца|весь\s+массив|от\s+первого\s+до\s+последнего)", text):
+        if re.search(
+            r"(?:0\b.*(?:n\s*-\s*1|len\s*\(.*\)\s*-\s*1|длин\w*\s*-\s*1|последн\w*|конц\w*|конец)|"
+            r"начал\w*.*конец|начал\w*.*конц\w*|перв\w*.*последн\w*|весь\s+массив)",
+            text,
+        ):
             return True
 
     if concept == ConceptId.PIVOT_SELECTION:
         if numbers and (numbers[0] in mids or any(array[m] == numbers[0] for m in mids)):
             return True
-        if re.search(r"(?:середин\w*|средн\w+\s+элемент|центр\w*|пополам|опорн\w+\s+элемент)", text) and not numbers:
+        if re.search(
+            r"(?:середин\w*|средн\w*|центр\w*|пополам|опорн\w*|"
+            r"(?:left|l)\s*\+\s*(?:right|r)|mid\s*=)",
+            text,
+        ):
             return True
         if numbers and re.search(r"(?:середин\w*|средн\w*|центр\w*|опорн\w*|индекс\w*|позици\w*|mid)", text):
             return numbers[0] in mids or (len(numbers) >= 2 and numbers[0] in mids and numbers[1] == array[numbers[0]])
 
     if concept == ConceptId.COMPARISON_LOGIC:
+        if re.search(r"(?:сравн\w*|сопостав\w*)", text) and re.search(r"(?:цел\w*|иском\w*|target|меньше|больше|равн\w*)", text):
+            return True
         for mid in mids:
             value = array[mid]
             if value < target and re.search(r"(?:меньше|<|цель\s+больше|правее|в\s+правой|больше)", text):
@@ -213,6 +223,10 @@ def judge(text, concept, task):
                 return True
 
     if concept == ConceptId.RANGE_UPDATE:
+        if re.search(r"(?:сдви\w*|суз\w*|сужа\w*|отброс\w*|исключ\w*|полов\w*)", text) and re.search(
+            r"(?:границ\w*|left|right|mid\s*[+-]\s*1|лев\w*|прав\w*)", text
+        ):
+            return True
         for mid in mids:
             value = array[mid]
             if value == target:
