@@ -657,7 +657,9 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
                             <strong>{msg.confirmedProgress.completed} из {msg.confirmedProgress.total}</strong>
                             {msg.confirmedProgress.completed < msg.confirmedProgress.total
                               ? ' — переходим к следующему этапу!'
-                              : ' — задание завершено!'}
+                              : isCompleted
+                              ? ' — задание завершено!'
+                              : ' — остался финальный ответ по задаче!'}
                           </p>
                         </div>
                       </div>

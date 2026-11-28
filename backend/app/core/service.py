@@ -304,12 +304,24 @@ class SessionService:
             final_state.current_concept != previous_state.current_concept
             or final_state.phase != previous_state.phase
         )
-        advance_note = (
-            "Ученик ТОЛЬКО ЧТО успешно прошёл предыдущий шаг! Кратко похвали его за верную мысль "
-            "(1 предложение) и сразу задай наводящий вопрос по НОВОМУ фокусу.\n"
-            if stage_advanced
-            else ""
-        )
+        if final_state.phase == LearningPhase.VERIFICATION and topic_id in (None, "task-binary-search"):
+            advance_note = (
+                "Все 7 навыков освоены! Сейчас этап ИТОГОВОЙ ПРОВЕРКИ: похвали ученика и "
+                "попроси его назвать конкретный индекс искомого числа в текущем массиве (с нуля) "
+                "или явно обосновать, почему его нет.\n"
+            )
+        elif final_state.phase == LearningPhase.TRANSFER and topic_id in (None, "task-binary-search"):
+            advance_note = (
+                "Итоговый ответ по массиву принят! Сейчас ПОСЛЕДНИЙ этап (перенос): похвали ученика и "
+                "задай контрольный вопрос о том, как алгоритм ведёт себя на пустом массиве или при отсутствии цели.\n"
+            )
+        elif stage_advanced:
+            advance_note = (
+                "Ученик ТОЛЬКО ЧТО успешно прошёл предыдущий шаг! Кратко похвали его за верную мысль "
+                "(1 предложение) и сразу задай наводящий вопрос по НОВОМУ фокусу.\n"
+            )
+        else:
+            advance_note = ""
         system_prompt = (
             "Ты — Ифи, дружелюбный сократовский AI-тьютор платформы Aporia AI (Сбер.Тьютор).\n"
             f"Текущая задача этой сессии: {statement}{array_info}\n"
