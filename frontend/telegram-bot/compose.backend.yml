@@ -6,6 +6,7 @@ services:
     environment:
       PYTHONPATH: /app
       TELEGRAM_BACKEND_KEY: ${TELEGRAM_BACKEND_KEY:?Set TELEGRAM_BACKEND_KEY}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       TELEGRAM_GIGACHAT_CA: /app/telegram-gigachat-ca.pem
       LLM_PROVIDER: gigachat
       GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-2-Max}

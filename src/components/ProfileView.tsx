@@ -13,12 +13,15 @@ import {
 import { UserProfile } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
+import { TelegramAccount, type TelegramLesson } from './TelegramAccount';
 
 interface ProfileViewProps {
   user: UserProfile;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
   onLogout?: () => void;
+  activeSessionId?: string;
+  onResumeTelegram: (lesson: TelegramLesson) => void;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -26,6 +29,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   isDarkMode,
   onToggleDarkMode,
   onLogout,
+  activeSessionId,
+  onResumeTelegram,
 }) => {
   const [socraticLevel, setSocraticLevel] = useState<'soft' | 'moderate' | 'strict'>('moderate');
   const [isSaved, setIsSaved] = useState(false);
@@ -130,6 +135,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs">
+          <TelegramAccount sessionId={activeSessionId} onResume={onResumeTelegram} />
         </div>
 
         {/* Section 2: Interactive Socratic Strictness (Unified Sber Green, Checkmark top-right!) */}
