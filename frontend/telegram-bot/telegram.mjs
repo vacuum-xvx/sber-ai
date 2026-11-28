@@ -56,6 +56,7 @@ export async function registerTelegramCommands(call) {
 }
 
 const newTaskButton = "↻ Новая задача";
+const backButton = "↩ Назад";
 const subjectKeyboard = {
   keyboard: [
     [subjects.math.label, subjects.physics.label],
@@ -64,7 +65,11 @@ const subjectKeyboard = {
   is_persistent: true,
   resize_keyboard: true,
 };
-const removeKeyboard = { remove_keyboard: true };
+const backKeyboard = {
+  keyboard: [[backButton]],
+  one_time_keyboard: true,
+  resize_keyboard: true,
+};
 const thoughts = [
   "💭 Хороший вопрос иногда начинается с паузы.",
   "💭 Поищем самый маленький шаг, с которого всё станет яснее.",
@@ -84,15 +89,16 @@ function readUpdate(update, subjectMenu) {
     return { chatId: message.chat.id, input, callbackId: callback.id };
   }
   const text = message.text ?? "";
-  const subject = subjectMenu && Object.keys(subjects).find((id) => subjects[id].label === text.trim());
-  const reset = subjectMenu && text === newTaskButton;
-  const back = subjectMenu && /^\/back(?:@\w+)?$/iu.test(text.trim());
-  const linkCode = subjectMenu ? /^\/start(?:@\w+)?\s+link_([A-Za-z0-9_-]{32})$/u.exec(text.trim())?.[1] : undefined;
+  const trimmed = text.trim();
+  const subject = subjectMenu && Object.keys(subjects).find((id) => subjects[id].label === trimmed);
+  const reset = subjectMenu && trimmed === newTaskButton;
+  const back = subjectMenu && (trimmed === backButton || /^\/back(?:@\w+)?$/iu.test(trimmed));
+  const linkCode = subjectMenu ? /^\/start(?:@\w+)?\s+link_([A-Za-z0-9_-]{32})$/u.exec(trimmed)?.[1] : undefined;
   const input = linkCode ? "/continue" : subject ? `/subject ${subject}` : reset ? "/reset" : back ? "/topics" : text;
   return {
     chatId: message.chat.id,
     input,
-    studentText: linkCode ? "" : text,
+    studentText: linkCode || back ? "" : text,
     linkCode,
     eraseId: subject || reset || back || linkCode ? message.message_id : undefined,
     incomingMessageId: message.message_id,
@@ -103,7 +109,7 @@ function keyboardFor(input, session) {
   const [command] = input.trim().toLowerCase().split(/[@\s]+/u);
   const opensMenu = command === "/start" || command === "/topics";
   const inDiscussion = !session?.completed && (session?.subject || session?.task || session?.sharedId);
-  return opensMenu || !inDiscussion ? subjectKeyboard : removeKeyboard;
+  return opensMenu || !inDiscussion ? subjectKeyboard : backKeyboard;
 }
 
 async function acknowledge(call, callbackId) {

@@ -9,6 +9,7 @@ import { createSocraticTutor } from "./socratic-tutor.mjs";
 import { createTelegramApi, pollTelegram, registerTelegramCommands } from "./telegram.mjs";
 
 const assessment = (decision) => JSON.stringify({ decision });
+const backKeyboard = { keyboard: [["↩ Назад"]], one_time_keyboard: true, resize_keyboard: true };
 
 test("запрос готового ответа и подсказка оставляют ход диалога на текущем шаге", () => {
   const start = mockTurn(undefined, "/start");
@@ -230,7 +231,7 @@ test("Telegram подтверждает кнопки, удаляет их соо
     { update_id: 1, message: { chat: privateChat, message_id: 40, text: "/start" } },
     { update_id: 2, message: { chat: privateChat, message_id: 41, text: "📐 Математика" } },
     { update_id: 3, message: { chat: privateChat, message_id: 42, text: "Что за пифагоровы штаны" } },
-    { update_id: 4, message: { chat: privateChat, message_id: 43, text: "/back@SBER_tutorbot" } },
+    { update_id: 4, message: { chat: privateChat, message_id: 43, text: "↩ Назад" } },
     { update_id: 5, message: { chat: privateChat, message_id: 44, text: "/continue" } },
     { update_id: 6, message: { chat: privateChat, message_id: 45, text: "/start" } },
     { update_id: 7, message: { chat: privateChat, message_id: 46, text: "/continue" } },
@@ -273,10 +274,10 @@ test("Telegram подтверждает кнопки, удаляет их соо
   ]);
   assert.equal(methods[0][1].reply_markup.is_persistent, true);
   assert.match(methods[1][1].text, /Математика/u);
-  assert.deepEqual(methods[1][1].reply_markup, { remove_keyboard: true });
+  assert.deepEqual(methods[1][1].reply_markup, backKeyboard);
   assert.deepEqual(methods[2][1], { chat_id: 10, message_id: 41 });
   assert.equal(methods[3][1].reply_parameters.message_id, 42);
-  assert.deepEqual(methods[4][1].reply_markup, { remove_keyboard: true });
+  assert.deepEqual(methods[4][1].reply_markup, backKeyboard);
   assert.equal(methods[4][1].reply_parameters.message_id, 42);
   assert.match(methods[4][1].text, /теореме Пифагора/u);
   assert.deepEqual(methods[5][1], { chat_id: 10, message_id: 94 });
@@ -285,7 +286,7 @@ test("Telegram подтверждает кнопки, удаляет их соо
   assert.deepEqual(methods[7][1].reply_markup, methods[0][1].reply_markup);
   assert.deepEqual(methods[8][1], { chat_id: 10, message_id: 43 });
   assert.match(methods[9][1].text, /Продолжим.*[\s\S]+теореме Пифагора/u);
-  assert.deepEqual(methods[9][1].reply_markup, { remove_keyboard: true });
+  assert.deepEqual(methods[9][1].reply_markup, backKeyboard);
   assert.deepEqual(methods[10][1], methods[7][1]);
   assert.deepEqual(methods[11][1], methods[9][1]);
   assert.deepEqual(methods[12][1].reply_markup, methods[0][1].reply_markup);
@@ -307,7 +308,7 @@ test("короткий ход использует один вызов отпр�
     subjectMenu: true,
   }), (error) => error === stop);
   assert.deepEqual(calls.map(([method]) => method), ["sendMessage"]);
-  assert.deepEqual(calls[0][1].reply_markup, { remove_keyboard: true });
+  assert.deepEqual(calls[0][1].reply_markup, backKeyboard);
   assert.equal(calls[0][1].reply_parameters.message_id, 20);
 });
 
@@ -415,7 +416,7 @@ test("привязка Telegram возобновляет общий разбор
   }), (error) => error === stop);
   assert.deepEqual(order, ["link", "read"]);
   assert.match(messages[0][1].text, /Аккаунт на сайте привязан/u);
-  assert.deepEqual(messages[0][1].reply_markup, { remove_keyboard: true });
+  assert.deepEqual(messages[0][1].reply_markup, backKeyboard);
   assert.ok(!messages[0][1].text.includes(code));
   assert.deepEqual(messages[1], ["deleteMessage", { chat_id: 10, message_id: 20 }]);
 });
