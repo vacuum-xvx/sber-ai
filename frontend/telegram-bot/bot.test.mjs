@@ -6,7 +6,7 @@ import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider } from "./gigachat.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
-import { createTelegramApi, pollTelegram } from "./telegram.mjs";
+import { createTelegramApi, pollTelegram, registerTelegramCommands } from "./telegram.mjs";
 
 const assessment = (decision) => JSON.stringify({ decision });
 
@@ -202,6 +202,25 @@ test("смена предмета сбрасывает задачу и вклю�
   assert.equal(step.session.subject, "physics");
 });
 
+test("Telegram регистрирует «Назад» в меню личных чатов и сохраняет существующие команды", async () => {
+  const scope = { type: "all_private_chats" };
+  const hint = { command: "hint", description: "Подсказка" };
+  const back = { command: "back", description: "Назад к выбору предмета" };
+  let commands = [hint];
+  let writes = 0;
+  const call = async (method, params) => {
+    assert.deepEqual(params.scope, scope);
+    if (method === "getMyCommands") return commands;
+    assert.equal(method, "setMyCommands");
+    commands = params.commands;
+    writes += 1;
+  };
+  await registerTelegramCommands(call);
+  await registerTelegramCommands(call);
+  assert.deepEqual(commands, [back, hint]);
+  assert.equal(writes, 1);
+});
+
 test("Telegram подтверждает кнопки, удаляет их сообщения и убирает временную фразу без дублирования ответа", async (t) => {
   t.mock.method(console, "error", () => {});
   const methods = [];
@@ -210,14 +229,16 @@ test("Telegram подтверждает кнопки, удаляет их соо
     { update_id: 1, message: { chat: privateChat, message_id: 40, text: "/start" } },
     { update_id: 2, message: { chat: privateChat, message_id: 41, text: "📐 Математика" } },
     { update_id: 3, message: { chat: privateChat, message_id: 42, text: "Что за пифагоровы штаны" } },
-    { update_id: 4, message: { chat: privateChat, message_id: 43, text: "↻ Новая задача" } },
+    { update_id: 4, message: { chat: privateChat, message_id: 43, text: "/back@SBER_tutorbot" } },
+    { update_id: 5, message: { chat: privateChat, message_id: 44, text: "/continue" } },
+    { update_id: 6, message: { chat: privateChat, message_id: 45, text: "↻ Новая задача" } },
   ];
   const stop = new Error("Конец имитации");
   let deletions = 0;
   const call = async (method, params) => {
     if (method === "getUpdates") {
       assert.deepEqual(params.allowed_updates, ["message", "callback_query"]);
-      if (params.offset === 5) throw stop;
+      if (params.offset === 7) throw stop;
       return updates.filter(({ update_id }) => update_id >= params.offset);
     }
     methods.push([method, params]);
@@ -226,7 +247,7 @@ test("Telegram подтверждает кнопки, удаляет их соо
       throw Object.assign(new Error("Временная ошибка"), { status: 503 });
     }
   };
-  const tutor = createSocraticTutor(async () => assessment("step focus"));
+  const tutor = createBackendTutor({}, createSocraticTutor(async () => assessment("step focus")));
   await assert.rejects(pollTelegram(call, {
     subjectMenu: true,
     thoughtAfter: 0,
@@ -241,7 +262,8 @@ test("Telegram подтверждает кнопки, удаляет их соо
   }), (error) => error === stop);
 
   assert.deepEqual(methods.map(([method]) => method), [
-    "sendMessage", "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "deleteMessage", "deleteMessage", "sendMessage", "deleteMessage",
+    "sendMessage", "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "deleteMessage", "deleteMessage",
+    "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "deleteMessage",
   ]);
   assert.deepEqual(methods[0][1].reply_markup.keyboard.flat(), [
     "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача",
@@ -256,9 +278,13 @@ test("Telegram подтверждает кнопки, удаляет их соо
   assert.match(methods[4][1].text, /теореме Пифагора/u);
   assert.deepEqual(methods[5][1], { chat_id: 10, message_id: 94 });
   assert.deepEqual(methods[5][1], methods[6][1]);
-  assert.match(methods[7][1].text, /Выбери предмет/u);
+  assert.match(methods[7][1].text, /Выбери предмет.*\/continue/u);
   assert.deepEqual(methods[7][1].reply_markup, methods[0][1].reply_markup);
   assert.deepEqual(methods[8][1], { chat_id: 10, message_id: 43 });
+  assert.match(methods[9][1].text, /Продолжим.*[\s\S]+теореме Пифагора/u);
+  assert.deepEqual(methods[9][1].reply_markup, { remove_keyboard: true });
+  assert.deepEqual(methods[10][1].reply_markup, methods[0][1].reply_markup);
+  assert.deepEqual(methods[11][1], { chat_id: 10, message_id: 45 });
 });
 
 test("короткий ход использует один вызов отправки и сохраняет исходную реплику", async () => {

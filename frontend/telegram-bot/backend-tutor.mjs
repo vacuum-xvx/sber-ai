@@ -26,6 +26,9 @@ export function createBackendTutor(api, localTurn) {
   return async (session, input, event) => {
     const text = input.trim();
     const [command, subject] = text.split(/[@\s]+/u);
+    if (command === "/topics" && (session?.task || session?.sharedId) && !session.completed) {
+      return { session, text: "Выбери предмет или отправь /continue, чтобы продолжить текущую задачу." };
+    }
     if (command === "/topics") return localTurn(session, text);
     if (command === "/reset" || (command === "/subject" && subject !== "cs")) {
       return localTurn(session?.sharedId ? undefined : session, input);

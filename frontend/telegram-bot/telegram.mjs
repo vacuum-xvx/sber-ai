@@ -41,6 +41,14 @@ export function createTelegramApi(token) {
   };
 }
 
+export async function registerTelegramCommands(call) {
+  const scope = { type: "all_private_chats" };
+  const back = { command: "back", description: "Назад к выбору предмета" };
+  const commands = await call("getMyCommands", { scope });
+  if (commands.some(({ command, description }) => command === back.command && description === back.description)) return;
+  await call("setMyCommands", { scope, commands: [back, ...commands.filter(({ command }) => command !== back.command)] });
+}
+
 const newTaskButton = "↻ Новая задача";
 const subjectKeyboard = {
   keyboard: [
@@ -72,14 +80,15 @@ function readUpdate(update, subjectMenu) {
   const text = message.text ?? "";
   const subject = subjectMenu && Object.keys(subjects).find((id) => subjects[id].label === text.trim());
   const reset = subjectMenu && text === newTaskButton;
+  const back = subjectMenu && /^\/back(?:@\w+)?$/iu.test(text.trim());
   const linkCode = subjectMenu ? /^\/start(?:@\w+)?\s+link_([A-Za-z0-9_-]{32})$/u.exec(text.trim())?.[1] : undefined;
-  const input = linkCode ? "/continue" : subject ? `/subject ${subject}` : reset ? "/reset" : text;
+  const input = linkCode ? "/continue" : subject ? `/subject ${subject}` : reset ? "/reset" : back ? "/topics" : text;
   return {
     chatId: message.chat.id,
     input,
     studentText: linkCode ? "" : text,
     linkCode,
-    eraseId: subject || reset || linkCode ? message.message_id : undefined,
+    eraseId: subject || reset || back || linkCode ? message.message_id : undefined,
     incomingMessageId: message.message_id,
   };
 }

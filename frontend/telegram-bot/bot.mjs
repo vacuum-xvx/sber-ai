@@ -4,7 +4,7 @@ import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider, GigaChatError } from "./gigachat.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
-import { createTelegramApi, pollTelegram } from "./telegram.mjs";
+import { createTelegramApi, pollTelegram, registerTelegramCommands } from "./telegram.mjs";
 
 async function runConsole() {
   const lines = createInterface({ input: process.stdin });
@@ -35,6 +35,9 @@ async function main() {
       console.error(error instanceof GigaChatError ? error.message : "Ошибка классификации GigaChat.");
     });
     console.log("Запуск Telegram-бота с общим бэкендом.");
+    void registerTelegramCommands(call).catch(() => {
+      console.error("Не удалось обновить меню команд Telegram.");
+    });
     await pollTelegram(call, {
       turn: createBackendTutor(backend.sessions, tutor),
       store: backend.store,
