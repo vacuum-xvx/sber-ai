@@ -27,7 +27,7 @@ async function main() {
       console.error(error instanceof GigaChatError ? error.message : "Ошибка классификации GigaChat.");
     });
     console.log(mock ? "Запуск Telegram-бота в режиме мока." : "Запуск Telegram-бота с GigaChat.");
-    await pollTelegram(call, { turn });
+    await pollTelegram(call, { turn, subjectMenu: !mock });
     return;
   }
   await runConsole();
