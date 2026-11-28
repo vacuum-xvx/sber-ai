@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/vacuum-xvx/sber-ai#readme",
   "dependencies": {
+    "@iconify/react": "^6.0.4",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",

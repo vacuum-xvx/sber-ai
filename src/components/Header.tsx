@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, CheckCircle2, Circle, Moon, Sun, Sparkles } from 'lucide-react';
+import { ChevronDown, CheckCircle2, Circle } from 'lucide-react';
+import { SolarIcon } from './SolarIcon';
 
 interface HeaderProps {
   title: string;
@@ -122,21 +123,23 @@ export const Header: React.FC<HeaderProps> = ({
 
               <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[11px] text-gray-400">
                 <span>Индивидуальный темп</span>
-                <span className="flex items-center text-[#21A038] font-medium">
-                  <Sparkles className="w-3 h-3 mr-1" /> +50 XP за финал
-                </span>
+                <span className="text-[#21A038] font-medium">Шаг 2 из 5</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Dark/Light mode switcher */}
+        {/* Dark/Light mode switcher with Solar Icons */}
         <button
           onClick={onToggleDarkMode}
           className="p-2 rounded-xl text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           title={isDarkMode ? 'Включить светлую тему' : 'Включить тёмную тему (Nova Dark)'}
         >
-          {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          {isDarkMode ? (
+            <SolarIcon name="sun-2-bold" className="w-4 h-4 text-amber-400" />
+          ) : (
+            <SolarIcon name="moon-bold" className="w-4 h-4 text-gray-600" />
+          )}
         </button>
       </div>
     </header>
