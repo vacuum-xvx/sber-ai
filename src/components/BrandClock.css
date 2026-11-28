@@ -1,5 +1,4 @@
 .brand-clock {
-  --clock-accent: #21a038;
   --clock-border: #c7ddcd;
   --clock-ink: #12461d;
   --clock-tick: #72947c;
@@ -13,7 +12,6 @@
 }
 
 .dark .brand-clock {
-  --clock-accent: #8fe0a5;
   --clock-border: #3e5d47;
   --clock-ink: #eaf7ee;
   --clock-tick: #9ab3a1;
@@ -58,13 +56,6 @@
   width: 2px;
 }
 
-.brand-clock__hand--second::before {
-  bottom: 46%;
-  height: 38%;
-  width: 1px;
-  background: var(--clock-accent);
-}
-
 .brand-clock__pin {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -88,7 +79,6 @@
   }
 
   .brand-clock__sweep--minute { animation-duration: 1050ms; }
-  .brand-clock__sweep--second { animation-duration: 1150ms; }
 }
 
 @keyframes brand-clock-sweep {

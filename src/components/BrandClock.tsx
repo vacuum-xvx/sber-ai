@@ -3,11 +3,6 @@ import './BrandClock.css';
 
 const dialMarks = [0, 90, 180, 270];
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const preciseTimeFormat = new Intl.DateTimeFormat('ru-RU', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
 
 export function BrandClock() {
   const [now, setNow] = useState(() => new Date());
@@ -17,7 +12,7 @@ export function BrandClock() {
     function tick() {
       const current = new Date();
       setNow(current);
-      timer = window.setTimeout(tick, 1000 - current.getMilliseconds());
+      timer = window.setTimeout(tick, 60_000 - current.getSeconds() * 1000 - current.getMilliseconds());
     }
     function resync() {
       window.clearTimeout(timer);
@@ -31,17 +26,16 @@ export function BrandClock() {
     };
   }, []);
 
-  const seconds = now.getSeconds();
-  const minutes = now.getMinutes() + seconds / 60;
+  const minutes = now.getMinutes();
+  const localTime = timeFormat.format(now);
   const hands = [
     { name: 'hour', angle: (now.getHours() % 12) * 30 + minutes / 2 },
     { name: 'minute', angle: minutes * 6 },
-    { name: 'second', angle: seconds * 6 },
   ];
 
   return (
-    <time className="brand-clock" dateTime={preciseTimeFormat.format(now)} title={`Местное время · ${timeFormat.format(now)}`}>
-      <span className="sr-only">Местное время {timeFormat.format(now)}</span>
+    <time className="brand-clock" dateTime={localTime} title={`Местное время · ${localTime}`}>
+      <span className="sr-only">Местное время {localTime}</span>
       <span className="brand-clock__dial" aria-hidden="true">
         {dialMarks.map((angle) => (
           <span className="brand-clock__mark" key={angle}
