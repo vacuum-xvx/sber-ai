@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Home, BarChart2, Bookmark, Code2, Atom, Menu } from 'lucide-react';
+import type { TelegramLesson } from './components/TelegramAccount';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { Home, BarChart2, Bookmark, Code2, Atom, ArrowLeft, Menu } from 'lucide-react';
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
@@ -13,7 +14,8 @@ import { DisciplineView } from './components/DisciplineView';
 import { ProfileView, type SocraticLevel } from './components/ProfileView';
 import { LoginView } from './components/LoginView';
 import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
-import type { TelegramLesson } from './components/TelegramAccount';
+import { learningApi, type Course, type Subject } from './personalLearningApi';
+import { readNavigation, saveNavigation } from './navigationStorage';
 import { SolarIcon } from './components/SolarIcon';
 
 const preferencesKey = 'aporia.preferences';
@@ -39,17 +41,48 @@ const disciplineBadges: Record<TaskItem['discipline'], React.ReactNode> = {
   physics: <Atom className="w-4 h-4 text-[#21A038]" />,
 };
 
+interface Location {
+  tab: TabType;
+  task: TaskItem | null;
+  builtInCourseId: string | null;
+  personalCourse: Course | null;
+  librarySubject?: TaskItem['discipline'];
+}
+
+const NAVIGATION_KEY = 'aporia.navigation.v1';
+const PROFILE_KEY = 'aporia.local-profile.v1';
+const initialLocation: Location = {
+  tab: 'home', task: null, builtInCourseId: null, personalCourse: null,
+};
+
+function readLocalProfile() {
+  try {
+    return localStorage.getItem(PROFILE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
-  const [currentTab, setCurrentTab] = useState<TabType>('session');
-  const [librarySubject, setLibrarySubject] = useState<TaskItem['discipline']>();
-  const [user, setUser] = useState(initialUser);
+  const [profileName, setProfileName] = useState(readLocalProfile);
+  const savedNavigation = useRef(readNavigation<{ location: Location; history: Location[] }>(NAVIGATION_KEY));
+  const [location, setLocation] = useState<Location>(() => savedNavigation.current?.location ?? initialLocation);
+  const [backStack, setBackStack] = useState<Location[]>(() => savedNavigation.current?.history ?? []);
+  const libraryBack = useRef<(() => void) | null>(null);
+  const registerLibraryBack = useCallback((action: (() => void) | null) => {
+    libraryBack.current = action;
+  }, []);
+  const {
+    tab: currentTab, task: selectedTask, builtInCourseId: selectedBuiltInCourseId,
+    personalCourse: selectedCourse, librarySubject,
+  } = location;
+  const user = useMemo(() => ({ ...initialUser, name: profileName ?? initialUser.name }), [profileName]);
   const tasks = tasksCatalog;
+  const [taskFocusRequest, setTaskFocusRequest] = useState(0);
   const [preferences, setPreferences] = useState(readPreferences);
   const { isDarkMode, socraticLevel } = preferences;
-  const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
   const navigation = useRef<HTMLDialogElement>(null);
-  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
   const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
@@ -102,16 +135,56 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    saveNavigation(NAVIGATION_KEY, { location, history: backStack });
+  }, [location, backStack]);
+
   const handleLogin = (name?: string) => {
-    if (name && name.trim()) {
-      setUser((prev) => ({ ...prev, name: name.trim() }));
+    const nextName = name?.trim() || initialUser.name;
+    setProfileName(nextName);
+    try {
+      localStorage.setItem(PROFILE_KEY, nextName);
+    } catch {
+      // The profile remains available until the page is closed.
     }
-    setIsAuthenticated(true);
   };
 
   const handleLogout = () => {
-    setIsAuthenticated(false);
+    setProfileName(null);
+    setLocation(initialLocation);
+    setBackStack([]);
+    try {
+      localStorage.removeItem(PROFILE_KEY);
+    } catch {
+      // The in-memory profile has already been cleared.
+    }
   };
+
+  const [personalCourses, setPersonalCourses] = useState<Course[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void (async () => {
+      try {
+        const math = await learningApi.courses('math', signal);
+        const [physics, cs] = await Promise.all([
+          learningApi.courses('physics', signal),
+          learningApi.courses('cs', signal),
+        ]);
+        if (!signal.aborted) setPersonalCourses([...math, ...physics, ...cs]);
+      } catch {
+        // The library can retry loading courses when opened.
+      }
+    })();
+    return () => controller.abort();
+  }, []);
+
+  const updatePersonalCourses = useCallback((subject: Subject, courses: Course[]) => {
+    setPersonalCourses((current) => [
+      ...current.filter((course) => course.subject !== subject), ...courses,
+    ]);
+  }, []);
 
   const totalSteps = activeSession?.progress.total ?? (selectedTask && topicId !== "task-binary-search" ? 2 : 7);
   const currentStep = activeSession?.progress.completed ?? 0;
@@ -143,32 +216,64 @@ export const App: React.FC = () => {
 
   const headerMeta = getHeaderMeta();
 
-  const handleSelectTask = (task: TaskItem) => {
-    if (task.id !== topicId) {
+  function showLocation(next: Location) {
+    if (next.task?.id !== location.task?.id) {
       setActiveSession(null);
       setNewSessionCommand(null);
     }
-    setSelectedTask(task);
-    setCurrentTab('session');
-  };
+    setLocation(next);
+  }
+
+  function navigate(next: Location) {
+    if (
+      next.tab === location.tab && next.task?.id === location.task?.id &&
+      next.builtInCourseId === location.builtInCourseId &&
+      next.librarySubject === location.librarySubject &&
+      next.personalCourse?.id === location.personalCourse?.id
+    ) return;
+
+    setBackStack((previous) => [...previous.slice(-99), location]);
+    showLocation(next);
+  }
+
+  function selectTab(tab: TabType) {
+    navigate({
+      ...location, tab,
+      ...(tab === 'library' ? { builtInCourseId: null, personalCourse: null, librarySubject: undefined } : {}),
+    });
+  }
+
+  function goBack() {
+    if (currentTab === 'library' && libraryBack.current) {
+      libraryBack.current();
+      return;
+    }
+    const previous = backStack[backStack.length - 1];
+    if (previous) {
+      setBackStack((stack) => stack.slice(0, -1));
+      showLocation(previous);
+    } else if (currentTab !== 'home') {
+      showLocation({ ...location, tab: 'home' });
+    }
+  }
+
+  const openBuiltInCourse = (id: string) => navigate({
+    ...location, tab: 'library', builtInCourseId: id, personalCourse: null, librarySubject: undefined,
+  });
+
+  const handleSelectTask = (task: TaskItem) => navigate({ ...location, tab: 'session', task });
 
   const handleSelectTaskById = (taskId: string) => {
     const task = tasks.find((item) => item.id === taskId) || tasksCatalog.find((item) => item.id === taskId);
     if (task) handleSelectTask(task);
   };
 
-  const openLibrary = (subject?: TaskItem['discipline']) => {
-    setLibrarySubject(subject);
-    setCurrentTab('library');
-  };
-
-  const selectTab = (tab: TabType) => {
-    if (tab === 'library') openLibrary();
-    else setCurrentTab(tab);
-  };
+  const openLibrary = (librarySubject: TaskItem['discipline']) => navigate({
+    ...location, tab: 'library', builtInCourseId: null, personalCourse: null, librarySubject,
+  });
 
   const handleStartNewSession = (tab: TabType, options?: StartSessionOptions) => {
-    setCurrentTab(tab);
+    selectTab(tab);
     setNewSessionCommand((prev) => ({
       nonce: (prev?.nonce ?? 0) + 1,
       seed: options?.seed,
@@ -182,20 +287,30 @@ export const App: React.FC = () => {
     if (!task) return;
     const key = topic === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topic}`;
     localStorage.setItem(key, lesson.session_id);
-    setSelectedTask(task);
     setActiveSession(null);
     setNewSessionCommand(null);
     setResumeVersion((version) => version + 1);
-    setCurrentTab('session');
+    navigate({ ...location, tab: 'session', task });
   };
 
   // If not authenticated, render the clean Login Page with mascot
-  if (!isAuthenticated) {
+  if (!profileName) {
     return <LoginView onLogin={handleLogin} />;
   }
 
   const sidebarProps = {
     currentTab,
+    personalCourses,
+    onSelectBuiltInCourse: (id: string) => {
+      navigation.current?.close();
+      openBuiltInCourse(id);
+    },
+    onSelectCourse: (personalCourse: Course) => {
+      navigation.current?.close();
+      navigate({
+        ...location, tab: 'library', builtInCourseId: null, personalCourse, librarySubject: undefined,
+      });
+    },
     onSelectTab: (tab: TabType) => {
       navigation.current?.close();
       selectTab(tab);
@@ -206,7 +321,7 @@ export const App: React.FC = () => {
     },
     onOpenSettings: () => {
       navigation.current?.close();
-      setCurrentTab('profile');
+      selectTab('profile');
     },
     user,
     activeSession,
@@ -240,23 +355,35 @@ export const App: React.FC = () => {
         <Header
           title={headerMeta.title}
           navigationToggle={
-            <button type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-navigation"
-              className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 md:hidden"
-              onClick={(event) => {
-                event.currentTarget.focus();
-                navigation.current?.showModal();
-                navigation.current?.querySelector('button')?.focus();
-              }}>
-              <Menu className="size-5" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center">
+              <button type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-navigation"
+                className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 md:hidden"
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  navigation.current?.showModal();
+                  navigation.current?.querySelector('button')?.focus();
+                }}>
+                <Menu className="size-5" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={goBack}
+                disabled={!backStack.length && currentTab === 'home'}
+                aria-label="Назад" title="Назад"
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-[#EAF7EE] hover:text-[#147C2B] disabled:opacity-35 dark:text-gray-300 dark:hover:bg-[#183124]">
+                <ArrowLeft size={18} aria-hidden="true" />
+              </button>
+            </div>
           }
           badgeNode={headerMeta.badge}
-          totalSteps={currentTab === 'session' ? totalSteps : 0}
+          totalSteps={currentTab === 'session' || activeSession ? totalSteps : 0}
           currentStep={currentStep}
           isSessionActive={activeSession?.status === 'active'}
           concepts={activeSession?.concepts}
           currentConcept={activeSession?.current_concept}
-          hintLevel={activeSession?.hint_level ?? 0}
+          taskTitle={selectedTask?.title ?? 'Бинарный поиск'}
+          onReturnToTask={() => {
+            selectTab('session');
+            setTaskFocusRequest((request) => request + 1);
+          }}
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
         />
@@ -266,6 +393,7 @@ export const App: React.FC = () => {
           <ChatSession
             key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
+            focusRequest={taskFocusRequest}
             onSessionChange={setActiveSession}
             newSessionCommand={newSessionCommand}
           />
@@ -281,14 +409,25 @@ export const App: React.FC = () => {
         {currentTab === 'progress' && (
           <ProgressView user={user} onSelectTab={selectTab} />
         )}
-        {currentTab === 'library' && (
+        <div className={currentTab === 'library' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
           <LibraryView
+            key={selectedCourse?.id ?? selectedBuiltInCourseId ?? librarySubject ?? 'catalog'}
+            initialBuiltInCourseId={selectedBuiltInCourseId}
+            onOpenBuiltInCourse={openBuiltInCourse}
+            registerBack={registerLibraryBack}
+            onBackToCatalog={() => {
+              const previous = backStack[backStack.length - 1];
+              if (previous?.tab === 'library' && !previous.builtInCourseId && !previous.personalCourse && !previous.librarySubject) goBack();
+              else selectTab('library');
+            }}
+            selectedCourse={selectedCourse}
+            onCoursesChanged={updatePersonalCourses}
             tasks={tasks}
             subjectFilter={librarySubject}
             onSelectTab={selectTab}
             onSelectTask={handleSelectTask}
           />
-        )}
+        </div>
         {currentTab === 'discipline_math' && (
           <DisciplineView discipline="math" onOpenLibrary={openLibrary} onSelectTask={handleSelectTaskById} />
         )}

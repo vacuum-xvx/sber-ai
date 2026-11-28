@@ -1,3 +1,4 @@
+import { readNavigation, saveNavigation } from '../navigationStorage';
 import { CourseProgram } from './CourseProgram';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { Folder, MessageCircle, Plus } from 'lucide-react';
@@ -287,12 +288,24 @@ type Panel =
   | { type: 'chat'; dialogue: TopicDialogue; course?: Course }
   | null;
 
-export function PersonalLearning({ subject }: { subject: Subject }) {
-  const [courses, setCourses] = useState<Course[]>([]);
+type SavedPanel =
+  | { type: 'course'; id: string }
+  | { type: 'chat'; id: string; courseId?: string }
+  | { type: 'create' | 'start' };
+
+export function PersonalLearning({ subject, initialCourse, onCoursesChanged, registerBack }: {
+  subject: Subject;
+  initialCourse: Course | null;
+  registerBack: (action: (() => void) | null) => void;
+  onCoursesChanged: (subject: Subject, courses: Course[]) => void;
+}) {
+  const navigationKey = `aporia.personal-learning:${subject}:${initialCourse?.id ?? 'library'}`;
+  const [courses, setCourses] = useState<Course[]>(initialCourse ? [initialCourse] : []);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
   const [history, setHistory] = useState<TopicSummary[]>([]);
   const [auth, setAuth] = useState<'loading' | 'guest' | 'account' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(initialCourse ? { type: 'course', course: initialCourse } : null);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -314,7 +327,25 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
           learningApi.dialogues(subject, signal),
         ]);
         if (signal.aborted) return;
+        const savedPanel = readNavigation<SavedPanel>(navigationKey);
+        let nextPanel: Panel = null;
+        if (savedPanel?.type === 'course' || initialCourse) {
+          const course = saved.find(({ id }) => id === (savedPanel?.type === 'course' ? savedPanel.id : initialCourse?.id));
+          if (course) nextPanel = { type: 'course', course };
+        }
+        if (savedPanel?.type === 'chat' && dialogues.some(({ id }) => id === savedPanel.id)) {
+          const dialogue = await learningApi.dialogue(savedPanel.id);
+          const course = saved.find(({ id }) => id === savedPanel.courseId);
+          nextPanel = { type: 'chat', dialogue, course };
+        } else if (savedPanel?.type === 'create') {
+          nextPanel = { type: 'create' };
+        } else if (savedPanel?.type === 'start') {
+          nextPanel = { type: 'start', topic: null };
+        }
+        if (signal.aborted) return;
+        setPanel(nextPanel);
         setCourses(saved);
+        setCoursesLoaded(true);
         setHistory(dialogues);
         setAuth(account ? 'account' : 'guest');
       } catch (cause) {
@@ -324,7 +355,20 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
       }
     })();
     return () => controller.abort();
-  }, [subject, attempt]);
+  }, [subject, attempt, navigationKey, initialCourse?.id]);
+
+  useEffect(() => {
+    if (coursesLoaded) onCoursesChanged(subject, courses);
+  }, [courses, coursesLoaded, subject, onCoursesChanged]);
+
+  useEffect(() => {
+    if (auth !== 'account' && auth !== 'guest') return;
+    let saved: SavedPanel | null = null;
+    if (panel?.type === 'course') saved = { type: 'course', id: panel.course.id };
+    if (panel?.type === 'chat') saved = { type: 'chat', id: panel.dialogue.id, courseId: panel.course?.id };
+    if (panel?.type === 'create' || panel?.type === 'start') saved = { type: panel.type };
+    saveNavigation(navigationKey, saved);
+  }, [auth, panel, navigationKey]);
 
   async function run(operation: () => Promise<void>) {
     setBusy(true);
@@ -342,6 +386,16 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
     setError(null);
     setPanel(next);
   }
+
+  useEffect(() => {
+    // Sidebar courses are already tracked in the app's navigation history.
+    if (!panel || (panel.type === 'course' && panel.course.id === initialCourse?.id)) return;
+    registerBack(() => {
+      setError(null);
+      setPanel(panel.type === 'chat' && panel.course ? { type: 'course', course: panel.course } : null);
+    });
+    return () => registerBack(null);
+  }, [panel, initialCourse?.id, registerBack]);
 
   if (panel?.type === 'course') {
     const course = courses.find(({ id }) => id === panel.course.id) ?? panel.course;
