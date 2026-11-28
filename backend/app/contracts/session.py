@@ -45,6 +45,9 @@ class SessionState(ContractModel):
     question_history: list[str] = Field(default_factory=list)
     assistance_ledger: list[AssistanceEntry] = Field(default_factory=list)
     recent_student_messages: list[StudentMessage] = Field(default_factory=list)
+    code_draft: str = ""
+    verified_stages: dict[str, dict[str, UUID]] = Field(default_factory=dict)
+    stage_evidence: dict[str, UUID] = Field(default_factory=dict)
     completion_evidence: CompletionEvidence | None = None
     revision: Revision = 0
 

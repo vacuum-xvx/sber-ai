@@ -22,7 +22,7 @@ from app.core.projections import (
     project_progress_response,
     project_session_response,
 )
-from app.orchestration.catalog import EXERCISES, CatalogRunner, Exercise, catalog_task
+from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
 from app.storage.errors import (
     IdempotencyConflictError,
     InvalidCursorError,
@@ -254,12 +254,9 @@ class SessionService:
             or (reply.security is not None and reply.security.redirected)
         ):
             return reply
-        entered_transfer = (
-            final_state.task.public.topic_id is not None
-            and previous_state.phase != LearningPhase.TRANSFER
-            and final_state.phase == LearningPhase.TRANSFER
-        )
-        if entered_transfer:
+        topic_id = final_state.task.public.topic_id
+        if topic_id in EXERCISES:
+            # Catalog questions are selected against the exact missing evidence.
             return reply
 
         try:
@@ -271,22 +268,11 @@ class SessionService:
                 {"role": item.role, "text": item.text}
                 for item in page.items[-8:]
             ]
-        except Exception:
+        except Exception:  # noqa: BLE001 - optional enrichment must preserve the checked reply
             history = []
 
-        topic_id = final_state.task.public.topic_id
-        exercise = EXERCISES.get(topic_id) if topic_id else None
         statement = final_state.task.public.statement
         forbidden: list[str] = []
-        if isinstance(exercise, Exercise):
-            statement = (
-                exercise.transfer
-                if final_state.phase == LearningPhase.TRANSFER
-                else exercise.statement
-            )
-            forbidden.extend([str(exercise.answer), str(exercise.transfer_answer)])
-        elif exercise is not None and final_state.phase == LearningPhase.TRANSFER:
-            statement = exercise.transfer.statement
 
         concept_label = CONCEPT_LABELS.get(
             final_state.current_concept,

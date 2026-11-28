@@ -257,3 +257,63 @@ def test_limit_differentiates_direct_answer_confusion_and_lhopital():
         assert r_bare_6.next_state.phase != LearningPhase.TRANSFER
 
     asyncio.run(play())
+
+
+@pytest.mark.parametrize("topic,point", [("task-limit", 3), ("task-limit-no-lhopital", 2)])
+def test_limit_remembers_separate_answers_after_restore(topic, point):
+    async def play():
+        task = catalog_task(topic)
+        runner = CatalogRunner()
+        state = SessionState(session_id=uuid4(), task_id=task.task_id, task=task)
+        state = (await runner.initialize_session(state)).next_state
+        for n in (point, point + 1):
+            for text in (f"x²−{n*n}=(x−{n})(x+{n}).", f"При x≠{n} сокращаю.", f"Предел равен {2*n}."):
+                turn = StudentMessage(session_id=state.session_id, message_id=uuid4(),
+                                      client_message_id=uuid4(), message=text)
+                result = await runner.run_turn(turn, state)
+                state = SessionState.model_validate_json(result.next_state.model_dump_json())
+        assert state.status == SessionStatus.COMPLETED
+
+    asyncio.run(play())
+
+
+@pytest.mark.parametrize(("topic", "guess", "solution", "transfer"), CASES)
+def test_fragmented_solutions_and_transfers_survive_reload(topic, guess, solution, transfer):
+    async def play():
+        task = catalog_task(topic)
+        runner = CatalogRunner()
+        state = SessionState(session_id=uuid4(), task_id=task.task_id, task=task)
+        state = (await runner.initialize_session(state)).next_state
+        for answer in (solution, transfer):
+            stage = HARD_CASES[topic].transfer if state.phase == LearningPhase.TRANSFER else HARD_CASES[topic].solution
+            fragments = answer.split("\n", 1) if stage.code else answer.split(". ")
+            for fragment in fragments:
+                msg = StudentMessage(session_id=state.session_id, message_id=uuid4(),
+                                     client_message_id=uuid4(), message=fragment)
+                result = await runner.run_turn(msg, state)
+                state = SessionState.model_validate_json(result.next_state.model_dump_json())
+        assert state.status == SessionStatus.COMPLETED
+
+    asyncio.run(play())
+
+
+def test_restores_limit_evidence_from_a_snapshot_created_before_the_change():
+    async def play():
+        task = catalog_task("task-limit-no-lhopital")
+        runner = CatalogRunner()
+        state = SessionState(session_id=uuid4(), task_id=task.task_id, task=task)
+        state = (await runner.initialize_session(state)).next_state
+        for text in ("x²−4=(x−2)(x+2).", "При x≠2 сокращаю.", "Предел равен 4."):
+            payload = state.model_dump(exclude={"stage_evidence", "verified_stages", "code_draft"})
+            restored = SessionState.model_validate(payload)
+            turn = StudentMessage(
+                session_id=restored.session_id,
+                message_id=uuid4(),
+                client_message_id=uuid4(),
+                message=text,
+            )
+            state = (await runner.run_turn(turn, restored)).next_state
+        assert state.phase == LearningPhase.TRANSFER
+        assert len(set(state.verified_stages["solution"].values())) == 3
+
+    asyncio.run(play())

@@ -72,6 +72,14 @@ class MaterialTopicOutput(BaseModel):
     concepts: list[Title] = Field(max_length=5)
 
 
+class TopicAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    correct: bool
+    independent: bool
+    justified: bool
+    student_quote: str = Field(max_length=2000)
+
+
 class TopicOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 

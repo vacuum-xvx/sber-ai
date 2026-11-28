@@ -3,6 +3,7 @@ import unicodedata
 from collections import Counter
 
 from app.contracts.dialogue import SecurityEvent, TutorAction, TutorReply
+from app.contracts.enums import SessionStatus
 from app.contracts.questions import QuestionSpec
 from app.contracts.session import SessionState
 
@@ -79,6 +80,14 @@ def render_safe_reply(
         elif not _is_safe(question):
             reason = "unsafe_question"
         else:
+            if (
+                action.next_state.status == SessionStatus.COMPLETED
+                and action.next_state.completion_evidence
+            ):
+                return TutorReply(
+                    reply="Самостоятельное решение и перенос подтверждены. Занятие завершено.",
+                    question_id=question.id,
+                )
             return TutorReply(reply=question.template, question_id=question.id)
 
     # The graph can roll back the proposed transition, so use the original concept at H0.

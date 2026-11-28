@@ -7,6 +7,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
+from app.ai.provider import ProviderError
 from app.config import Settings
 from app.contracts.personal_learning import MAX_UPLOAD_REQUEST_BYTES
 from app.core.personal_learning_ai import PersonalLearningAI
@@ -25,6 +26,17 @@ class MockLearningProvider:
 
     async def generate_json(self, *, data, schema, attachment=None, **_kwargs):
         self.attachments.append(attachment)
+        if schema["title"] == "TopicAssessment":
+            text = json.loads(data)["student_message"]
+            if text == "Проверка недоступна":
+                raise ProviderError("Mock evaluation unavailable")
+            verified = text in {"Мой обоснованный вывод", "Применяю способ к другому примеру"}
+            return json.dumps({
+                "correct": verified,
+                "independent": verified,
+                "justified": verified,
+                "student_quote": text if verified else "",
+            })
         if schema["title"] == "PlanningOutput":
             return '{"readable":true,"topics":["Окрестности","Пределы функций"]}'
         if schema["title"] == "PlanReview":
@@ -173,6 +185,27 @@ async def test_personal_courses_and_dialogues(test_settings: Settings):
             snapshot["messages"][-1]["text"]
             == "Какой первый шаг ты можешь обосновать самостоятельно?"
         )
+
+        failed_turn = {
+            "text": "Проверка недоступна",
+            "revision": 1,
+            "client_request_id": str(uuid4()),
+        }
+        assert (await client.post(f"{dialogue_url}/messages", json=failed_turn)).status_code == 503
+        assert (await client.get(dialogue_url)).json() == snapshot
+
+        for revision, text, status in ((1, "Мой обоснованный вывод", "active"),
+                                       (2, "Применяю способ к другому примеру", "completed")):
+            turn = {"text": text, "revision": revision, "client_request_id": str(uuid4())}
+            response = await client.post(f"{dialogue_url}/messages", json=turn)
+            assert response.status_code == 200
+            snapshot = response.json()
+            assert snapshot["status"] == status
+        assert (await client.post(f"{dialogue_url}/messages", json=turn)).json() == snapshot
+        summaries = (await client.get(DIALOGUES, params={"subject": "math"})).json()
+        assert next(row for row in summaries if row["id"] == dialogue["id"])["status"] == "completed"
+        extra = {**turn, "revision": 3, "client_request_id": str(uuid4())}
+        assert (await client.post(f"{dialogue_url}/messages", json=extra)).status_code == 422
 
         client.cookies.update(await _account(app, "second"))
         assert (await client.get(COURSES, params={"subject": "math"})).json() == []

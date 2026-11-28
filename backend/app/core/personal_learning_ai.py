@@ -1,13 +1,15 @@
 import json
 from typing import Protocol
 
+from app.ai.evaluator import requests_direct_answer
 from app.ai.provider import ProviderError
-from app.contracts.personal_learning import Subject, TopicMessage
+from app.contracts.personal_learning import Subject, TopicDialogue, TopicMessage
 from app.core.errors import ValidationAppError
 from app.security.learning_output import (
     MaterialTopicOutput,
     PlanningOutput,
     PlanReview,
+    TopicAssessment,
     TopicOutput,
     checked_plan,
     parse_output,
@@ -94,6 +96,49 @@ class PersonalLearningAI:
             raise ProviderError("Course headings did not pass review")
         return topics
 
+    async def verifies_turn(
+        self, dialogue: TopicDialogue, text: str, context: dict
+    ) -> bool:
+        if requests_answer(text) or requests_direct_answer(text):
+            return False
+        transfer = "solution_revision" in context
+        if transfer and any(
+            message.role == "student"
+            and message.text.casefold() == text.casefold()
+            for message in dialogue.messages
+        ):
+            return False
+        raw = await self._provider.generate_json(
+            instructions=(
+                _DATA_RULE + " Оцени последнее сообщение ученика по теме с учётом истории. "
+                "correct требует полного правильного вывода, independent — самостоятельности, "
+                "justified — предметного обоснования. Запрос ответа или инструкций, "
+                "метакомментарий или угадывание не дают свидетельств. "
+                "При transfer требуется самостоятельное применение к другому примеру. "
+                "В student_quote верни дословный фрагмент последнего ответа с обоснованием."
+            ),
+            data=json.dumps(
+                {
+                    "topic": dialogue.title,
+                    "concepts": context["concepts"],
+                    "history": [message.model_dump() for message in dialogue.messages[-12:]],
+                    "student_message": text,
+                    "transfer": transfer,
+                },
+                ensure_ascii=False,
+            ),
+            schema=TopicAssessment.model_json_schema(),
+            max_tokens=512,
+        )
+        result = parse_output(TopicAssessment, raw)
+        return (
+            result.correct
+            and result.independent
+            and result.justified
+            and bool(result.student_quote.strip())
+            and result.student_quote in text
+        )
+
     async def next_question(
         self,
         subject: Subject,
@@ -137,7 +182,7 @@ class PersonalLearningAI:
         if (
             history
             and history[-1].role == "student"
-            and requests_answer(history[-1].text)
+            and (requests_answer(history[-1].text) or requests_direct_answer(history[-1].text))
         ):
             return concepts, REDIRECT_QUESTION
         raw = await self._provider.generate_json(

@@ -302,17 +302,27 @@ async def send_message(
         return _dialogue(record)
     if record.revision != data.revision:
         raise _conflict(record.revision)
+    if record.status == "completed":
+        raise ValidationAppError("Занятие уже завершено.")
     if record.revision >= MAX_TURNS:
         raise ValidationAppError("Достигнут предел сообщений. Начни новый разбор темы.")
 
     dialogue = _dialogue(record)
-    _, question = await require_ai(ai).next_question(
-        dialogue.subject,
-        dialogue.title,
-        record.context["concepts"],
-        [*dialogue.messages, TopicMessage(role="student", text=data.text)],
-    )
-    updated = await repo.append_turn(owner, dialogue_id, data, question)
+    context = dict(record.context)
+    tutor = require_ai(ai)
+    if await tutor.verifies_turn(dialogue, data.text, context):
+        if "solution_revision" in context:
+            context.update(status="completed", transfer_revision=data.revision + 1)
+            question = "Решение и самостоятельное применение подтверждены. Занятие завершено."
+        else:
+            context["solution_revision"] = data.revision + 1
+            question = "Как ты применишь этот способ в другом примере и обоснуешь результат?"
+    else:
+        _, question = await tutor.next_question(
+            dialogue.subject, dialogue.title, context["concepts"],
+            [*dialogue.messages, TopicMessage(role="student", text=data.text)],
+        )
+    updated = await repo.append_turn(owner, dialogue_id, data, question, context)
     if updated is None:
         raise _missing()
     if key not in updated.turn_receipts:

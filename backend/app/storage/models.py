@@ -155,6 +155,10 @@ class PersonalCourseRecord(Base):
 
 
 class TopicDialogueRecord(Base):
+    @property
+    def status(self) -> str:
+        return self.context.get("status", "active")
+
     __tablename__ = "topic_dialogues"
     __table_args__ = (
         UniqueConstraint("owner_id", "start_key", name="uq_topic_dialogues_owner_start"),

@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -76,6 +76,7 @@ class PersonalLearningRepository:
                             TopicDialogueRecord.subject,
                             TopicDialogueRecord.title,
                             TopicDialogueRecord.course_id,
+                            func.coalesce(TopicDialogueRecord.context["status"].astext, "active").label("status"),
                         )
                         .filter_by(owner_id=owner, subject=subject)
                         .order_by(TopicDialogueRecord.title, TopicDialogueRecord.id)
@@ -142,7 +143,7 @@ class PersonalLearningRepository:
             ).one()
 
     async def append_turn(
-        self, owner: UUID, dialogue_id: UUID, data: TopicTurn, question: str
+        self, owner: UUID, dialogue_id: UUID, data: TopicTurn, question: str, context: dict
     ) -> TopicDialogueRecord | None:
         key = str(data.client_request_id)
         async with self._sessions.begin() as db:
@@ -156,6 +157,7 @@ class PersonalLearningRepository:
                 and dialogue.revision == data.revision
                 and key not in dialogue.turn_receipts
             ):
+                dialogue.context = context
                 dialogue.messages = [
                     *dialogue.messages,
                     {"role": "student", "text": data.text},

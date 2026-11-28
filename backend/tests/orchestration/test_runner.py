@@ -126,3 +126,42 @@ def test_firewall_failure_leaves_caller_snapshot_intact(components):
     with pytest.raises(RuntimeError):
         asyncio.run(runner.initialize_session(state))
     assert original == state
+
+
+def test_binary_search_finishes_with_a_completion_message():
+    from app.domains.binary_search.domain import BinarySearchDomain
+    from app.security.firewall import QuestionFirewall
+
+    async def play():
+        domain = BinarySearchDomain()
+        task = domain.generate_task(seed=17)
+        state = SessionState(session_id=uuid4(), task_id=task.task_id, task=task)
+        evaluator = Mock()
+        evaluator.evaluate_message = AsyncMock(
+            return_value=Evaluation(
+                intent="learning_attempt",
+                answer_quality="correct",
+                confidence=1,
+                misconception=None,
+            )
+        )
+        runner = TurnRunner(evaluator, domain, QuestionFirewall())
+        result = await runner.initialize_session(state)
+        for text in (
+            "Массив отсортирован по возрастанию",
+            "Весь массив",
+            "Начну с середины",
+            "Сравню с целью",
+            "Отброшу левую половину",
+            "Интервал пуст",
+            "Любой индекс",
+            str(task.accepted_indices[0]) if task.accepted_indices else "Цели нет",
+            "Пустой массив",
+        ):
+            student_message = message(state).model_copy(update={"message": text})
+            result = await runner.run_turn(student_message, result.next_state)
+        assert result.next_state.status == "completed"
+        assert result.next_state.completion_evidence is not None
+        assert result.reply.reply.endswith("Занятие завершено.")
+
+    asyncio.run(play())

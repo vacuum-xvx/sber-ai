@@ -100,6 +100,7 @@ class TopicMessage(BaseModel):
 
 
 class TopicDialogueSummary(BaseModel):
+    status: Literal["active", "completed"] = "active"
     id: UUID
     subject: Subject
     title: str

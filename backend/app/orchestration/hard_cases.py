@@ -4,12 +4,16 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from uuid import UUID
+
+from app.contracts.session import StudentMessage
 
 
 @dataclass(frozen=True)
 class EvidenceCheck:
     pattern: str
     question: str
+    claim: str | None = None
 
 
 @dataclass(frozen=True)
@@ -19,6 +23,29 @@ class Stage:
     excluded_method: str | None = None
     code: bool = False
     code_check: Callable[[str], bool] | None = None
+
+    def collect(self, message: StudentMessage, evidence: dict[str, UUID]) -> list[str]:
+        """Keep independent checks, replacing evidence when the learner revises it."""
+        text = message.message
+        missing = self.missing(text)
+        questions = [check.question for check in self.checks]
+        if any(question not in questions for question in missing):
+            evidence.clear()
+            return missing
+        correction = re.search(r"исправляю|я ошибся|я ошиблась|неверно", text, re.IGNORECASE)
+        if correction:
+            evidence.clear()
+        if self.code:
+            evidence.clear()
+        for index, check in enumerate(self.checks):
+            if check.claim and re.search(check.claim, text, re.IGNORECASE):
+                evidence.pop(str(index), None)
+        if self.excluded_method and re.search(r"(?:предел\s*(?:равен|=)|ответ\s*[:=])", text, re.IGNORECASE):
+            evidence.pop(str(len(questions) - 1), None)
+        for index, question in enumerate(questions):
+            if question not in missing:
+                evidence[str(index)] = message.message_id
+        return [question for index, question in enumerate(questions) if str(index) not in evidence]
 
     def missing(self, text: str) -> list[str]:
         normalized = unicodedata.normalize("NFKC", text.replace("²", "^2")).lower()
@@ -97,6 +124,7 @@ def limit_stage(point: int) -> Stage:
                 rf"(?:x\s*\^\s*2\s*-\s*{point**2}\s*=\s*)?(?:{left}{product}{right}|{right}{product}{left})"
                 rf"|(?:разност\w*\s+квадрат\w*|разлож\w*\s+числител\w*).{{0,40}}(?:{left}|{right})",
                 "Какое алгебраическое преобразование числителя упростит дробь?",
+                r"x\s*(?:²|\^2).*?=",
             ),
             EvidenceCheck(
                 rf"x\s*(?:≠|!=|\\ne[q]?|не\s+рав(?:ен|но)|не\s+)\s*{point}\b"
@@ -104,6 +132,7 @@ def limit_stage(point: int) -> Stage:
                 rf"|(?:стремит\w*\s+к\s*{point}[^.\n]{{0,30}}не\s+рав(?:ен|но))"
                 rf"|(?:знаменател\w*|{left})\s*не\s*(?:равен\s*)?(?:0|нул\w*)",
                 "При каком условии сокращение не меняет значение дроби?",
+                r"при\s+x\s*(?:≠|!=|=|не рав)",
             ),
             EvidenceCheck(
                 rf"(?:предел\s*(?:равен|составляет|будет|=|:)|x\s*\+\s*{point}\s*=|ответ\s*(?:равен|=|:)?|получ\w*|выйдет|итог\w*\s*(?:равен|=|:)?)"
@@ -130,18 +159,21 @@ def incline_stage(friction: int, acceleration: int, coefficient: str) -> Stage:
                 r"(?:нормаль\w*\s+(?:реакц\w*|сил\w*)|реакц\w*\s+опор\w*|\bn\s*=)"
                 r"\s*(?:равна|=|:)?\s*(?:[^;\n=]{1,35}=\s*)?40\b(?![.,]\d)",
                 "Какая составляющая силы тяжести определяет нормальную реакцию?",
+                r"(?:нормаль\w*\s+реакц\w*|\bn\s*=)[^.;\n]*\d",
             ),
             EvidenceCheck(
                 rf"(?:трени\w*|f_?\s*тр)[^.;\n]{{0,75}}(?:"
                 rf"\b{friction}\b(?![.,]\d)[^.;\n]{{0,45}}(?:вверх|против\s+(?:движения|скольжения)|назад)"
                 rf"|(?:вверх|против\s+(?:движения|скольжения)|назад)[^.;\n]{{0,45}}\b{friction}\b(?![.,]\d))",
                 "Куда направлено трение при скольжении и от чего зависит его величина?",
+                r"трени\w*[^.;\n]*(?:вверх|вниз|\d)",
             ),
             EvidenceCheck(
                 rf"(?:(?:равнодействующ\w*|результирующ\w*)\s*(?:сила\s*)?(?:равна|=|:)?\s*{30 - friction}\b(?![.,]\d)"
                 rf".{{0,65}}(?:[aа]\s*=|ускорени\w*\s*(?:равн\w*|=|:)?)\s*(?:{30 - friction}\s*/\s*5\s*=\s*)?{acceleration}\b(?![.,]\d)"
                 rf"|[aа]\s*=\s*\(\s*30\s*-\s*{friction}\s*\)\s*/\s*5\s*=\s*{acceleration}\b(?![.,]\d))",
                 "Как второй закон Ньютона связывает результирующую силу вдоль плоскости с ускорением?",
+                r"(?:ускорени\w*|\b[aа]\s*=)[^.;\n]*\d",
             ),
         ),
     )
