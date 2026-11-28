@@ -17,17 +17,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Welcome Hero Banner with Sber Light Gradient Background (Badge removed, high-contrast buttons) */}
+      {/* Welcome Hero Banner with Sber Light Gradient + Luminous White Radial Wash under button */}
       <div 
         className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-sm border border-emerald-100/60 dark:border-white/10 transition-all"
         style={{
-          backgroundImage: `url('/assets/sber-light-gradient.jpg')`,
+          backgroundImage: `radial-gradient(ellipse at 22% 70%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.72) 48%, rgba(255, 255, 255, 0.15) 85%), url('/assets/sber-light-gradient.jpg')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}
       >
         <div className="relative z-10 max-w-2xl">
-          {/* Heading */}
+          {/* Heading with high contrast */}
           <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-gray-950 mb-2">
             Привет, {user.name}!
           </h2>
@@ -37,24 +37,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             Ты завершил 4 шага на этой неделе. Рекомендуем продолжить разбор алгоритма <strong className="text-black font-bold">«Бинарный поиск»</strong> — осталось всего 3 шага до закрепления темы!
           </p>
 
-          {/* Buttons with High Contrast Design (Не сливаются с фоном!) */}
+          {/* Buttons — Green button on luminous white base stands out with 100% contrast! */}
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => onSelectTab('session')}
-              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-[#0C1014] hover:bg-[#1A222D] text-white font-semibold text-sm transition-all shadow-xl shadow-black/25 active:scale-[0.98] cursor-pointer ring-1 ring-white/15"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#21A038] hover:bg-[#1a852e] text-white font-semibold text-sm transition-all shadow-lg shadow-[#21A038]/30 ring-2 ring-white border border-[#1b852e] active:scale-95 cursor-pointer"
             >
-              <div className="w-5 h-5 rounded-full bg-[#21A038] flex items-center justify-center">
-                <Play className="w-2.5 h-2.5 fill-white text-white ml-0.5" />
-              </div>
+              <Play className="w-4 h-4 fill-white" />
               <span>Продолжить «Бинарный поиск»</span>
             </button>
 
             <button
               onClick={onOpenNewSession}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/95 hover:bg-white text-gray-900 font-semibold text-sm transition-all shadow-md shadow-black/5 border border-black/10 cursor-pointer active:scale-[0.98]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-gray-900 font-semibold text-sm transition-all shadow-sm border border-gray-200 hover:bg-gray-50 cursor-pointer active:scale-95"
             >
               <span>Выбрать другую тему</span>
-              <ArrowRight className="w-4 h-4 text-gray-700" />
+              <ArrowRight className="w-4 h-4 text-gray-600" />
             </button>
           </div>
         </div>

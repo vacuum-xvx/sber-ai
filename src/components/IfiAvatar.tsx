@@ -1,9 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import { SolarIcon } from './SolarIcon';
 
 interface IfiAvatarProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   isHappyTrigger?: boolean;
+}
+
+interface Particle {
+  id: number;
+  icon: 'heart' | 'star';
+  direction: 'left' | 'right' | 'top' | 'top-left';
 }
 
 export const IfiAvatar: React.FC<IfiAvatarProps> = ({
@@ -12,7 +19,7 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
   isHappyTrigger = false,
 }) => {
   const [isBlushing, setIsBlushing] = useState(false);
-  const [particles, setParticles] = useState<{ id: number; symbol: string; x: number }[]>([]);
+  const [particles, setParticles] = useState<Particle[]>([]);
 
   const sizeClasses = {
     sm: 'w-8 h-8',
@@ -24,12 +31,13 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
   const triggerReaction = () => {
     setIsBlushing(true);
 
-    // Spawn cute floating hearts and sparkles
     const newId = Date.now();
-    const symbols = ['♥', '✨', '♥', '★'];
-    const newParticles = [
-      { id: newId + 1, symbol: '♥', x: -12 },
-      { id: newId + 2, symbol: '✨', x: 12 },
+    // 4 distinct particles bursting out to left, right, top, and top-left
+    const newParticles: Particle[] = [
+      { id: newId + 1, icon: 'heart', direction: 'left' },
+      { id: newId + 2, icon: 'star', direction: 'top' },
+      { id: newId + 3, icon: 'heart', direction: 'right' },
+      { id: newId + 4, icon: 'star', direction: 'top-left' },
     ];
     setParticles((prev) => [...prev, ...newParticles]);
 
@@ -38,8 +46,8 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
     }, 1500);
 
     setTimeout(() => {
-      setParticles((prev) => prev.filter((p) => p.id !== newId + 1 && p.id !== newId + 2));
-    }, 1700);
+      setParticles((prev) => prev.filter((p) => p.id < newId));
+    }, 1800);
   };
 
   useEffect(() => {
@@ -55,27 +63,50 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
 
   return (
     <div className="relative inline-block select-none">
-      {/* Floating Blush Particles on Click / Trigger */}
-      {particles.map((p) => (
-        <span
-          key={p.id}
-          className="absolute -top-4 left-1/2 text-rose-500 font-bold text-xs pointer-events-none animate-float-up z-20"
-          style={{ transform: `translateX(${p.x}px)` }}
-        >
-          {p.symbol}
-        </span>
-      ))}
+      {/* 
+        Multi-directional Floating Solar Vector Icons:
+        Bursts out left, right, and top rather than in a single stack!
+      */}
+      {particles.map((p) => {
+        const animClass =
+          p.direction === 'left'
+            ? 'animate-burst-left'
+            : p.direction === 'right'
+            ? 'animate-burst-right'
+            : p.direction === 'top'
+            ? 'animate-burst-top'
+            : 'animate-burst-top-left';
 
-      {/* Main Avatar Button */}
+        return (
+          <span
+            key={p.id}
+            className={`absolute -top-2 left-1/2 pointer-events-none z-20 ${animClass}`}
+          >
+            {p.icon === 'heart' ? (
+              <SolarIcon
+                name="heart-bold"
+                className="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_2px_4px_rgba(244,63,94,0.4)]"
+              />
+            ) : (
+              <SolarIcon
+                name="stars-minimalistic-bold"
+                className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_2px_4px_rgba(251,191,36,0.5)]"
+              />
+            )}
+          </span>
+        );
+      })}
+
+      {/* Main Avatar Button with Sber Green Ring */}
       <button
         type="button"
         onClick={handleClick}
         title="Погладить ИФИ :3 (нажми, чтобы порадовать!)"
         className={`relative ${sizeClasses[size]} rounded-full overflow-hidden flex-shrink-0 shadow-sm ring-2 ${
-          isBlushing ? 'ring-rose-400 shadow-rose-300/50 scale-105' : 'ring-[#21A038]/30'
+          isBlushing ? 'ring-[#21A038] shadow-[#21A038]/30 scale-105' : 'ring-[#21A038]/30'
         } bg-[#E2F7E7] dark:bg-[#161B22] cursor-pointer transition-all duration-300 group hover:scale-105 active:scale-95 ${className}`}
       >
-        {/* Mascot Photo with Dynamic Ear Wiggle Animation */}
+        {/* Mascot Photo with Ear Wiggle Keyframe Animation */}
         <img
           src="/assets/ifi-avatar.png"
           alt="Маскот ИФИ"
@@ -84,18 +115,23 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
           }`}
         />
 
-        {/* Cute Blushing Cheeks Overlay — Strictly Positioned Right Under the Eyes (Y = 73%) */}
+        {/* 
+          Two Separate, Delicate Blush Spots Under the Eyes (Shifted right as requested):
+          - Left cheek blush: X=29%, Y=75% (directly under left eye)
+          - Right cheek blush: X=67%, Y=75% (directly under right eye)
+          - Center (mouth and nose) is completely clear!
+        */}
         {isBlushing && (
           <div className="absolute inset-0 pointer-events-none z-10">
-            {/* Left cheek blush — exactly below left eye */}
+            {/* Left cheek blush */}
             <div 
-              className="absolute w-3.5 h-2 rounded-full bg-rose-400/85 blur-[1px] animate-pulse"
-              style={{ top: '73%', left: '26%' }}
+              className="absolute w-2 h-1 rounded-full bg-rose-400/55 blur-[0.4px] animate-pulse"
+              style={{ top: '75%', left: '29%' }}
             />
-            {/* Right cheek blush — exactly below right eye */}
+            {/* Right cheek blush */}
             <div 
-              className="absolute w-3.5 h-2 rounded-full bg-rose-400/85 blur-[1px] animate-pulse"
-              style={{ top: '73%', right: '26%' }}
+              className="absolute w-2 h-1 rounded-full bg-rose-400/55 blur-[0.4px] animate-pulse"
+              style={{ top: '75%', left: '67%' }}
             />
           </div>
         )}

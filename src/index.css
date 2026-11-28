@@ -1,9 +1,15 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
     font-family: 'Golos Text', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -63,6 +69,12 @@
   background: rgba(255, 255, 255, 0.28);
 }
 
+/* KaTeX in-line styling */
+.katex {
+  font-size: 1.05em;
+  text-rendering: auto;
+}
+
 /* Advanced Playful Ear Wiggle & Head Tilt Animation for Ifi Mascot */
 @keyframes ear-wiggle-pro {
   0% { transform: scale(1.08) rotate(0deg); }
@@ -73,11 +85,29 @@
   100% { transform: scale(1.08) rotate(0deg); }
 }
 
-@keyframes float-up {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.6); }
-  30% { opacity: 1; transform: translate(-50%, -10px) scale(1.25); }
-  70% { opacity: 0.9; transform: translate(-50%, -20px) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%, -32px) scale(0.8); }
+/* Multi-directional particle burst animations (left, top, right) */
+@keyframes burst-left {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  35% { opacity: 1; transform: translate(-26px, -14px) scale(1.2) rotate(-22deg); }
+  100% { opacity: 0; transform: translate(-42px, -30px) scale(0.7) rotate(-40deg); }
+}
+
+@keyframes burst-right {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  35% { opacity: 1; transform: translate(14px, -14px) scale(1.2) rotate(22deg); }
+  100% { opacity: 0; transform: translate(28px, -30px) scale(0.7) rotate(40deg); }
+}
+
+@keyframes burst-top {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  35% { opacity: 1; transform: translate(-50%, -18px) scale(1.3); }
+  100% { opacity: 0; transform: translate(-50%, -38px) scale(0.75); }
+}
+
+@keyframes burst-top-left {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  35% { opacity: 1; transform: translate(-18px, -20px) scale(1.15) rotate(-12deg); }
+  100% { opacity: 0; transform: translate(-28px, -36px) scale(0.7) rotate(-25deg); }
 }
 
 .animate-ear-wiggle-pro {
@@ -85,6 +115,18 @@
   animation: ear-wiggle-pro 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.animate-float-up {
-  animation: float-up 1.4s ease-out forwards;
+.animate-burst-left {
+  animation: burst-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.animate-burst-right {
+  animation: burst-right 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.animate-burst-top {
+  animation: burst-top 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.animate-burst-top-left {
+  animation: burst-top-left 1.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }

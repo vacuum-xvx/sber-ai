@@ -9,15 +9,17 @@ import { DashboardView } from './components/DashboardView';
 import { ProgressView } from './components/ProgressView';
 import { LibraryView } from './components/LibraryView';
 import { DisciplineView } from './components/DisciplineView';
+import { ProfileView } from './components/ProfileView';
+import { LoginView } from './components/LoginView';
 import { NewSessionModal } from './components/NewSessionModal';
-import { SettingsModal } from './components/SettingsModal';
+import { SolarIcon } from './components/SolarIcon';
 
 export const App: React.FC = () => {
+  const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<TabType>('session');
   const [user, setUser] = useState(initialUser);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -29,7 +31,18 @@ export const App: React.FC = () => {
 
   const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
-  // Derive header title and badge from current tab (Clean vector icons instead of emojis)
+  const handleLogin = (name?: string) => {
+    if (name && name.trim()) {
+      setUser((prev) => ({ ...prev, name: name.trim() }));
+    }
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+  };
+
+  // Derive header title and badge from current tab
   const getHeaderMeta = () => {
     switch (currentTab) {
       case 'session':
@@ -41,15 +54,22 @@ export const App: React.FC = () => {
       case 'library':
         return { title: 'Библиотека задач', badge: <Bookmark className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'discipline_math':
-        return { title: 'Математика', badge: <span className="font-mono text-sm font-bold">Σ</span>, totalSteps: 5, currentStep: 2 };
+        return { title: 'Математика', badge: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span>, totalSteps: 5, currentStep: 2 };
       case 'discipline_physics':
         return { title: 'Физика', badge: <Atom className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'discipline_cs':
         return { title: 'Информатика', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+      case 'profile':
+        return { title: 'Профиль и настройки', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       default:
         return { title: 'Бинарный поиск', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
     }
   };
+
+  // If not authenticated, render the clean Login Page with mascot
+  if (!isAuthenticated) {
+    return <LoginView onLogin={handleLogin} />;
+  }
 
   const headerMeta = getHeaderMeta();
 
@@ -60,7 +80,7 @@ export const App: React.FC = () => {
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
         onOpenNewSession={() => setIsNewSessionOpen(true)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => setCurrentTab('profile')}
         user={user}
       />
 
@@ -103,21 +123,21 @@ export const App: React.FC = () => {
         {currentTab === 'discipline_cs' && (
           <DisciplineView discipline="cs" onSelectTab={setCurrentTab} />
         )}
+        {currentTab === 'profile' && (
+          <ProfileView
+            user={user}
+            isDarkMode={isDarkMode}
+            onToggleDarkMode={toggleDarkMode}
+            onLogout={handleLogout}
+          />
+        )}
       </main>
 
-      {/* Modals */}
+      {/* New Session Modal */}
       <NewSessionModal
         isOpen={isNewSessionOpen}
         onClose={() => setIsNewSessionOpen(false)}
         onStartSession={(tab) => setCurrentTab(tab)}
-      />
-
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        user={user}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={toggleDarkMode}
       />
     </div>
   );

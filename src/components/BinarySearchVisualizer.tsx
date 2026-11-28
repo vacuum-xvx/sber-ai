@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, BarChart2, Info, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight, RotateCcw, CheckCircle2, Info } from 'lucide-react';
+import { SolarIcon } from './SolarIcon';
 
 interface StepState {
   stepIndex: number;
   left: number;
   right: number;
   mid: number;
-  comment: string;
-  comparison: string;
-  action: string;
+  actionText: string;
   isFound?: boolean;
 }
 
@@ -21,33 +20,38 @@ const steps: StepState[] = [
     left: 0,
     right: 6,
     mid: 3, // index 3 -> value 12
-    comment: 'Ищем число 17 в диапазоне [2...31]. Вычисляем середину.',
-    comparison: 'Середина массива = 12. Сравниваем: 17 > 12',
-    action: 'Число 17 больше 12 → отбрасываем левую половину, сдвигаем левую границу: L = mid + 1',
+    actionText: '17 > 12 → число больше середины, отбрасываем левую часть и сдвигаем границу: L = 4',
   },
   {
     stepIndex: 2,
     left: 4, // index 4 -> 17
     right: 6, // index 6 -> 31
     mid: 5, // index 5 -> 23
-    comment: 'Новый диапазон поиска: [17, 23, 31]. Вычисляем новую середину.',
-    comparison: 'Середина массива = 23. Сравниваем: 17 < 23',
-    action: 'Число 17 меньше 23 → отбрасываем правую половину, сдвигаем правую границу: R = mid - 1',
+    actionText: '17 < 23 → число меньше середины, отбрасываем правую часть и сдвигаем границу: R = 4',
   },
   {
     stepIndex: 3,
     left: 4, // index 4 -> 17
     right: 4, // index 4 -> 17
     mid: 4, // index 4 -> 17
-    comment: 'Диапазон сузился до одного элемента: [17].',
-    comparison: 'Середина массива = 17. Сравниваем: 17 == 17',
-    action: 'Элемент 17 успешно найден на позиции (индекс 4)!',
+    actionText: 'arr[4] = 17 совпало с целью. Элемент успешно найден за 3 шага!',
     isFound: true,
   },
 ];
 
-export const BinarySearchVisualizer: React.FC = () => {
+interface BinarySearchVisualizerProps {
+  externalStep?: number;
+}
+
+export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({ externalStep }) => {
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
+
+  useEffect(() => {
+    if (typeof externalStep === 'number' && externalStep >= 0 && externalStep < steps.length) {
+      setCurrentStepIdx(externalStep);
+    }
+  }, [externalStep]);
+
   const current = steps[currentStepIdx];
 
   const handlePrev = () => {
@@ -58,107 +62,122 @@ export const BinarySearchVisualizer: React.FC = () => {
     if (currentStepIdx < steps.length - 1) setCurrentStepIdx((prev) => prev + 1);
   };
 
+  const handleReset = () => {
+    setCurrentStepIdx(0);
+  };
+
   return (
-    <div className="my-2 bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] rounded-2xl p-4 shadow-sm max-w-xl transition-all">
-      {/* Header bar */}
-      <div className="flex items-center justify-between pb-3 border-b border-gray-50 dark:border-gray-800">
+    <div className="my-2 bg-white dark:bg-[#161B22] border border-gray-200 dark:border-[#262C36] rounded-2xl p-4 sm:p-5 shadow-xs w-full max-w-xl transition-all select-none">
+      {/* Header Bar */}
+      <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038]">
-            <BarChart2 className="w-4 h-4" />
+            <SolarIcon name="chart-square-bold" className="w-4 h-4" />
           </div>
-          <span className="font-semibold text-sm text-gray-900 dark:text-gray-100">
-            Визуализация
-          </span>
-          <span className="text-xs text-gray-400 font-medium ml-1">
+          <div>
+            <h4 className="font-semibold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
+              Визуализация
+            </h4>
+          </div>
+          <span className="text-xs text-gray-400 font-medium">
             (Шаг {currentStepIdx + 1} из {steps.length})
           </span>
         </div>
 
-        {/* Step controls */}
-        <div className="flex items-center gap-1.5">
+        {/* Step Controls */}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handleReset}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            title="Сбросить к началу"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
           <button
             onClick={handlePrev}
             disabled={currentStepIdx === 0}
-            className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:pointer-events-none transition-colors"
-            title="Предыдущий шаг"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+            title="Назад"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             onClick={handleNext}
             disabled={currentStepIdx === steps.length - 1}
-            className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:pointer-events-none transition-colors"
-            title="Следующий шаг"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+            title="Вперед"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Target indicator */}
-      <div className="mt-3 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-        <span>Цель: ищем число <strong className="text-gray-900 dark:text-white font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded text-xs">{targetValue}</strong></span>
-        <span className="font-mono text-[11px] text-gray-400">
+      {/* Target & Active Range */}
+      <div className="mt-3 flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
+        <span className="flex items-center gap-1.5 font-medium">
+          <span>Цель:</span>
+          <span className="font-mono font-bold text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded text-xs border border-gray-200 dark:border-gray-700">
+            {targetValue}
+          </span>
+        </span>
+        <span className="font-mono text-xs text-gray-400">
           Диапазон: [{current.left}...{current.right}]
         </span>
       </div>
 
-      {/* Array Display matching screenshot */}
-      <div className="mt-3 py-2 flex items-center justify-center">
-        <div className="flex items-center gap-1.5 sm:gap-2">
+      {/* Array Elements Grid — Clean, ZERO overlap */}
+      <div className="mt-4 pb-12 relative flex justify-center">
+        <div className="flex items-start gap-1.5 sm:gap-2">
           {arrayData.map((val, idx) => {
             const isMid = idx === current.mid;
             const inRange = idx >= current.left && idx <= current.right;
-            const isTargetFound = current.isFound && idx === current.mid;
+            const isFound = current.isFound && idx === current.mid;
 
             return (
-              <div key={idx} className="flex flex-col items-center">
+              <div key={idx} className="flex flex-col items-center relative">
+                {/* Element Box */}
                 <div
-                  className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg font-mono text-sm font-semibold transition-all duration-200 border ${
-                    isTargetFound
-                      ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm scale-105'
+                  className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl font-mono text-sm font-semibold transition-all duration-200 border ${
+                    isFound
+                      ? 'bg-[#21A038] text-white border-[#1b852e] shadow-md shadow-[#21A038]/30 scale-105'
                       : isMid
-                      ? 'bg-[#EAF7EE] text-[#12461D] border-[#21A038] shadow-sm ring-2 ring-[#21A038]/20'
+                      ? 'bg-[#EAF7EE] text-[#12461D] dark:text-[#8FE0A5] border-[#21A038] shadow-sm ring-2 ring-[#21A038]/30 scale-105'
                       : inRange
-                      ? 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:border-gray-300'
-                      : 'bg-gray-50 dark:bg-gray-900/60 text-gray-300 dark:text-gray-600 border-dashed border-gray-200 dark:border-gray-800 opacity-40 line-through'
+                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-600'
+                      : 'bg-gray-100/60 dark:bg-gray-900/40 text-gray-400 dark:text-gray-600 border-gray-200/50 dark:border-gray-800/50 opacity-35'
                   }`}
                 >
                   {val}
                 </div>
-                <span className="text-[10px] text-gray-400 mt-1 font-mono">{idx}</span>
+
+                {/* Index Number */}
+                <span className="text-[10px] text-gray-400 mt-1 font-mono">
+                  {idx}
+                </span>
+
+                {/* Arrow and Indicator Pill strictly under this specific mid column! */}
+                {isMid && (
+                  <div className="absolute top-[46px] left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-10 w-max pt-1">
+                    <span className="text-[#21A038] font-bold text-sm leading-none animate-bounce">
+                      ↑
+                    </span>
+                    <span className="mt-1 px-2.5 py-0.5 rounded-full bg-[#EAF7EE] dark:bg-[#153422] text-[#12461D] dark:text-[#8FE0A5] text-[10px] font-bold border border-[#21A038]/30 shadow-xs whitespace-nowrap">
+                      {isFound ? `Найдено: ${val}` : `Середина (${val})`}
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Indicator Arrow & Label directly matching screenshot */}
-      <div className="mt-1 flex flex-col items-center justify-center">
-        <div className="text-[#21A038] font-bold text-sm leading-none animate-bounce">
-          ↑
-        </div>
-        <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-200 shadow-2xs">
-          {current.isFound ? (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
-              <span>Число {targetValue} найдено!</span>
-            </>
-          ) : (
-            <span>Середина массива ({arrayData[current.mid]})</span>
-          )}
-        </div>
-      </div>
-
-      {/* Explanation Footer */}
-      <div className="mt-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-xs space-y-1">
-        <div className="flex items-start gap-1.5 text-gray-700 dark:text-gray-300 font-medium">
-          <Info className="w-3.5 h-3.5 text-[#21A038] mt-0.5 flex-shrink-0" />
-          <span>{current.comparison}</span>
-        </div>
-        <p className="text-gray-500 dark:text-gray-400 pl-5 text-[11px] leading-relaxed">
-          {current.action}
-        </p>
+      {/* Clean Single-Sentence Explanation (NO verbose overload) */}
+      <div className="mt-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300">
+        <Info className="w-3.5 h-3.5 text-[#21A038] mt-0.5 flex-shrink-0" />
+        <span className="leading-relaxed">
+          {current.actionText}
+        </span>
       </div>
     </div>
   );
