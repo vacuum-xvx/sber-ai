@@ -146,25 +146,38 @@ class CatalogRunner:
             return await self._reasoning_turn(state, message, exercise)
         transfer = state.phase == LearningPhase.TRANSFER
         answer = exercise.transfer_answer if transfer else exercise.answer
-        if (
-            re.fullmatch(r"[+-]?[0-9]{1,12}", message.message)
-            and int(message.message) == answer
-        ):
-            if transfer:
-                state.completion_evidence = CompletionEvidence(
-                    solution_message_id=state.concepts[0].evidence_ids[0],
-                    transfer_message_id=message.message_id,
-                    verified_concepts=[],
-                )
-                state.phase = LearningPhase.COMPLETED
-                state.status = SessionStatus.COMPLETED
-                return self._reply(
-                    state, "completed", "Ответ верный. Занятие завершено."
-                )
-            # Retain the solution ID in the snapshot across repeated transfer attempts.
-            state.concepts[0].evidence_ids = [message.message_id]
-            state.phase = LearningPhase.TRANSFER
-            return self._reply(state, "transfer", exercise.transfer)
+        stripped = message.message.strip()
+        num_match = (
+            re.fullmatch(r"[+-]?[0-9]{1,12}", stripped)
+            or re.fullmatch(
+                r"(?:ответ|результат|итог|ускорение|предел|длина|индекс|масса|сила|импульс|[a-zа-я])\s*(?:=|:|равен|равна|равно)?\s*([+-]?[0-9]{1,12})(?:\s*(?:м/с\^?2|м/с²|м/с|н|кг·м/с|кг))?",
+                stripped,
+                flags=re.IGNORECASE,
+            )
+            or re.fullmatch(
+                r"([+-]?[0-9]{1,12})\s*(?:м/с\^?2|м/с²|м/с|н|кг·м/с|кг)",
+                stripped,
+                flags=re.IGNORECASE,
+            )
+        )
+        if num_match:
+            parsed_num = int(num_match.group(1) if num_match.lastindex else num_match.group(0))
+            if parsed_num == answer:
+                if transfer:
+                    state.completion_evidence = CompletionEvidence(
+                        solution_message_id=state.concepts[0].evidence_ids[0],
+                        transfer_message_id=message.message_id,
+                        verified_concepts=[],
+                    )
+                    state.phase = LearningPhase.COMPLETED
+                    state.status = SessionStatus.COMPLETED
+                    return self._reply(
+                        state, "completed", "Ответ верный. Занятие завершено."
+                    )
+                # Retain the solution ID in the snapshot across repeated transfer attempts.
+                state.concepts[0].evidence_ids = [message.message_id]
+                state.phase = LearningPhase.TRANSFER
+                return self._reply(state, "transfer", exercise.transfer)
         phase = "transfer" if transfer else "original"
         hints = (
             (

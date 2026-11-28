@@ -47,11 +47,12 @@ def _sanitize_socratic_text(
     cleaned = re.sub(r"\n+\?\Z", "?", cleaned).strip()
     if (
         not cleaned
-        or len(cleaned) > 650
-        or not cleaned.endswith("?")
+        or len(cleaned) > 900
         or _FORBIDDEN_SOCRATIC_OUTPUT.search(cleaned)
     ):
         return fallback_question
+    if "?" not in cleaned:
+        cleaned = f"{cleaned.rstrip('.! ')} — {fallback_question[0].lower()}{fallback_question[1:]}"
     if forbidden_tokens:
         lowered = cleaned.casefold()
         for token in forbidden_tokens:

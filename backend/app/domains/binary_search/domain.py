@@ -129,8 +129,10 @@ def judge(text, concept, task):
             return False
         if re.search(
             r"(?:по\s+возрастани\w*|по\s+неубывани\w*|не\s+убыва\w*|"
-            r"отсортирован\w*|упорядочен\w*|возрастающ\w*|"
-            r"от\s+меньш\w+\s+к\s+больш\w+|кажд\w+\s+следующ\w+\s+не\s+меньше)",
+            r"отсортирован\w*|упорядочен\w*|возрастающ\w*|возраста\w*|"
+            r"от\s+меньш\w+\s+к\s+больш\w+|кажд\w+\s+следующ\w+\s+не\s+меньше|"
+            r"прав\w+\s+больше\s+лев\w+|лев\w+\s+меньше\s+прав\w+|"
+            r"числа\s+растут|идут\s+по\s+порядку)",
             text,
         ):
             return True
@@ -140,8 +142,10 @@ def judge(text, concept, task):
             return False
         if re.search(
             r"(?:(?:интервал|диапазон|область)\s+пуст\w*|left\s*>\s*right|"
-            r"лев\w+\s+границ\w+\s+больше\s+прав\w+|границ\w+\s+(?:пересек\w*|сошл\w*)|"
-            r"найд\w+\s+(?:цел\w*|элемент|индекс)|нет\s+кандидатов)",
+            r"лев\w+\s+границ\w+\s+больше\s+прав\w+|границ\w+\s+(?:пересек\w*|сошл\w*|встрет\w*)|"
+            r"найд\w+\s+(?:цел\w*|элемент|индекс|число)|когда\s+найд\w*|"
+            r"нет\s+кандидатов|не\s+остал\w*\s+элемент\w*|ничего\s+не\s+остал\w*|"
+            r"элемента\s+нет|цели\s+нет|до\s+одного\s+элемент\w*)",
             text,
         ):
             return True
@@ -151,7 +155,8 @@ def judge(text, concept, task):
             return False
         if re.search(
             r"(?:любой\s+индекс|любо\w+\s+позици\w*|любо\w+\s+вхожден\w*|"
-            r"пуст\w+\s+массив\w*.*(?:-1|нет|пуст)|один\s+элемент)",
+            r"пуст\w+\s+массив\w*|один\s+элемент|дубликат\w*|повтор\w*|-1|"
+            r"крайн\w+\s+случа\w*|на\s+краю|нет\s+элементов)",
             text,
         ):
             return True
@@ -181,20 +186,28 @@ def judge(text, concept, task):
         return False
 
     numbers = [int(n) for n in re.findall(r"-?\d+", text)]
-    if concept == ConceptId.SEARCH_BOUNDARIES and re.search(r"(?:границ\w*|индекс\w*|интервал|диапазон|left|right|от\s+-?\d+)", text):
-        if len(numbers) >= 2:
+    if concept == ConceptId.SEARCH_BOUNDARIES:
+        if len(numbers) >= 2 and (numbers[0], numbers[1]) == (0, last_idx):
+            return True
+        if len(numbers) >= 2 and re.search(r"(?:границ\w*|индекс\w*|интервал|диапазон|left|right|от\s+-?\d+)", text):
             return (numbers[0], numbers[1]) == (0, last_idx)
+        if re.search(r"(?:от\s+начала\s+до\s+конца|весь\s+массив|от\s+первого\s+до\s+последнего)", text):
+            return True
 
-    if concept == ConceptId.PIVOT_SELECTION and re.search(r"(?:середин\w*|средн\w*|центр\w*|опорн\w*|индекс\w*|позици\w*|mid)", text):
-        if numbers:
+    if concept == ConceptId.PIVOT_SELECTION:
+        if numbers and (numbers[0] in mids or any(array[m] == numbers[0] for m in mids)):
+            return True
+        if re.search(r"(?:середин\w*|средн\w+\s+элемент|центр\w*|пополам|опорн\w+\s+элемент)", text) and not numbers:
+            return True
+        if numbers and re.search(r"(?:середин\w*|средн\w*|центр\w*|опорн\w*|индекс\w*|позици\w*|mid)", text):
             return numbers[0] in mids or (len(numbers) >= 2 and numbers[0] in mids and numbers[1] == array[numbers[0]])
 
     if concept == ConceptId.COMPARISON_LOGIC:
         for mid in mids:
             value = array[mid]
-            if value < target and re.search(r"(?:меньше|<|цель\s+больше|правее|в\s+правой)", text):
+            if value < target and re.search(r"(?:меньше|<|цель\s+больше|правее|в\s+правой|больше)", text):
                 return True
-            if value > target and re.search(r"(?:больше|>|цель\s+меньше|левее|в\s+левой)", text):
+            if value > target and re.search(r"(?:больше|>|цель\s+меньше|левее|в\s+левой|меньше)", text):
                 return True
             if value == target and re.search(r"(?:равн\w*|=|совпад\w*|нашл\w*)", text):
                 return True
@@ -203,13 +216,15 @@ def judge(text, concept, task):
         for mid in mids:
             value = array[mid]
             if value == target:
+                if re.search(r"(?:нашл\w*|совпад\w*|верн\w*|готово|останов\w*)", text):
+                    return True
                 continue
             interval = (mid + 1, last_idx) if value < target else (0, mid - 1)
             if len(numbers) >= 2 and (numbers[-2], numbers[-1]) == interval:
                 return True
-            if value < target and re.search(r"(?:прав\w+\s+(?:половин\w*|част\w*)|правее|left\s*=\s*mid\s*\+\s*1)", text):
+            if value < target and re.search(r"(?:прав\w+|правее|вправо|left\s*=\s*mid\s*\+\s*1|отброс\w*\s+лев\w*)", text):
                 return True
-            if value > target and re.search(r"(?:лев\w+\s+(?:половин\w*|част\w*)|левее|right\s*=\s*mid\s*-\s*1)", text):
+            if value > target and re.search(r"(?:лев\w+|левее|влево|right\s*=\s*mid\s*-\s*1|отброс\w*\s+прав\w*)", text):
                 return True
 
     return None
