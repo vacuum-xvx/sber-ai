@@ -4,10 +4,10 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from app.contracts.enums import ConceptId
 from app.contracts.session import SessionState, StudentMessage
 from app.domains.binary_search import generate_task, get_question_bank, validate_attempt
-
 
 DATA = json.loads((Path(__file__).resolve().parents[3] / "evaluation/binary_search.json").read_text())
 
