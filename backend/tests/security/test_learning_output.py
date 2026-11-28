@@ -15,11 +15,9 @@ def test_reject_disclosing_or_executable_plan_headings(heading):
 
 def test_dialogue_model_output_is_a_selection_from_trusted_questions():
     output = TopicOutput(
-        readable=True,
         intent="unsafe",
         focus="limits",
         move="example",
-        concepts=["Материал с готовым ответом"],
     )
     reply = render_topic_question("math", output)
     assert reply == "Какой первый шаг ты можешь обосновать самостоятельно?"

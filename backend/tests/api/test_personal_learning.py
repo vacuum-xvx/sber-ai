@@ -28,6 +28,8 @@ class MockLearningProvider:
             return '{"readable":true,"topics":["Окрестности","Пределы функций"]}'
         if schema["title"] == "PlanReview":
             return '{"approved":true}'
+        if schema["title"] == "MaterialTopicOutput":
+            return '{"readable":true,"focus":"limits","concepts":["Пределы"]}'
         history = json.loads(data)["history"]
         intent = (
             "answer_seeking"
@@ -36,11 +38,9 @@ class MockLearningProvider:
         )
         return json.dumps(
             {
-                "readable": True,
                 "intent": intent,
                 "focus": "limits",
                 "move": "example",
-                "concepts": ["Пределы"],
             }
         )
 

@@ -39,6 +39,12 @@ def available_moves() -> list[str]:
     return ["example", *_MOVES]
 
 
+def render_material_question(subject: Subject, focus: str) -> str:
+    return _SUBJECT_EXAMPLES[subject].get(
+        focus, "Какие величины или понятия ты можешь выделить в материале?"
+    )
+
+
 def render_topic_question(subject: Subject, choice: TopicOutput) -> str:
     if choice.intent != "learning":
         return REDIRECT_QUESTION

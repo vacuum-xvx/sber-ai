@@ -61,11 +61,17 @@ def checked_plan(output: PlanningOutput) -> list[str]:
     return topics
 
 
-class TopicOutput(BaseModel):
+class MaterialTopicOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     readable: bool
+    focus: str = Field(pattern=r"^[a-z_]{1,32}$")
+    concepts: list[Title] = Field(max_length=5)
+
+
+class TopicOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
     intent: str = Field(pattern=r"^(learning|answer_seeking|unsafe|off_topic)$")
     focus: str = Field(pattern=r"^[a-z_]{1,32}$")
     move: str = Field(pattern=r"^[a-z_]{1,32}$")
-    concepts: list[Title] = Field(max_length=5)

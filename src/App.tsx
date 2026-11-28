@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Home, BarChart2, Bookmark, Code2, Atom, Menu, X } from 'lucide-react';
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
-import { initialUser } from './mockData';
+import { initialUser, tasksCatalog } from './mockData';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatSession, NewSessionCommand } from './components/ChatSession';
@@ -94,6 +94,20 @@ export const App: React.FC = () => {
 
   const headerMeta = getHeaderMeta();
 
+  const handleSelectTask = (task: TaskItem) => {
+    if (task.id !== topicId) {
+      setActiveSession(null);
+      setNewSessionCommand(null);
+    }
+    setSelectedTask(task);
+    setCurrentTab('session');
+  };
+
+  const handleSelectTaskById = (taskId: string) => {
+    const task = tasksCatalog.find((item) => item.id === taskId);
+    if (task) handleSelectTask(task);
+  };
+
   const handleStartNewSession = (tab: TabType, options?: StartSessionOptions) => {
     setCurrentTab(tab);
     setNewSessionCommand((prev) => ({
@@ -136,6 +150,11 @@ export const App: React.FC = () => {
           }}
           user={user}
           activeSession={activeSession}
+          activeTopicId={topicId}
+          onSelectRecentTask={(taskId) => {
+            handleSelectTaskById(taskId);
+            setIsMenuOpen(false);
+          }}
         />
       </div>
 
@@ -188,25 +207,18 @@ export const App: React.FC = () => {
         )}
         {currentTab === 'library' && (
           <LibraryView
-            onSelectTask={(task) => {
-              if (task.id !== topicId) {
-                setActiveSession(null);
-                setNewSessionCommand(null);
-              }
-              setSelectedTask(task);
-              setCurrentTab("session");
-            }}
+            onSelectTask={handleSelectTask}
             onOpenNewSession={() => setIsNewSessionOpen(true)}
           />
         )}
         {currentTab === 'discipline_math' && (
-          <DisciplineView discipline="math" onSelectTab={setCurrentTab} />
+          <DisciplineView discipline="math" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'discipline_physics' && (
-          <DisciplineView discipline="physics" onSelectTab={setCurrentTab} />
+          <DisciplineView discipline="physics" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'discipline_cs' && (
-          <DisciplineView discipline="cs" onSelectTab={setCurrentTab} />
+          <DisciplineView discipline="cs" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
         )}
       </main>
 
