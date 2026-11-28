@@ -20,7 +20,7 @@ interface SidebarProps {
   onOpenNewSession: () => void;
   onOpenSettings: () => void;
   user: UserProfile;
-  activeTopicId: string;
+  activeTopicId: string | null;
   onSelectRecentTask: (taskId: string) => void;
   activeSession?: SessionResponse | null;
 }

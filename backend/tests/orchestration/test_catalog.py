@@ -5,6 +5,7 @@ import pytest
 
 from app.contracts.enums import LearningPhase, SessionStatus
 from app.contracts.session import SessionState, StudentMessage
+from app.core.projections import project_session_response
 from app.orchestration.catalog import EXERCISES, CatalogRunner, catalog_task
 
 
@@ -31,11 +32,22 @@ def test_topic_has_separate_exercise_and_transfer(topic_id):
         wrong = await send(first.next_state, "Не понимаю")
         assert wrong.next_state.status == SessionStatus.ACTIVE
         assert exercise.hint in wrong.reply.reply
-        solved = await send(wrong.next_state, str(exercise.answer))
+        another_hint = await send(wrong.next_state, "Не понимаю")
+        assert another_hint.reply.reply != wrong.reply.reply
+        solved = await send(another_hint.next_state, str(exercise.answer))
         assert solved.next_state.phase == LearningPhase.TRANSFER
         assert solved.reply.reply == exercise.transfer
         restored = SessionState.model_validate_json(solved.next_state.model_dump_json())
-        completed = await send(restored, str(exercise.transfer_answer))
+        projected = project_session_response(
+            restored,
+            first_message_id=uuid4(),
+            first_message_reply=first.reply.reply,
+        )
+        assert projected.task.statement == solved.reply.reply
+        transfer_hint = await send(restored, "Как мне проверить своё рассуждение?")
+        next_hint = await send(transfer_hint.next_state, "Как мне проверить своё рассуждение?")
+        assert transfer_hint.reply.reply != next_hint.reply.reply
+        completed = await send(next_hint.next_state, str(exercise.transfer_answer))
         assert completed.next_state.status == SessionStatus.COMPLETED
         evidence = completed.next_state.completion_evidence
         assert evidence.solution_message_id != evidence.transfer_message_id

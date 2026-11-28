@@ -5,7 +5,6 @@ import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
-import { expandCourseTask } from '../courseTopics';
 import { PersonalLearning } from './PersonalLearning';
 import type { Course, Subject } from '../personalLearningApi';
 
@@ -99,7 +98,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
-    const courseTasks = mainTask ? expandCourseTask(mainTask) : [];
+    const courseTasks = mainTask ? [mainTask] : [];
     return (
       <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
         <CourseProgram
@@ -126,7 +125,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Курсы</span>
+            <span>Внешние курсы</span>
             {activeTab === 'all' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
@@ -238,7 +237,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-display font-bold text-gray-900 dark:text-white">
-            {activeTab === 'completed' ? 'Завершённые курсы' : 'Курсы'}
+            {activeTab === 'completed' ? 'Завершённые курсы' : 'Внешние курсы'}
           </h3>
           <span className="text-xs text-gray-400 font-medium">
             Найдено: {displayedCourses.length + displayedPersonalCourses.length}

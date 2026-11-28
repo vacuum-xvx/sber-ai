@@ -1,7 +1,6 @@
 import React from 'react';
 import { Play } from 'lucide-react';
 import type { TaskItem } from '../types';
-import { expandCourseTask } from '../courseTopics';
 import { tasksCatalog } from '../mockData';
 import { SolarIcon } from './SolarIcon';
 
@@ -20,21 +19,21 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
   const titles = {
     math: {
       taskId: 'task-limit',
-      topic: 'Предел функции и неопределенности',
+      topic: 'Предел без правила Лопиталя',
       name: 'Математика',
       icon: <span className="font-mono text-base font-bold text-[#21A038]">Σ</span>,
       subtitle: 'Математический анализ, линейная алгебра и теория вероятностей',
     },
     physics: {
-      taskId: 'task-newton-second',
-      topic: 'Второй закон Ньютона и силы',
+      taskId: 'task-newton-incline',
+      topic: 'Наклонная плоскость с трением',
       name: 'Физика',
       icon: <SolarIcon name="atom-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Классическая механика, термодинамика и электродинамика',
     },
     cs: {
       taskId: 'task-binary-search',
-      topic: 'Бинарный поиск и деление пополам',
+      topic: 'Бинарный поиск',
       name: 'Информатика',
       icon: <SolarIcon name="code-circle-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Алгоритмы, структуры данных, асимптотика и системный дизайн',
@@ -42,7 +41,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
   };
 
   const current = titles[discipline];
-  const taskCount = tasksCatalog.filter((task) => task.discipline === discipline).flatMap(expandCourseTask).length;
+  const taskCount = tasksCatalog.filter((task) => task.discipline === discipline).length;
 
   return (
     <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
@@ -87,7 +86,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
                 Все задачи раздела ({taskCount})
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Задачи олимпиадного и базового уровней с тестированием решений.
+                Практическая задача и проверка решения.
               </p>
             </div>
             <span aria-hidden="true" className="p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">

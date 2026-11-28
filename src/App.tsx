@@ -4,16 +4,14 @@ import { Home, BarChart2, Bookmark, Code2, Atom, ArrowLeft, Menu } from 'lucide-
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
-import { expandCourseTask } from './courseTopics';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
-import { ChatSession, NewSessionCommand } from './components/ChatSession';
+import { ChatSession } from './components/ChatSession';
 import { DashboardView } from './components/DashboardView';
 import { ProgressView } from './components/ProgressView';
 import { LibraryView } from './components/LibraryView';
 import { ProfileView, type SocraticLevel } from './components/ProfileView';
 import { LoginView } from './components/LoginView';
-import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
 import { learningApi, type Course, type Subject } from './personalLearningApi';
 import { libraryViewNavigationKey, readNavigation, saveNavigation } from './navigationStorage';
 import { SolarIcon } from './components/SolarIcon';
@@ -56,6 +54,13 @@ const initialLocation: Location = {
 };
 
 function restoreLocation(location: Location): Location {
+  const task = tasksCatalog.find((item) => item.id === location.task?.id);
+  const builtInCourseId = tasksCatalog.some((item) => item.id === location.builtInCourseId)
+    ? location.builtInCourseId : null;
+  location = {
+    ...location, task: task ?? null, builtInCourseId,
+    tab: location.tab === 'session' && location.task && !task ? 'library' : location.tab,
+  };
   switch (location.tab) {
     case 'discipline_math':
     case 'discipline_physics':
@@ -96,13 +101,9 @@ export const App: React.FC = () => {
   const [preferences, setPreferences] = useState(readPreferences);
   const { isDarkMode, socraticLevel } = preferences;
   const navigation = useRef<HTMLDialogElement>(null);
-  const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
-  const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
-  const consumeNewSessionCommand = useCallback((command: NewSessionCommand) => {
-    setNewSessionCommand((pending) => pending === command ? null : pending);
-  }, []);
   const [resumeVersion, setResumeVersion] = useState(0);
 
   useEffect(() => {
@@ -230,9 +231,8 @@ export const App: React.FC = () => {
   const headerMeta = getHeaderMeta();
 
   function showLocation(next: Location) {
-    if (next.task?.id !== location.task?.id) {
+    if (next.tab !== 'session' || next.task?.id !== location.task?.id) {
       setActiveSession(null);
-      setNewSessionCommand(null);
     }
     setLocation(next);
   }
@@ -290,16 +290,10 @@ export const App: React.FC = () => {
     navigate({ ...location, tab: 'library', builtInCourseId: null, personalCourse: null, librarySubject });
   };
 
-  const handleStartNewSession = (options: StartSessionOptions) => {
-    const task = options.topicId
-      ? tasks.flatMap(expandCourseTask).find(({ id }) => id === options.topicId)
-      : selectedTask;
-    navigate({ ...location, tab: 'session', task: task ?? null });
-    setNewSessionCommand({
-      topicId: task?.id ?? "task-binary-search",
-      seed: options.seed,
-      initialTopicNote: options.topicNote,
-    });
+  const openTaskLibrary = () => {
+    saveNavigation(libraryViewNavigationKey, { tab: 'all', subject: 'math', search: '', tag: 'all' });
+    setCatalogVersion((version) => version + 1);
+    navigate({ ...initialLocation, tab: 'library' });
   };
 
   const resumeTelegram = (lesson: TelegramLesson) => {
@@ -309,7 +303,6 @@ export const App: React.FC = () => {
     const key = topic === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topic}`;
     localStorage.setItem(key, lesson.session_id);
     setActiveSession(null);
-    setNewSessionCommand(null);
     setResumeVersion((version) => version + 1);
     navigate({ ...location, tab: 'session', task });
   };
@@ -327,7 +320,7 @@ export const App: React.FC = () => {
     },
     onOpenNewSession: () => {
       navigation.current?.close();
-      setIsNewSessionOpen(true);
+      openTaskLibrary();
     },
     onOpenSettings: () => {
       navigation.current?.close();
@@ -335,7 +328,7 @@ export const App: React.FC = () => {
     },
     user,
     activeSession,
-    activeTopicId: topicId,
+    activeTopicId: currentTab === 'session' ? topicId : null,
     onSelectRecentTask: (taskId: string) => {
       navigation.current?.close();
       handleSelectTaskById(taskId);
@@ -384,7 +377,7 @@ export const App: React.FC = () => {
             </div>
           }
           badgeNode={headerMeta.badge}
-          totalSteps={currentTab === 'session' || activeSession ? totalSteps : 0}
+          totalSteps={currentTab === 'session' ? totalSteps : 0}
           currentStep={currentStep}
           isSessionActive={activeSession?.status === 'active'}
           concepts={activeSession?.concepts}
@@ -398,17 +391,15 @@ export const App: React.FC = () => {
           onToggleDarkMode={toggleDarkMode}
         />
 
-        {/* Keep ChatSession mounted so live Socratic session & scroll state persist across tabs */}
-        <div className={currentTab === 'session' ? 'flex-1 flex flex-col min-h-0' : 'hidden'}>
+        {currentTab === 'session' && (
           <ChatSession
             key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
             focusRequest={taskFocusRequest}
             onSessionChange={setActiveSession}
-            newSessionCommand={newSessionCommand}
-            onConsumeNewSessionCommand={consumeNewSessionCommand}
+            onOpenTaskLibrary={openTaskLibrary}
           />
-        </div>
+        )}
 
         {currentTab === 'home' && (
           <DashboardView
@@ -419,7 +410,7 @@ export const App: React.FC = () => {
             onSelectTab={selectTab}
             onOpenSubject={openLibrary}
             onSelectTask={handleSelectTaskById}
-            onOpenNewSession={() => setIsNewSessionOpen(true)}
+            onOpenNewSession={openTaskLibrary}
           />
         )}
         {currentTab === 'progress' && (
@@ -428,7 +419,7 @@ export const App: React.FC = () => {
         {currentTab === 'library' && (
           <div className="flex min-h-0 flex-1 flex-col">
             <LibraryView
-              key={selectedCourse?.id ?? selectedBuiltInCourseId ?? 'catalog'}
+              key={selectedCourse?.id ?? selectedBuiltInCourseId ?? `catalog:${catalogVersion}`}
               initialBuiltInCourseId={selectedBuiltInCourseId}
               onOpenBuiltInCourse={openBuiltInCourse}
               registerBack={registerLibraryBack}
@@ -463,12 +454,6 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* New Session Modal */}
-      <NewSessionModal
-        isOpen={isNewSessionOpen}
-        onClose={() => setIsNewSessionOpen(false)}
-        onStartSession={handleStartNewSession}
-      />
     </div>
   );
 };

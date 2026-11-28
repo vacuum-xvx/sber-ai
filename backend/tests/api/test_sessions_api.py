@@ -867,11 +867,12 @@ async def test_catalog_topics_keep_separate_sessions(test_settings: Settings) ->
             return response.json()
 
         limits = await create("task-limit")
-        lists = await create("task-linked-list")
+        physics = await create("task-newton-incline")
         assert limits["task"]["topic_id"] == "task-limit"
-        assert lists["task"]["topic_id"] == "task-linked-list"
-        assert lists["task"]["statement"] != limits["task"]["statement"]
-        assert lists["session_id"] != limits["session_id"]
+        assert physics["task"]["topic_id"] == "task-newton-incline"
+        assert "наклонной плоскости" in physics["task"]["statement"]
+        assert physics["task"]["statement"] != limits["task"]["statement"]
+        assert physics["session_id"] != limits["session_id"]
 
         session_url = f"/api/sessions/{limits['session_id']}"
         for answer, expected in (("6", 1), ("8", 2)):
@@ -884,7 +885,8 @@ async def test_catalog_topics_keep_separate_sessions(test_settings: Settings) ->
 
         restored = await client.get(session_url)
         assert restored.json()["status"] == "completed"
-        unchanged = await client.get(f"/api/sessions/{lists['session_id']}")
+        unchanged = await client.get(f"/api/sessions/{physics['session_id']}")
         assert unchanged.json()["revision"] == 0
-        invalid = await client.post("/api/sessions", json={"topic_id": "unknown"})
-        assert invalid.status_code == 422
+        for retired in ("unknown", "task-linked-list", "task-quicksort", "task-newton-second"):
+            invalid = await client.post("/api/sessions", json={"topic_id": retired})
+            assert invalid.status_code == 422

@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Code2, Check, Search, ArrowRight } from 'lucide-react';
-import { expandCourseTask } from '../courseTopics';
 import { tasksCatalog } from '../mockData';
 import { SolarIcon } from './SolarIcon';
 
@@ -16,7 +15,7 @@ interface NewSessionModalProps {
   onStartSession: (options: StartSessionOptions) => void;
 }
 
-const allKnowledgeTopics = tasksCatalog.flatMap(expandCourseTask);
+const allKnowledgeTopics = tasksCatalog;
 
 export const NewSessionModal: React.FC<NewSessionModalProps> = ({
   isOpen,

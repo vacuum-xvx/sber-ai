@@ -63,7 +63,7 @@ class SessionService:
         if topic_id in (None, "task-binary-search"):
             task = self.require_domain().generate_task(seed=seed)
             turn_runner = self.require_turn_runner()
-        elif topic_id in EXERCISES:
+        elif topic_id in {"task-limit", "task-newton-incline"}:
             task = catalog_task(topic_id)
             turn_runner = CatalogRunner()
         else:

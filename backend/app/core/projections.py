@@ -114,10 +114,17 @@ def project_session_response(
         if state.task.public.topic_id
         else None
     )
+    statement = state.task.public.statement
+    if exercise:
+        statement = (
+            exercise.transfer
+            if state.phase in (LearningPhase.TRANSFER, LearningPhase.COMPLETED)
+            else exercise.statement
+        )
     public_task = PublicTaskSpec(
         task_id=state.task.public.task_id,
         topic_id=state.task.public.topic_id,
-        statement=exercise.statement if exercise else state.task.public.statement,
+        statement=statement,
         array=list(state.task.public.array),
         target=state.task.public.target,
     )
