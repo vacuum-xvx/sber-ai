@@ -50,6 +50,7 @@ export interface NewSessionCommand {
 
 interface ChatSessionProps {
   topicId: string;
+  focusRequest?: number;
   onSessionChange?: (session: SessionResponse | null) => void;
   newSessionCommand?: NewSessionCommand | null;
 }
@@ -107,6 +108,7 @@ function buildConceptSlots(concepts: PublicConcept[] | undefined): PublicConcept
 
 export const ChatSession: React.FC<ChatSessionProps> = ({
   topicId,
+  focusRequest = 0,
   onSessionChange,
   newSessionCommand,
 }) => {
@@ -131,6 +133,13 @@ export const ChatSession: React.FC<ChatSessionProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const handledFocusRequest = useRef(focusRequest);
+  useEffect(() => {
+    if (handledFocusRequest.current === focusRequest) return;
+    handledFocusRequest.current = focusRequest;
+    inputRef.current?.focus();
+  }, [focusRequest]);
+
   const handledCommandNonceRef = useRef<number>(0);
 
   const syncSessionState = useCallback(

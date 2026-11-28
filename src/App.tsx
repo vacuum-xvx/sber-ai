@@ -27,6 +27,7 @@ export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<TabType>('session');
   const [user, setUser] = useState(initialUser);
   const tasks = tasksCatalog;
+  const [taskFocusRequest, setTaskFocusRequest] = useState(0);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
@@ -152,7 +153,11 @@ export const App: React.FC = () => {
           isSessionActive={activeSession?.status === 'active'}
           concepts={activeSession?.concepts}
           currentConcept={activeSession?.current_concept}
-          hintLevel={activeSession?.hint_level ?? 0}
+          taskTitle={selectedTask?.title ?? 'Бинарный поиск'}
+          onReturnToTask={() => {
+            setCurrentTab('session');
+            setTaskFocusRequest((request) => request + 1);
+          }}
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
         />
@@ -162,6 +167,7 @@ export const App: React.FC = () => {
           <ChatSession
             key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
+            focusRequest={taskFocusRequest}
             onSessionChange={setActiveSession}
             newSessionCommand={newSessionCommand}
           />
