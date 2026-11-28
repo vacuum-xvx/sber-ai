@@ -120,21 +120,30 @@ async function acknowledge(call, callbackId) {
   }
 }
 
-async function deliver(call, prepared, response, eraseId) {
+async function deleteMessage(call, chatId, messageId) {
+  if (messageId == null) return;
+  try {
+    await call("deleteMessage", { chat_id: chatId, message_id: messageId });
+  } catch (error) {
+    if (error.status !== 400 && error.status !== 403) throw error;
+  }
+}
+
+async function deliver(call, prepared, response, eraseId, answerId) {
   if (!prepared.delivered) {
     await call("sendMessage", response);
     prepared.delivered = true;
   }
-  await prepared.thought;
-  const erasedEarly = await prepared.earlyErase;
-  for (const messageId of new Set([prepared.progressId, erasedEarly ? undefined : eraseId])) {
-    if (messageId == null) continue;
-    try {
-      await call("deleteMessage", { chat_id: response.chat_id, message_id: messageId });
-    } catch (error) {
-      if (error.status !== 400 && error.status !== 403) throw error;
-    }
-  }
+  const chatId = response.chat_id;
+  const cleanup = await Promise.allSettled([
+    deleteMessage(call, chatId, answerId),
+    Promise.resolve(prepared.thought).then(() => deleteMessage(call, chatId, prepared.progressId)),
+    Promise.resolve(prepared.earlyErase).then((erased) => {
+      if (!erased) return deleteMessage(call, chatId, eraseId);
+    }),
+  ]);
+  const failed = cleanup.find(({ status }) => status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 async function eraseButtonEarly(call, event) {
@@ -239,17 +248,22 @@ async function processUpdate(call, options, event, updateId, prepared) {
       prepared.acknowledged = true;
     }
     prepared.result ??= await prepareTurn(call, options, event, updateId, prepared);
+    const { session, keepKeyboard, text } = prepared.result;
+    const trimmedInput = input.trim();
+    const savedAnswer = options.subjectMenu && options.store && !keepKeyboard && trimmedInput &&
+      !trimmedInput.startsWith("/") && (session?.sharedId || (session?.task && session.task !== trimmedInput.slice(0, 4000)));
+    const answerId = savedAnswer ? incomingMessageId : undefined;
     const response = {
       chat_id: chatId,
-      text: prepared.result.text,
-      ...(options.subjectMenu && !prepared.result.keepKeyboard
-        ? { reply_markup: keyboardFor(input, prepared.result.session) }
+      text,
+      ...(options.subjectMenu && !keepKeyboard
+        ? { reply_markup: keyboardFor(input, session) }
         : {}),
-      ...(incomingMessageId === undefined || event.eraseId != null || input.trimStart().startsWith("/") ? {} : {
+      ...(incomingMessageId === undefined || event.eraseId != null || savedAnswer || trimmedInput.startsWith("/") ? {} : {
         reply_parameters: { message_id: incomingMessageId, allow_sending_without_reply: true },
       }),
     };
-    await deliver(call, prepared, response, event.eraseId);
+    await deliver(call, prepared, response, event.eraseId, answerId);
     if (!options.store) {
       if (prepared.result.session) options.sessions.set(chatId, prepared.result.session);
       else options.sessions.delete(chatId);
@@ -337,7 +351,7 @@ async function pollConcurrent(call, options) {
 }
 
 export async function pollTelegram(call, {
-  retry = delay, turn = mockTurn, subjectMenu = false, store, thoughtAfter = 400,
+  retry = delay, turn = mockTurn, subjectMenu = false, store, thoughtAfter = 250,
   concurrency = 1, busyPollMs = 500,
 } = {}) {
   const allowedUpdates = subjectMenu ? ["message", "callback_query"] : ["message"];

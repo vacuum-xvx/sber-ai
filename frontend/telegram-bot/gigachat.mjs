@@ -33,7 +33,7 @@ export function createGigaChatProvider(env, fetcher = fetch) {
   if (!scopes.has(scope)) throw new Error("Укажи поддерживаемый GIGACHAT_SCOPE.");
 
   const model = env.GIGACHAT_MODEL?.trim() || "GigaChat-2-Max";
-  const timeoutMs = Number(env.GIGACHAT_TIMEOUT_SECONDS?.trim() || 5.5) * 1000;
+  const timeoutMs = Number(env.GIGACHAT_TIMEOUT_SECONDS?.trim() || 2.75) * 1000;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error("Укажи корректный GIGACHAT_TIMEOUT_SECONDS.");
   }

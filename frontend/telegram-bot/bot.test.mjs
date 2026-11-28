@@ -363,13 +363,15 @@ test("живой polling удаляет кнопку и отвечает дру�
   assert.equal(offsets.at(-1), 4);
 });
 
-test("готовый ответ отправляется, пока Telegram ещё подтверждает фразу ожидания", async () => {
+test("готовый вопрос отправляется до удаления сохранённой реплики и временного сообщения", async () => {
   const stop = new Error("Конец имитации");
   const calls = [];
   let releaseWork;
   let releaseThought;
   const work = new Promise((resolve) => { releaseWork = resolve; });
   const thought = new Promise((resolve) => { releaseThought = resolve; });
+  const session = { subject: "math", task: "Разобрать предел" };
+  let saved = false;
   const event = { update_id: 1, message: { chat: { id: 10, type: "private" }, message_id: 20, text: "Мой ответ" } };
   await assert.rejects(pollTelegram(async (method, params) => {
     if (method === "getUpdates") {
@@ -378,14 +380,60 @@ test("готовый ответ отправляется, пока Telegram ещ
     }
     calls.push([method, params]);
     if (method === "sendMessage" && params.text.startsWith("💭")) {
-      releaseWork({ text: "Какие данные подтверждают твой вывод?" });
+      releaseWork({ session, text: "Какие данные подтверждают твой вывод?" });
       return thought;
     }
-    if (method === "sendMessage") releaseThought({ message_id: 91 });
-  }, { subjectMenu: true, thoughtAfter: 0, turn: () => work }), (error) => error === stop);
-  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "sendMessage", "deleteMessage"]);
+    if (method === "sendMessage") assert.equal(saved, true);
+    if (method === "deleteMessage" && params.message_id === 20) releaseThought({ message_id: 91 });
+  }, {
+    subjectMenu: true,
+    thoughtAfter: 0,
+    turn: () => work,
+    store: {
+      read: async () => ({ revision: 3, state: session }),
+      save: async (_chat, _update, _revision, input, result) => {
+        assert.equal(input, "Мой ответ");
+        saved = true;
+        return { reply: result.text };
+      },
+    },
+  }), (error) => error === stop);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "sendMessage", "deleteMessage", "deleteMessage"]);
   assert.equal(calls[1][1].text, "Какие данные подтверждают твой вывод?");
-  assert.equal(calls[2][1].message_id, 91);
+  assert.equal(calls[1][1].reply_parameters, undefined);
+  assert.equal(calls[2][1].message_id, 20);
+  assert.equal(calls[3][1].message_id, 91);
+});
+
+test("бот сохраняет сообщение в чате, если это условие или запись ответа не удалась", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const stop = new Error("Конец имитации");
+  const session = { subject: "math", task: "Разобрать предел" };
+  for (const { input, failSave } of [
+    { input: session.task, failSave: false },
+    { input: "Мой ответ", failSave: true },
+  ]) {
+    const calls = [];
+    await assert.rejects(pollTelegram(async (method, params) => {
+      if (method === "getUpdates") {
+        if (params.offset) throw stop;
+        return [{ update_id: 1, message: { chat: { id: 10, type: "private" }, message_id: 20, text: input } }];
+      }
+      calls.push([method, params]);
+    }, {
+      subjectMenu: true,
+      turn: async () => ({ session, text: "Что дано в условии?" }),
+      store: {
+        read: async () => ({ revision: 3, state: failSave ? session : undefined }),
+        save: async () => {
+          if (failSave) throw new Error("Бэкенд недоступен");
+          return { reply: "Что дано в условии?" };
+        },
+      },
+    }), (error) => error === stop);
+    assert.deepEqual(calls.map(([method]) => method), ["sendMessage"]);
+    assert.equal(calls[0][1].reply_parameters.message_id, 20);
+  }
 });
 
 test("привязка Telegram возобновляет общий разбор и не сохраняет секретный код в истории", async () => {
@@ -563,14 +611,18 @@ test("общий адаптер восстанавливает последни�
   assert.deepEqual((await restored(initial.session, "/continue")).session, solved.session);
 });
 
-test("после перезапуска бот повторно доставляет сохранённый ответ и удаляет прежнюю фразу", async () => {
+test("после перезапуска бот доставляет сохранённый ответ и удаляет прежнюю фразу и реплику ученика", async () => {
   const stop = new Error("Конец имитации");
   const calls = [];
   const update = { update_id: 22, message: { chat: { id: 10, type: "private" }, message_id: 21, text: "Мой ответ" } };
   const store = {
     read: async (chatId, updateId) => {
       assert.deepEqual([chatId, updateId], [10, 22]);
-      return { revision: 4, state: { completed: true }, receipt: { reply: "Разбор завершён.", progress_id: 91 } };
+      return {
+        revision: 4,
+        state: { subject: "math", task: "Разобрать предел", completed: true },
+        receipt: { reply: "Разбор завершён.", progress_id: 91 },
+      };
     },
     save: async () => assert.fail("Повторная запись сохранённой реплики"),
   };
@@ -585,8 +637,9 @@ test("после перезапуска бот повторно доставля
     subjectMenu: true,
     turn: async () => assert.fail("Повторная оценка сохранённой реплики"),
   }), (error) => error === stop);
-  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "deleteMessage"]);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "deleteMessage", "deleteMessage"]);
   assert.equal(calls[0][1].text, "Разбор завершён.");
   assert.ok(calls[0][1].reply_markup.keyboard.flat().includes("↻ Новая задача"));
-  assert.deepEqual(calls[1][1], { chat_id: 10, message_id: 91 });
+  assert.deepEqual(calls[1][1], { chat_id: 10, message_id: 21 });
+  assert.deepEqual(calls[2][1], { chat_id: 10, message_id: 91 });
 });
