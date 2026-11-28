@@ -132,12 +132,12 @@ export function generateClientMessageId(): string {
 }
 
 function resolveEtag(res: Response, revision?: number): string | null {
-  const headerEtag = res.headers.get('etag');
-  if (headerEtag) {
-    return headerEtag;
-  }
   if (typeof revision === 'number') {
     return `"${revision}"`;
+  }
+  const headerEtag = res.headers.get('etag');
+  if (headerEtag) {
+    return headerEtag.replace(/^W\//i, '').trim();
   }
   return null;
 }

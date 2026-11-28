@@ -3,7 +3,6 @@ import { X, Check } from 'lucide-react';
 import { UserProfile } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
-import { TelegramAccount, type TelegramLesson } from './TelegramAccount';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -11,8 +10,6 @@ interface SettingsModalProps {
   user: UserProfile;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
-  activeSessionId?: string;
-  onResumeTelegram: (lesson: TelegramLesson) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -21,8 +18,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   user,
   isDarkMode,
   onToggleDarkMode,
-  activeSessionId,
-  onResumeTelegram,
 }) => {
   const [socraticLevel, setSocraticLevel] = useState<'soft' | 'moderate' | 'strict'>('moderate');
 
@@ -104,8 +99,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span className="text-[11px] font-medium text-[#21A038]">бонусов</span>
             </div>
           </div>
-
-          <TelegramAccount sessionId={activeSessionId} onResume={onResumeTelegram} />
 
           {/* Interactive Socratic Strictness Selector with Tailored Solar Icons */}
           <div>

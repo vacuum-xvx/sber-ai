@@ -2,7 +2,6 @@ import React from 'react';
 import { Play } from 'lucide-react';
 import { TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
-import { PersonalLearning } from './PersonalLearning';
 
 interface DisciplineViewProps {
   discipline: 'math' | 'physics' | 'cs';
@@ -10,7 +9,12 @@ interface DisciplineViewProps {
   onSelectTab: (tab: TabType) => void;
 }
 
-export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSelectTab, onSelectTask }) => {
+export const DisciplineView: React.FC<DisciplineViewProps> = ({ 
+  discipline, 
+  onSelectTab,
+  onSelectTask 
+}) => {
+
   const titles = {
     math: {
       taskId: 'task-limit',
@@ -38,25 +42,8 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
   const current = titles[discipline];
 
   return (
-    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Header — clean Sber green icon badge */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] flex items-center justify-center">
-          {current.icon}
-        </div>
-        <div>
-          <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white">
-            {current.name}
-          </h2>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            {current.subtitle}
-          </p>
-        </div>
-      </div>
-
-      <PersonalLearning key={discipline} subject={discipline} />
-
-      {/* Featured Topics in this discipline */}
+    <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+      {/* Featured Topics Section */}
       <div className="space-y-3">
         <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
           Разделы курса
@@ -79,7 +66,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
                 Интерактивное занятие с разбором примеров и сократическим диалогом.
               </p>
             </div>
-            <span aria-hidden="true" className="p-2.5 rounded-xl bg-[#21A038] text-white hover:bg-[#1b852e] transition-colors flex-shrink-0">
+            <span aria-hidden="true" className="p-2.5 rounded-xl bg-[#21A038] text-white hover:bg-[#1a852e] transition-colors flex-shrink-0">
               <Play className="w-4 h-4 fill-white" />
             </span>
           </button>

@@ -36,14 +36,14 @@ class PersonalLearningRepository:
             )
 
     async def create_course(
-        self, owner: UUID, data: CourseCreate
+        self, owner: UUID, data: CourseCreate, topics: list[str]
     ) -> PersonalCourseRecord:
         course = PersonalCourseRecord(
             id=uuid4(),
             owner_id=owner,
             subject=data.subject,
             title=data.title,
-            topics=[],
+            topics=topics,
             revision=0,
         )
         async with self._sessions.begin() as db:

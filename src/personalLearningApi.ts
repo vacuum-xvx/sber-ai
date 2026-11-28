@@ -73,7 +73,8 @@ export const learningApi = {
   logout: () => request<void>('auth/logout', {}),
   courses: (subject: Subject, signal?: AbortSignal) =>
     request<Course[]>(`courses?subject=${subject}`, undefined, signal),
-  createCourse: (subject: Subject, title: string) => request<Course>('courses', { subject, title }),
+  createCourse: async (subject: Subject, title: string, file: File | null) =>
+    request<Course>('courses', { subject, title, material: await encodeMaterial(file) }),
   savePlan: (course: Course, topics: string[]) =>
     request<Course>(`courses/${course.id}/plan`, { revision: course.revision, topics }),
   draftPlan: async (course: Course, goal: string, file: File | null) =>

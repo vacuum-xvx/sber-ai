@@ -13,12 +13,15 @@ import {
 import { UserProfile } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
+import { TelegramAccount, type TelegramLesson } from './TelegramAccount';
 
 interface ProfileViewProps {
   user: UserProfile;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
   onLogout?: () => void;
+  activeSessionId?: string;
+  onResumeTelegram: (lesson: TelegramLesson) => void;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -26,6 +29,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   isDarkMode,
   onToggleDarkMode,
   onLogout,
+  activeSessionId,
+  onResumeTelegram,
 }) => {
   const [socraticLevel, setSocraticLevel] = useState<'soft' | 'moderate' | 'strict'>('moderate');
   const [isSaved, setIsSaved] = useState(false);
@@ -43,7 +48,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       id: 'moderate',
       title: 'Умеренная строгость',
       desc: 'Баланс вопросов и подсказок только при повторных затруднениях.',
-      tag: 'Рекомендуется',
+      tag: 'Базовый режим',
       icon: <Compass className="w-5 h-5 text-[#21A038]" />,
     },
     {
@@ -79,7 +84,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
 
       <div className="max-w-4xl mx-auto space-y-5">
-        {/* Section 1: User & Sber ID — FLATTENED, ZERO nested boxes in boxes! */}
+        {/* Section 1: User & Sber ID — Compact circular Sber mark (NO oversized banner!) */}
         <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             {/* User Profile Info */}
@@ -99,18 +104,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
 
-            {/* Seamless Sber ID integration (NO nested green box, NO nested white box!) */}
+            {/* Compact Sber ID integration */}
             <div className="flex items-center gap-6 pt-4 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-gray-800">
-              {/* Sber ID Status */}
+              {/* Sber ID Status — Compact Circular SVG + Clean Text */}
               <div className="flex items-center gap-3">
-                <img
-                  src="/assets/sber-id-full.svg"
-                  alt="Сбер ID"
-                  className="h-7 w-auto object-contain"
-                />
+                <div className="w-9 h-9 rounded-full bg-white dark:bg-gray-800 p-0.5 flex items-center justify-center border border-gray-200/80 dark:border-gray-700 shadow-2xs flex-shrink-0">
+                  <img
+                    src="/assets/sber.svg"
+                    alt="Сбер"
+                    className="w-full h-full object-contain rounded-full"
+                  />
+                </div>
                 <div>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900 dark:text-white">
-                    <span>Подключен</span>
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
+                    <span>Сбер ID</span>
                     <SolarIcon name="shield-check-bold" className="w-3.5 h-3.5 text-[#21A038]" />
                   </div>
                   <span className="text-[11px] text-gray-400">Сквозная авторизация</span>
@@ -128,6 +135,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs">
+          <TelegramAccount sessionId={activeSessionId} onResume={onResumeTelegram} />
         </div>
 
         {/* Section 2: Interactive Socratic Strictness (Unified Sber Green, Checkmark top-right!) */}
@@ -192,13 +203,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         {/* Section 3: Theme Switcher (Светлая и Тёмная темы) */}
         <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
+          <div className="border-b border-gray-100 dark:border-gray-800 pb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
               Тема оформления
             </h3>
-            <span className="text-xs text-gray-400">
-              {isDarkMode ? 'Тёмная тема активна' : 'Светлая тема активна'}
-            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -230,7 +238,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        {/* Section 4: AI Model Selection (Clean CPU icon, NO banned star!) */}
+        {/* Section 4: AI Model Selection */}
         <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
@@ -255,8 +263,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </p>
               </div>
             </div>
-            <div className="w-5 h-5 rounded-full bg-[#21A038] text-white flex items-center justify-center flex-shrink-0">
-              <Check className="w-3 h-3 stroke-[3]" />
+            <div className="w-6 h-6 rounded-full bg-[#21A038] text-white flex items-center justify-center flex-shrink-0">
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
             </div>
           </div>
         </div>

@@ -8,8 +8,6 @@ import {
   Atom,
   Play,
   Settings,
-  Sparkles,
-  MessageSquareCode,
   CheckCircle2,
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
@@ -101,22 +99,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }`}
           >
             <Bookmark className="w-4 h-4 flex-shrink-0" />
-            <span>Библиотека задач</span>
+            <span>Курсы и планы</span>
           </button>
 
-          {/* AI Interactive Chat Hub */}
-          <button
-            type="button"
-            onClick={() => onSelectTab('session')}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-              currentTab === 'session'
-                ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
-            }`}
-          >
-            <MessageSquareCode className="w-4 h-4 flex-shrink-0" />
-            <span>Диалог с тьютором</span>
-          </button>
         </nav>
 
         {/* Дисциплины */}
@@ -176,7 +161,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="space-y-1">
             {recentSessions.map((item) => {
               const session = item.taskId === activeTopicId ? activeSession : null;
-              const isActive = item.taskId === activeTopicId && currentTab === 'session';
+              // Highlight the last started dialog in green always!
+              const isLastStarted = item.taskId === activeTopicId;
               const liveSubtitle = session
                 ? `${session.status === 'completed' ? 'Завершено' : 'Активно'} · ${session.progress.completed}/${session.progress.total}`
                 : item.time;
@@ -186,28 +172,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectRecentTask(item.taskId)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer flex items-start gap-2.5 ${
-                    isActive
-                      ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5]'
+                  aria-current={isLastStarted ? 'page' : undefined}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-all cursor-pointer flex items-start gap-2.5 ${
+                    isLastStarted
+                      ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] font-semibold border-l-2 border-[#21A038] shadow-2xs'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
                   }`}
                 >
                   <div className="mt-0.5">
                     {session?.status === 'completed' ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#21A038]" />
-                    ) : isActive ? (
+                    ) : isLastStarted ? (
                       <Play className="w-3.5 h-3.5 text-[#21A038] fill-[#21A038]" />
                     ) : (
                       <div className="w-3.5 h-3.5 rounded-sm border border-gray-300 dark:border-gray-600" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-medium text-xs truncate leading-snug">
+                    <div className="font-semibold text-xs truncate leading-snug">
                       {item.title}
                     </div>
-                    <div className="text-[10px] text-gray-400 mt-0.5 truncate">
-                      {liveSubtitle}
+                    <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate flex items-center gap-1">
+                      <span>{liveSubtitle}</span>
+                      {isLastStarted && (
+                        <span className="text-[#21A038] font-bold text-[9px] uppercase tracking-wider ml-auto">
+                          Активный
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -228,11 +219,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="font-semibold text-xs text-gray-900 dark:text-gray-100 truncate">
                 {user.name}
               </div>
-              <div className="text-[11px] text-gray-400 truncate flex items-center gap-1">
+              <div className="text-[11px] text-gray-400 truncate flex items-center gap-1.5">
                 <span>{user.role}</span>
                 <span className="w-1 h-1 rounded-full bg-[#21A038]" />
-                <span className="text-[#21A038] font-medium flex items-center">
-                  <Sparkles className="w-2.5 h-2.5 mr-0.5" /> {user.sberSpasiboBonus}
+                <span className="text-[#21A038] font-semibold text-[11px]">
+                  {user.sberSpasiboBonus} XP
                 </span>
               </div>
             </div>
