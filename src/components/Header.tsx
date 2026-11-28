@@ -5,6 +5,7 @@ import { SolarIcon } from './SolarIcon';
 
 interface HeaderProps {
   title: string;
+  navigationToggle?: React.ReactNode;
   badgeNode?: React.ReactNode;
   totalSteps?: number;
   currentStep?: number;
@@ -17,6 +18,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   title,
+  navigationToggle,
   badgeNode,
   totalSteps = 7,
   currentStep = 0,
@@ -42,9 +44,10 @@ export const Header: React.FC<HeaderProps> = ({
     totalSteps > 0 ? Math.round((Math.min(currentStep, totalSteps) / totalSteps) * 100) : 0;
 
   return (
-    <header className="h-16 border-b border-gray-100 dark:border-[#262C36] bg-white dark:bg-[#12161D] px-6 flex items-center justify-between relative select-none">
+    <header className="h-16 shrink-0 border-b border-gray-100 dark:border-[#262C36] bg-white dark:bg-[#12161D] px-3 sm:px-6 flex items-center justify-between relative select-none">
       {/* Left: Badge + Lesson Title */}
       <div className="flex items-center gap-3 min-w-0">
+        {navigationToggle}
         <div className="w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-mono font-bold text-sm flex-shrink-0">
           {badgeNode || '</>'}
         </div>

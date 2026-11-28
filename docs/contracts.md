@@ -93,3 +93,22 @@ current_revision допускает null и применяется к конфл
 | 502 | auth_provider_unavailable | Провайдер входа временно недоступен |
 | 503 | service_unavailable | Хранилище или обязательная зависимость недоступны |
 | 500 | internal_error | Непредвиденная серверная ошибка |
+
+## Личные курсы и разборы тем
+
+Все маршруты требуют cookie входа. POST дополнительно проверяет `Origin`. Публичные схемы определены в `backend/app/contracts/personal_learning.py`. Значения предмета: `math`, `physics`, `cs`.
+
+| Маршрут | Запрос | Ответ |
+| --- | --- | --- |
+| GET /api/courses | `subject` | Список курсов аккаунта по предмету |
+| POST /api/courses | `subject`, `title` | 201, курс с пустым планом |
+| POST /api/courses/{id}/plan | `topics`, `revision` | 200, сохранённый курс |
+| POST /api/courses/plan-drafts | `subject`, `title`, необязательные `goal` и `material` | 200, черновик `topics` |
+| GET /api/topic-dialogues | `subject` | Список разборов аккаунта по предмету |
+| POST /api/topic-dialogues | `subject`, `client_request_id`, название и/или вложение либо `course_topic` | 201, диалог с первым вопросом |
+| GET /api/topic-dialogues/{id} | — | 200, история диалога и ревизия |
+| POST /api/topic-dialogues/{id}/messages | `text`, `revision`, `client_request_id` | 200, обновлённая история и ревизия |
+
+Вложение `material` содержит MIME-тип `content_type` и стандартный Base64 в `data`. Принимается один файл размером до 10 МиБ в формате PDF, DOCX, TXT (UTF-8), JPEG или PNG. Ссылка `course_topic` содержит `course_id`, индекс темы с нуля и `revision` сохранённого плана. Диалог хранит название темы на момент создания и поддерживает до 100 ответов ученика.
+
+Несовпадение ревизий возвращает `409 revision_conflict`. Повтор запроса создания диалога или отправки сообщения с прежним UUID и теми же данными возвращает текущий снимок. Повтор с другими данными возвращает `409 idempotency_conflict`. Чужой курс или диалог возвращает `404 learning_not_found`.

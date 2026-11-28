@@ -142,7 +142,7 @@ function resolveEtag(res: Response, revision?: number): string | null {
   return null;
 }
 
-async function throwApiError(
+export async function throwApiError(
   res: Response,
   refreshedSession?: { data: SessionResponse; etag: string | null },
 ): Promise<never> {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Play } from 'lucide-react';
 import { TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
+import { PersonalLearning } from './PersonalLearning';
 
 interface DisciplineViewProps {
   discipline: 'math' | 'physics' | 'cs';
@@ -45,6 +46,8 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
           </p>
         </div>
       </div>
+
+      <PersonalLearning key={discipline} subject={discipline} />
 
       {/* Featured Topics in this discipline */}
       <div className="space-y-3">
