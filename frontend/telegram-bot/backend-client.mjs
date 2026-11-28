@@ -82,7 +82,9 @@ export function createBackendClient(env, fetcher = fetch) {
   }
   function sessionApi(basePath, internal = false) {
     return {
-      start: () => request(basePath, { method: "POST", internal }),
+      start: (topicId) => request(basePath, {
+        method: "POST", internal, data: topicId ? { topic_id: topicId } : undefined,
+      }),
       get: (id) => request(`${basePath}/${encodeURIComponent(id)}`, { internal }),
       history: (id, cursor) => {
         const params = new URLSearchParams({ limit: "100" });
@@ -94,6 +96,29 @@ export function createBackendClient(env, fetcher = fetch) {
         revision,
         internal,
         data: { message: text, client_message_id: messageId(chatId, updateId) },
+      }),
+    };
+  }
+
+  function linkedLearning(chatId) {
+    const basePath = `/internal/telegram/learning/${chatKey(chatId)}`;
+    const dialogues = `${basePath}/topic-dialogues`;
+    return {
+      sessions: sessionApi(`${basePath}/sessions`, true),
+      courses: (subject) => request(`${basePath}/courses?${new URLSearchParams({ subject })}`, { internal: true }),
+      course: (id) => request(`${basePath}/courses/${encodeURIComponent(id)}`, { internal: true }),
+      dialogue: (id) => request(`${dialogues}/${encodeURIComponent(id)}`, { internal: true }),
+      startTopic: (course, index, revision, updateId) => request(dialogues, {
+        method: "POST", internal: true,
+        data: {
+          subject: course.subject,
+          course_topic: { course_id: course.id, index, revision },
+          client_request_id: messageId(chatId, updateId),
+        },
+      }),
+      sendTopic: (dialogue, text, updateId) => request(`${dialogues}/${encodeURIComponent(dialogue.id)}/messages`, {
+        method: "POST", internal: true,
+        data: { text, revision: dialogue.revision, client_request_id: messageId(chatId, updateId) },
       }),
     };
   }
@@ -116,6 +141,6 @@ export function createBackendClient(env, fetcher = fetch) {
       logout: (sessionToken) => accountRequest("logout", { method: "POST", sessionToken }),
     },
     sessions: sessionApi("/api/sessions"),
-    linkedSessions: (chatId) => sessionApi(`/internal/telegram/learning/${chatKey(chatId)}/sessions`, true),
+    linkedLearning,
   };
 }

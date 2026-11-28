@@ -12,8 +12,14 @@ from telegram_backend import app
 from web_accounts import digest
 
 
+class TestLearningAI:
+    async def next_question(self, subject, title, concepts, messages, material=None):
+        return ["Предел"], "Что происходит с аргументом?"
+
+
 async def verify_main_account_link():
     container = app.state.container
+    container.personal_learning_ai = TestLearningAI()
     origin = container.settings.auth_public_url.rstrip("/")
     cookie = auth_cookie_name(container.settings, "session")
     internal = {"Authorization": f"Bearer {os.environ['TELEGRAM_BACKEND_KEY']}"}
@@ -63,13 +69,52 @@ async def verify_main_account_link():
             history = await client.get(f"/api/sessions/{session_id}/messages", headers=auth)
             assert any(item["text"] == message for item in history.json()["messages"])
 
-            practice = await client.post(route, headers=internal)
+            practice = await client.post(route, headers=internal, json={"topic_id": "task-newton-second"})
             assert practice.status_code == 200, practice.text
-            practice_id = practice.json()["session_id"]
+            selected_task = practice.json()
+            assert selected_task["task"]["topic_id"] == "task-newton-second"
+            practice_id = selected_task["session_id"]
             assert (await client.get(f"/api/sessions/{practice_id}", headers=auth)).status_code == 200
             assert (await client.get(f"/api/sessions/{practice_id}", headers=another)).status_code == 404
+
+            created = await client.post("/api/courses", headers=auth, json={
+                "subject": "math", "title": "Матанализ",
+            })
+            assert created.status_code == 201, created.text
+            course = created.json()
+            planned = await client.post(f"/api/courses/{course['id']}/plan", headers=auth, json={
+                "revision": course["revision"], "topics": ["Пределы"],
+            })
+            assert planned.status_code == 200, planned.text
+            course = planned.json()
+            learning = f"/internal/telegram/learning/{chat}"
+            listed = await client.get(f"{learning}/courses?subject=math", headers=internal)
+            assert listed.json() == [course], listed.text
+            unauthenticated = await client.get(
+                f"/internal/telegram/learning/{stranger}/courses?subject=math", headers=internal,
+            )
+            assert unauthenticated.status_code == 404
+            assert unauthenticated.json()["error"]["code"] == "telegram_not_linked"
+
+            topic = await client.post(f"{learning}/topic-dialogues", headers=internal, json={
+                "subject": "math",
+                "course_topic": {"course_id": course["id"], "index": 0, "revision": course["revision"]},
+                "client_request_id": str(uuid4()),
+            })
+            assert topic.status_code == 200, topic.text
+            topic = topic.json()
+            topic_id = topic["id"]
+            details = await client.get(f"{learning}/courses/{course['id']}", headers=internal)
+            assert details.json()["dialogues"][0]["id"] == topic_id, details.text
+            sent = await client.post(f"{learning}/topic-dialogues/{topic_id}/messages", headers=internal, json={
+                "text": message, "revision": topic["revision"], "client_request_id": str(uuid4()),
+            })
+            assert sent.status_code == 200, sent.text
+            shared = await client.get(f"/api/topic-dialogues/{topic_id}", headers=auth)
+            assert shared.json() == sent.json() and any(item["text"] == message for item in shared.json()["messages"])
+            assert (await client.get(f"/api/topic-dialogues/{topic_id}", headers=another)).status_code == 404
 
 
 if __name__ == "__main__":
     asyncio.run(verify_main_account_link())
-    print("Main-account link and both directions of shared history passed.")
+    print("Main-account link, task catalog, and shared course history passed.")

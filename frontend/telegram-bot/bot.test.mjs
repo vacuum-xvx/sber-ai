@@ -4,6 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { createBackendClient } from "./backend-client.mjs";
 import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider } from "./gigachat.mjs";
+import { createLearningMenu, learningInput } from "./learning-menu.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
 import { createTelegramApi, pollTelegram, readMiniAppUrl, registerTelegramCommands } from "./telegram.mjs";
@@ -218,7 +219,7 @@ test("Telegram регистрирует навигацию в меню личн�
   };
   await registerTelegramCommands(call);
   await registerTelegramCommands(call);
-  assert.deepEqual(commands.map(({ command }) => command), ["back", "continue", "reset", "hint"]);
+  assert.deepEqual(commands.map(({ command }) => command), ["back", "tasks", "courses", "continue", "reset", "hint"]);
   assert.deepEqual(commands[0], back);
   assert.equal(writes, 1);
 });
@@ -242,7 +243,7 @@ test("Telegram регистрирует HTTPS Mini App в меню и не пе�
   await registerTelegramCommands(call, url);
   await registerTelegramCommands(call, url);
   assert.deepEqual(updates, ["setMyCommands", "setChatMenuButton"]);
-  assert.deepEqual(commands.map(({ command }) => command), ["app", "back", "continue", "reset"]);
+  assert.deepEqual(commands.map(({ command }) => command), ["app", "back", "tasks", "courses", "continue", "reset"]);
   assert.deepEqual(menu, { type: "web_app", text: "Открыть ИФИ", web_app: { url: "https://workspace.example/tutor" } });
 });
 
@@ -315,7 +316,7 @@ test("Telegram подтверждает кнопки, удаляет их соо
     "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "sendMessage", "sendMessage", "deleteMessage",
   ]);
   assert.deepEqual(methods[0][1].reply_markup.keyboard.flat(), [
-    "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача",
+    "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача", "📝 Задачи", "📚 Мои курсы",
   ]);
   assert.equal(methods[0][1].reply_markup.is_persistent, true);
   assert.match(methods[1][1].text, /Математика/u);
@@ -666,19 +667,90 @@ test("привязанный бот создаёт и продолжает се�
     status: "active",
   };
   const linkedApi = {
-    start: async () => snapshot,
+    start: async (topicId) => { assert.equal(topicId, "task-limit"); return snapshot; },
     get: async (id) => { assert.equal(id, snapshot.session_id); return snapshot; },
     history: async () => ({ messages: [], next_cursor: null }),
   };
   const tutor = createBackendTutor({}, () => assert.fail("Локальный разбор"), (id) => {
     assert.equal(id, event.chatId);
-    return linkedApi;
+    return { sessions: linkedApi };
   });
-  const created = await tutor(undefined, "/practice", event);
+  const created = await tutor(undefined, "/task task-limit", event);
   assert.equal(created.session.owned, true);
+  assert.equal(created.session.subject, "math");
   const resumed = await tutor(created.session, "/continue", event);
   assert.match(resumed.text, /Найди предел[\s\S]+подстановке/u);
   assert.doesNotMatch(resumed.text, /Массив/u);
+});
+
+test("нажатия в каталоге показывают задачи и личные курсы, а тему можно продолжить", async () => {
+  const course = {
+    id: "24bc1c2a-2103-4351-834d-b3a2df05c472",
+    subject: "math", title: "Матанализ", topics: ["Пределы", "Интегралы"], revision: 5,
+  };
+  const dialogue = {
+    id: "7e58d0bb-8507-4281-8671-e4fa60d0d2e2",
+    subject: "math", title: "Пределы", revision: 2,
+    messages: [{ role: "tutor", text: "Что происходит с аргументом?" }],
+  };
+  const event = { chatId: 10, updateId: 12, nativeLinked: true };
+  const linked = () => ({
+    courses: async (subject) => {
+      assert.equal(subject, "math");
+      return [course];
+    },
+    course: async (id) => {
+      assert.equal(id, course.id);
+      return { course, dialogues: [dialogue] };
+    },
+    dialogue: async (id) => { assert.equal(id, dialogue.id); return dialogue; },
+    startTopic: async (selected, index, revision, updateId) => {
+      assert.deepEqual([selected.id, index, revision, updateId], [course.id, 1, 5, 12]);
+      return dialogue;
+    },
+    sendTopic: async (selected, text, updateId) => {
+      assert.deepEqual([selected.id, text, updateId], [dialogue.id, "Он стремится к нулю", 12]);
+      return { ...dialogue, messages: [...dialogue.messages, { role: "tutor", text: "С какой стороны?" }] };
+    },
+  });
+  const menu = createLearningMenu(linked);
+  const choices = (message) => message.reply_markup.inline_keyboard.flat();
+  const tasks = choices(await menu("/tasks math", 10));
+  assert.ok(tasks.some(({ callback_data }) => learningInput(callback_data) === "/task task-limit"));
+  const [courseButton] = choices(await menu("/courses math", 10));
+  const topics = choices(await menu(learningInput(courseButton.callback_data), 10));
+  assert.ok(topics.every((item) => Buffer.byteLength(item.callback_data) <= 64));
+  const tutor = createBackendTutor({}, () => assert.fail("Локальный разбор"), linked);
+  const resumed = await tutor(undefined, learningInput(topics[0].callback_data), event);
+  assert.equal(resumed.session.topicDialogueId, dialogue.id);
+  assert.equal((await tutor(resumed.session, "Он стремится к нулю", event)).text, "С какой стороны?");
+  assert.equal((await tutor(undefined, learningInput(topics[1].callback_data), event)).session.topicDialogueId, dialogue.id);
+});
+
+test("открытие меню задач через Telegram не пишет ход в учебную историю", async () => {
+  const stop = new Error("Конец имитации");
+  const chat = { id: 10, type: "private" };
+  const updates = [
+    { update_id: 1, message: { chat, message_id: 40, text: "📝 Задачи" } },
+    { update_id: 2, callback_query: {
+      id: "math", from: { id: 10 }, message: { chat }, data: "learn:tasks:math",
+    } },
+  ];
+  const calls = [];
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      if (params.offset === 3) throw stop;
+      return updates.filter(({ update_id }) => update_id >= params.offset);
+    }
+    calls.push([method, params]);
+  }, {
+    subjectMenu: true,
+    learningMenu: createLearningMenu(() => assert.fail("Каталог не требует аккаунта")),
+    store: { read: () => assert.fail("Меню не читает учебную сессию") },
+    turn: () => assert.fail("Меню не является ходом"),
+  }), (error) => error === stop);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage", "deleteMessage", "answerCallbackQuery", "sendMessage"]);
+  assert.equal(calls[3][1].reply_markup.inline_keyboard[0][0].callback_data, "learn:task:task-limit");
 });
 
 test("после перезапуска бот доставляет сохранённый ответ и удаляет прежнюю фразу и реплику ученика", async () => {

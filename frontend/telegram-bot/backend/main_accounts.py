@@ -9,9 +9,12 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.api import personal_learning
 from app.api.dependencies import check_auth_origin, get_current_user, get_session_service
-from app.contracts.api import PostMessageRequest
+from app.contracts.api import CreateSessionRequest, PostMessageRequest
 from app.contracts.auth import CurrentUserResponse
+from app.contracts.personal_learning import Course, Subject, TopicDialogue, TopicDialogueStart, TopicTurn
+from app.core.errors import AppError
 from app.core.service import SessionService
 from web_accounts import digest, merge_chat, resolve_owner
 
@@ -147,10 +150,11 @@ def main_link_routes(engine, settings, require_token, bot_username):
                 SELECT user_id FROM ifi_main_telegram_links WHERE chat_key = :chat
             """), {"chat": chat_key})
         if user is None:
-            raise HTTPException(404)
+            raise AppError("Telegram ещё не привязан.", status_code=404, code="telegram_not_linked")
         return user
 
-    prefix = "/internal/telegram/learning/{chat_key}/sessions"
+    learning = "/internal/telegram/learning/{chat_key}"
+    prefix = learning + "/sessions"
     internal = [Depends(require_token)]
     owner = Annotated[UUID, Depends(linked_user)]
 
@@ -164,8 +168,10 @@ def main_link_routes(engine, settings, require_token, bot_username):
     allowed = [*internal, Depends(check_session)]
 
     @router.post(prefix, dependencies=internal)
-    async def start(tutor: service, user: owner):
-        snapshot, _ = await tutor.create_session(owner_id=user)
+    async def start(tutor: service, user: owner, data: CreateSessionRequest | None = None):
+        snapshot, _ = await tutor.create_session(
+            owner_id=user, topic_id=data.topic_id if data else None
+        )
         return snapshot
 
     @router.get(prefix + "/{session_id}", dependencies=allowed)
@@ -184,5 +190,38 @@ def main_link_routes(engine, settings, require_token, bot_username):
     ):
         result, _ = await tutor.post_message(session_id, data, if_match=if_match)
         return result
+
+    @router.get(learning + "/courses", dependencies=internal, response_model=list[Course])
+    async def courses(subject: Subject, user: owner, repo: personal_learning.Repository):
+        return await personal_learning.list_courses(subject, user, repo)
+
+    @router.get(learning + "/courses/{course_id}", dependencies=internal)
+    async def course(course_id: UUID, user: owner, repo: personal_learning.Repository):
+        record = await repo.course(user, course_id)
+        if record is None:
+            raise HTTPException(404)
+        dialogues = await personal_learning.list_dialogues(record.subject, user, repo)
+        return {
+            "course": Course.model_validate(record, from_attributes=True),
+            "dialogues": [dict(item) for item in dialogues if item["course_id"] == course_id],
+        }
+
+    @router.post(learning + "/topic-dialogues", dependencies=internal, response_model=TopicDialogue)
+    async def start_topic(
+        data: TopicDialogueStart, user: owner,
+        repo: personal_learning.Repository, ai: personal_learning.LearningAI,
+    ):
+        return await personal_learning.start_dialogue(data, user, repo, ai)
+
+    @router.get(learning + "/topic-dialogues/{dialogue_id}", dependencies=internal, response_model=TopicDialogue)
+    async def topic(dialogue_id: UUID, user: owner, repo: personal_learning.Repository):
+        return await personal_learning.get_dialogue(dialogue_id, user, repo)
+
+    @router.post(learning + "/topic-dialogues/{dialogue_id}/messages", dependencies=internal)
+    async def post_topic(
+        dialogue_id: UUID, data: TopicTurn, user: owner,
+        repo: personal_learning.Repository, ai: personal_learning.LearningAI,
+    ):
+        return await personal_learning.send_message(dialogue_id, data, user, repo, ai)
 
     return router
