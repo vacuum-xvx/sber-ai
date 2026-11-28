@@ -1,5 +1,5 @@
 import { personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
-import { CourseProgram } from './CourseProgram';
+import { CourseProgram, type TopicProgressStatus } from './CourseProgram';
 import { RichMessageContent } from './RichMessageContent';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { Folder, MessageCircle, Plus } from 'lucide-react';
@@ -43,7 +43,8 @@ function FileInput({ onChange }: { onChange: (file: File | null) => void }) {
   );
 }
 
-function CourseEditor({ initial, onSaved, onReload, onTopic, onClose }: {
+function CourseEditor({ initial, history, onSaved, onReload, onTopic, onClose }: {
+  history: TopicSummary[];
   initial: Course;
   onSaved: (course: Course) => void;
   onReload: () => Promise<Course | undefined>;
@@ -89,8 +90,13 @@ function CourseEditor({ initial, onSaved, onReload, onTopic, onClose }: {
     });
   }
 
+  const topicStatuses: TopicProgressStatus[] = course.topics.map(title => {
+    const sessions = history.filter(item => item.course_id === course.id && item.title === title);
+    if (sessions.some(item => item.status === 'completed')) return { status: 'completed' };
+    return { status: sessions.length ? 'in_progress' : 'not_started' };
+  });
   return (
-    <CourseProgram title={course.title} topics={course.topics} onBack={onClose}
+    <CourseProgram topicStatuses={topicStatuses} title={course.title} topics={course.topics} onBack={onClose}
       pendingTopic={pendingTopic}
       onTopic={(index) => void run(async () => {
         setPendingTopic(index);
@@ -200,7 +206,7 @@ function StartTopic({ subject, topic, onStart, onClose }: {
   );
 }
 
-function TopicChat({ initial, onClose }: { initial: TopicDialogue; onClose: () => void }) {
+function TopicChat({ initial, onClose, onUpdated }: { initial: TopicDialogue; onClose: () => void; onUpdated: (dialogue: TopicDialogue) => void }) {
   const [dialogue, setDialogue] = useState(initial);
   const [text, setText] = useState('');
   const [key, setKey] = useState(generateClientMessageId);
@@ -218,7 +224,9 @@ function TopicChat({ initial, onClose }: { initial: TopicDialogue; onClose: () =
     setBusy(true);
     setError(null);
     try {
-      setDialogue(await learningApi.send(dialogue, text.trim(), key));
+      const updated = await learningApi.send(dialogue, text.trim(), key);
+      setDialogue(updated);
+      onUpdated(updated);
       setText('');
       setKey(generateClientMessageId());
     } catch (cause) {
@@ -260,7 +268,7 @@ function TopicChat({ initial, onClose }: { initial: TopicDialogue; onClose: () =
           </div>
         ))}
       </div>
-      <form className="space-y-2" onSubmit={submit}>
+      {dialogue.status === 'completed' ? <p role="status">Занятие завершено</p> : <form className="space-y-2" onSubmit={submit}>
         <label className={label}>
           <span>Твой ответ</span>
           <textarea className={field} rows={2} value={text} maxLength={2000} disabled={busy} onChange={(event) => {
@@ -276,7 +284,7 @@ function TopicChat({ initial, onClose }: { initial: TopicDialogue; onClose: () =
             Обновить диалог
           </button>
         )}
-      </form>
+      </form>}
       <RequestError error={error} />
     </section>
   );
@@ -405,6 +413,7 @@ export function PersonalLearning({ subject, initialCourse, onCoursesChanged, reg
       <CourseEditor
         key={course.id}
         initial={course}
+        history={history}
         onSaved={(updated) => setCourses((previous) => previous.map((item) => item.id === updated.id ? updated : item))}
         onReload={async () => {
           const latest = await learningApi.courses(subject);
@@ -427,6 +436,7 @@ export function PersonalLearning({ subject, initialCourse, onCoursesChanged, reg
     const course = panel.course;
     return (
       <TopicChat key={panel.dialogue.id} initial={panel.dialogue}
+        onUpdated={updated => setHistory(previous => previous.map(item => item.id === updated.id ? updated : item))}
         onClose={() => launch(course ? { type: 'course', course } : null)} />
     );
   }

@@ -6,11 +6,12 @@ import React, { useEffect, useState } from 'react';
 import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { demoTasks, tasksCatalog } from '../mockData';
-import { ApiError, getSession } from '../api';
+import type { CatalogProgress } from '../catalogProgress';
 import { PersonalLearning } from './PersonalLearning';
 import { learningApi, type Course, type Subject, type TopicSummary } from '../personalLearningApi';
 
 interface LibraryViewProps {
+  progressCache: CatalogProgress;
   selectedCourse: Course | null;
   personalCourses: Course[];
   onOpenPersonalCourse: (course: Course) => void;
@@ -27,7 +28,7 @@ interface LibraryViewProps {
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
-  selectedCourse,
+  progressCache, selectedCourse,
   personalCourses,
   onOpenPersonalCourse,
   initialBuiltInCourseId,
@@ -48,62 +49,78 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [liveProgress, setLiveProgress] = useState<Record<string, { steps: number; totalSteps: number; percent: number }>>({});
+  const [retry, setRetry] = useState(0);
+  const [personalFailures, setPersonalFailures] = useState<Subject[]>([]);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [liveProgress, setLiveProgress] = useState<Record<string, { steps: number; totalSteps: number; percent: number; completed: boolean }>>({});
   const [topicStatusesById, setTopicStatusesById] = useState<Record<string, TopicProgressStatus>>({});
   const [personalDialogues, setPersonalDialogues] = useState<Partial<Record<Subject, TopicSummary[]>>>({});
   const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? (subjectFilter === 'math' || subjectFilter === 'physics' || subjectFilter === 'cs' ? subjectFilter : savedView?.subject) ?? 'math');
 
   useEffect(() => {
     const controller = new AbortController();
+    setFailed([]);
+    const failure = (id: string) => {
+      if (!controller.signal.aborted) setFailed((prev) => [...prev, id]);
+    };
     for (const course of defaultCourses) {
+      if (selectedCourse || (initialBuiltInCourseId && initialBuiltInCourseId !== course.id)) continue;
       const topicIds = [course.id, ...(courseTopics[course.id] ?? []).map(({ id }) => id)];
-      void Promise.all(topicIds.map(async (topicId) => {
-        const empty = { topicId, steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2, completed: false };
+      void Promise.allSettled(topicIds.map(async (topicId) => {
+        const empty = { topicId, steps: 0, totalSteps: topicId === 'task-binary-search' ? 7 : 2, completed: false, started: false };
         const sessionId = localStorage.getItem(catalogSessionStorageKey(topicId));
         if (!sessionId) return empty;
-        try {
-          const { data } = await getSession(sessionId, controller.signal);
-          const belongsToTopic = topicId === 'task-binary-search'
-            ? data.task.topic_id == null : data.task.topic_id === topicId;
-          if (!belongsToTopic) return empty;
-          const totalSteps = data.progress.total;
-          const completed = data.status === 'completed';
-          const steps = completed ? totalSteps : data.progress.completed;
-          return { topicId, steps: Math.min(totalSteps, Math.max(0, steps)), totalSteps, completed };
-        } catch (cause) {
-          if (cause instanceof ApiError && cause.status === 404) return empty;
-          return empty;
-        }
-      })).then((items) => {
+        const data = await progressCache.read(sessionId);
+        if (!data || (data.task.topic_id ?? 'task-binary-search') !== topicId) return empty;
+        const totalSteps = data.progress.total;
+        const completed = data.status === 'completed';
+        const steps = completed ? totalSteps : data.progress.completed;
+        return { topicId, steps, totalSteps, completed, started: true };
+      })).then((results) => {
         if (controller.signal.aborted) return;
+        const items = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
         const nextStatuses: Record<string, TopicProgressStatus> = {};
         for (const item of items) {
           nextStatuses[item.topicId] = item.completed
             ? { status: 'completed' }
-            : item.steps > 0
+            : item.started
             ? { status: 'in_progress', label: `${item.steps}/${item.totalSteps}` }
             : { status: 'not_started' };
         }
         setTopicStatusesById((prev) => ({ ...prev, ...nextStatuses }));
+        if (items.length !== topicIds.length) {
+          failure(course.id);
+          return;
+        }
         const total = items.reduce((sum, item) => ({
           steps: sum.steps + item.steps,
           totalSteps: sum.totalSteps + item.totalSteps,
         }), { steps: 0, totalSteps: 0 });
         const percent = total.totalSteps > 0 ? Math.round((total.steps / total.totalSteps) * 100) : 0;
-        setLiveProgress((prev) => ({ ...prev, [course.id]: { ...total, percent } }));
-      });
+        setLiveProgress((prev) => ({ ...prev, [course.id]: { ...total, percent, completed: items.every((item) => item.completed) } }));
+      }).catch(() => failure(course.id));
     }
-    for (const subj of ['math', 'physics', 'cs'] as Subject[]) {
+    return () => controller.abort();
+  }, [progressCache, initialBuiltInCourseId, selectedCourse, retry]);
+
+  useEffect(() => {
+    if (initialBuiltInCourseId || selectedCourse || (activeTab !== 'all' && activeTab !== 'completed')) return;
+    const controller = new AbortController();
+    setPersonalFailures([]);
+    const visible = personalCourses.filter(course =>
+      (selectedTag === 'all' || selectedTag === course.subject) &&
+      course.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')));
+    for (const subj of new Set(visible.map(course => course.subject))) {
       void learningApi.dialogues(subj, controller.signal)
         .then((items) => {
           if (!controller.signal.aborted) {
             setPersonalDialogues((prev) => ({ ...prev, [subj]: items }));
           }
         })
-        .catch(() => {});
+        .catch(() => { if (!controller.signal.aborted) setPersonalFailures(prev => [...prev, subj]); });
     }
     return () => controller.abort();
-  }, []);
+  }, [initialBuiltInCourseId, selectedCourse, personalCourses, selectedTag, searchQuery, activeTab, retry]);
   useEffect(() => {
     if (!selectedCourse && !initialBuiltInCourseId) {
       saveNavigation(libraryViewNavigationKey, { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
@@ -117,9 +134,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   // Filter courses by tab, search, and tag
   const displayedCourses = defaultCourses.filter((course) => {
-    const percent = liveProgress[course.id]?.percent ?? 0;
+
     const matchesTab =
-      activeTab !== 'completed' || percent === 100;
+      activeTab !== 'completed' || liveProgress[course.id]?.completed;
 
     const matchesSearch =
       course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -143,10 +160,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return matchesTab && matchesSearch && matchesTag;
   });
 
-  const displayedPersonalCourses = activeTab === 'all' ? personalCourses.filter((course) =>
+  function completedTopics(course: Course) {
+    const history = personalDialogues[course.subject] ?? [];
+    const completed = new Set(history.filter(item =>
+      item.course_id === course.id && item.status === 'completed').map(item => item.title));
+    return new Set(course.topics.filter(title => completed.has(title))).size;
+  }
+  const displayedPersonalCourses = personalCourses.filter(course =>
+    (activeTab === 'all' || (activeTab === 'completed' && course.topics.length > 0 &&
+      completedTopics(course) === course.topics.length)) &&
     (selectedTag === 'all' || selectedTag === course.subject) &&
-    course.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
-  ) : [];
+    course.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')));
   const displayedDemos = activeTab === 'all' && onSelectTask ? demoTasks.filter((task) =>
     (selectedTag === 'all' || selectedTag === task.discipline) &&
     task.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
@@ -157,12 +181,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     { id: 'cs', title: 'Информатика' },
   ] as const;
 
+  const retryProgress = (failed.length > 0 || personalFailures.length > 0) && (
+    <p role="status">Прогресс недоступен. <button type="button" onClick={() => setRetry(n => n + 1)}>Повторить</button></p>
+  );
   const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
     const courseTasks = mainTask ? expandCourseTask(mainTask) : [];
     return (
       <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
+        {retryProgress}
         <CourseProgram
           title={openCourse.title}
           topics={courseTasks.map((task) => task.title)}
@@ -176,6 +204,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className="screen-scroll flex-1 overflow-y-auto min-h-0 space-y-5 sm:space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
+      {retryProgress}
       {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Мои курсы) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200/80 pb-2 dark:border-gray-800">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-8">
@@ -379,7 +408,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-gray-500 dark:text-gray-400">
                           <span>{progress ? `${progress.steps} из ${progress.totalSteps} шагов` : course.pace}</span>
                           <span className="font-mono text-[11px] text-gray-400">
-                            {percent}%
+                            {progress ? `${percent}%` : "—"}
                           </span>
                         </div>
                       </div>
@@ -388,10 +417,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 })}
                 {personal.map((course) => {
                   const subjHistory = personalDialogues[course.subject];
-                  const startedTitles = new Set(subjHistory?.filter((item) => item.course_id === course.id).map((item) => item.title));
-                  const started = new Set(course.topics.filter((topicTitle) => startedTitles.has(topicTitle))).size;
+                  const completed = completedTopics(course);
                   const totalTopics = course.topics.length;
-                  const personalPercent = totalTopics > 0 ? Math.round((started / totalTopics) * 100) : 0;
+                  const personalPercent = totalTopics > 0 ? Math.round((completed / totalTopics) * 100) : 0;
 
                   return (
                     <button key={course.id} type="button" onClick={() => onOpenPersonalCourse(course)}
@@ -408,8 +436,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           />
                         </div>
                         <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                          <span>{totalTopics ? `${started} из ${totalTopics} тем начато` : 'Нет тем'}</span>
-                          <span className="font-mono text-[11px] text-gray-400">{personalPercent}%</span>
+                          <span>{!subjHistory ? '—' : totalTopics ? `${completed} из ${totalTopics} тем пройдено` : 'Нет тем'}</span>
+                          <span className="font-mono text-[11px] text-gray-400">{subjHistory ? `${personalPercent}%` : '—'}</span>
                         </div>
                       </div>
                     </button>

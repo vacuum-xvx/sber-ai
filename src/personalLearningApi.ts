@@ -11,6 +11,7 @@ export interface Course {
 }
 
 export interface TopicSummary {
+  status: 'active' | 'completed';
   id: string;
   subject: Subject;
   title: string;

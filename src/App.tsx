@@ -2,6 +2,7 @@ import type { TelegramLesson } from './components/TelegramAccount';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Home, BarChart2, Bookmark, Code2, Atom, ArrowLeft, Menu } from 'lucide-react';
 import { TabType, TaskItem } from './types';
+import { CatalogProgress } from './catalogProgress';
 import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
 import { expandCourseTask } from './courseTopics';
@@ -107,6 +108,11 @@ export const App: React.FC = () => {
   const [catalogVersion, setCatalogVersion] = useState(0);
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
+  const catalogProgress = useMemo(() => new CatalogProgress(), [profileName]);
+  const syncSession = useCallback((snapshot: SessionResponse | null) => {
+    if (snapshot) catalogProgress.remember(snapshot);
+    setActiveSession(snapshot);
+  }, [catalogProgress]);
   const [resumeVersion, setResumeVersion] = useState(0);
 
   useEffect(() => {
@@ -399,7 +405,7 @@ export const App: React.FC = () => {
             key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
             focusRequest={taskFocusRequest}
-            onSessionChange={setActiveSession}
+            onSessionChange={syncSession}
             onOpenTaskLibrary={openTaskLibrary}
           />
         )}
@@ -422,6 +428,7 @@ export const App: React.FC = () => {
         {currentTab === 'library' && (
           <div className="flex min-h-0 flex-1 flex-col">
             <LibraryView
+              progressCache={catalogProgress}
               key={selectedCourse?.id ?? selectedBuiltInCourseId ?? `catalog:${catalogVersion}`}
               initialBuiltInCourseId={selectedBuiltInCourseId}
               onOpenBuiltInCourse={openBuiltInCourse}
