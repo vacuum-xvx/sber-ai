@@ -5,22 +5,29 @@ import { SolarIcon } from './SolarIcon';
 
 interface DisciplineViewProps {
   discipline: 'math' | 'physics' | 'cs';
+  onSelectTask: (taskId: string) => void;
   onSelectTab: (tab: TabType) => void;
 }
 
-export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSelectTab }) => {
+export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSelectTab, onSelectTask }) => {
   const titles = {
     math: {
+      taskId: 'task-limit',
+      topic: 'Предел функции и неопределенности',
       name: 'Математика',
       icon: <span className="font-mono text-base font-bold text-[#21A038]">Σ</span>,
       subtitle: 'Математический анализ, линейная алгебра и теория вероятностей',
     },
     physics: {
+      taskId: 'task-newton-second',
+      topic: 'Второй закон Ньютона и силы',
       name: 'Физика',
       icon: <SolarIcon name="atom-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Классическая механика, термодинамика и электродинамика',
     },
     cs: {
+      taskId: 'task-binary-search',
+      topic: 'Бинарный поиск и деление пополам',
       name: 'Информатика',
       icon: <SolarIcon name="code-circle-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Алгоритмы, структуры данных, асимптотика и системный дизайн',
@@ -53,29 +60,26 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div
-            onClick={() => onSelectTab('session')}
-            className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all cursor-pointer shadow-xs hover:shadow-md flex items-start justify-between"
+          <button
+            type="button"
+            onClick={() => onSelectTask(current.taskId)}
+            className="p-5 text-left rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all cursor-pointer shadow-xs hover:shadow-md flex items-start justify-between"
           >
             <div className="space-y-1">
               <span className="text-[10px] font-bold text-[#21A038] uppercase tracking-wider">
                 Актуальная тема
               </span>
               <h4 className="font-semibold text-base text-gray-900 dark:text-white">
-                {discipline === 'cs'
-                  ? 'Бинарный поиск и деление пополам'
-                  : discipline === 'physics'
-                  ? 'Второй закон Ньютона и силы'
-                  : 'Предел функции и неопределенности'}
+                {current.topic}
               </h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Интерактивное занятие с разбором примеров и сократическим диалогом.
               </p>
             </div>
-            <button className="p-2.5 rounded-xl bg-[#21A038] text-white hover:bg-[#1b852e] transition-colors flex-shrink-0">
+            <span aria-hidden="true" className="p-2.5 rounded-xl bg-[#21A038] text-white hover:bg-[#1b852e] transition-colors flex-shrink-0">
               <Play className="w-4 h-4 fill-white" />
-            </button>
-          </div>
+            </span>
+          </button>
 
           <div
             onClick={() => onSelectTab('library')}
