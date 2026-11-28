@@ -287,12 +287,17 @@ type Panel =
   | { type: 'chat'; dialogue: TopicDialogue; course?: Course }
   | null;
 
-export function PersonalLearning({ subject }: { subject: Subject }) {
-  const [courses, setCourses] = useState<Course[]>([]);
+export function PersonalLearning({ subject, initialCourse, onCoursesChanged }: {
+  subject: Subject;
+  initialCourse: Course | null;
+  onCoursesChanged: (subject: Subject, courses: Course[]) => void;
+}) {
+  const [courses, setCourses] = useState<Course[]>(initialCourse ? [initialCourse] : []);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
   const [history, setHistory] = useState<TopicSummary[]>([]);
   const [auth, setAuth] = useState<'loading' | 'guest' | 'account' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(initialCourse ? { type: 'course', course: initialCourse } : null);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -315,6 +320,7 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
         ]);
         if (signal.aborted) return;
         setCourses(saved);
+        setCoursesLoaded(true);
         setHistory(dialogues);
         setAuth(account ? 'account' : 'guest');
       } catch (cause) {
@@ -325,6 +331,10 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
     })();
     return () => controller.abort();
   }, [subject, attempt]);
+
+  useEffect(() => {
+    if (coursesLoaded) onCoursesChanged(subject, courses);
+  }, [courses, coursesLoaded, subject, onCoursesChanged]);
 
   async function run(operation: () => Promise<void>) {
     setBusy(true);

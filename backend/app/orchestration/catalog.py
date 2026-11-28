@@ -9,6 +9,7 @@ from app.contracts.enums import ConceptId, LearningPhase, SessionStatus
 from app.contracts.evidence import CompletionEvidence
 from app.contracts.session import AssistanceEntry, SessionState, StudentMessage
 from app.contracts.task import PublicTaskSpec, TaskSpec
+from app.orchestration.course_exercises import COURSE_EXERCISES
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,11 @@ EXERCISES = {
         7,
     ),
 }
+
+
+EXERCISES.update(
+    {topic_id: Exercise(*values) for topic_id, values in COURSE_EXERCISES.items()}
+)
 
 
 def catalog_task(topic_id: str) -> TaskSpec:
