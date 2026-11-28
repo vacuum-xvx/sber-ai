@@ -245,7 +245,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Main Grid: Recommended by AI + Discipline Progress (Balanced Heights, All White Cards) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {/* Left Column: Recommendations (2 cols) */}
-        <div className="lg:col-span-2 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-2 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <SolarIcon name="lightbulb-bolt-bold" className="w-4 h-4 text-[#21A038]" />
@@ -262,27 +262,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
 
-          <div className="space-y-3 flex-1 flex flex-col justify-between">
+          <div className="flex-1 flex flex-col gap-4">
             {/* Recommendation 1 */}
             <div
               onClick={() => onSelectTab('session')}
-              className="min-h-[96px] p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
+              className="flex-1 min-h-[112px] p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#EAF7EE] text-[#21A038]">
                     Информатика
                   </span>
                   <span className="text-xs text-gray-400 font-medium">15 мин</span>
                 </div>
-                <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                <h4 className="font-semibold text-base text-gray-900 dark:text-gray-100">
                   Бинарный поиск по ответу
                 </h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
                   Ты отлично усвоил классический поиск. Давай перейдем к монотонным предикатам и задачам оптимизации.
                 </p>
               </div>
-              <button className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
+              <button className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
                 <Play className="w-4 h-4" />
               </button>
             </div>
@@ -290,23 +290,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {/* Recommendation 2 */}
             <div
               onClick={() => onOpenSubject('physics')}
-              className="min-h-[96px] p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
+              className="flex-1 min-h-[112px] p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-600">
                     Физика
                   </span>
                   <span className="text-xs text-gray-400 font-medium">20 мин</span>
                 </div>
-                <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                <h4 className="font-semibold text-base text-gray-900 dark:text-gray-100">
                   Сила упругости и закон Гука
                 </h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
                   Деформация пружины и нахождение коэффициента жесткости k.
                 </p>
               </div>
-              <button className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
+              <button className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
                 <Play className="w-4 h-4" />
               </button>
             </div>
@@ -314,23 +314,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {/* Recommendation 3 */}
             <div
               onClick={() => onOpenSubject('math')}
-              className="min-h-[96px] p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
+              className="flex-1 min-h-[112px] p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-purple-600">
                     Математика
                   </span>
                   <span className="text-xs text-gray-400 font-medium">25 мин</span>
                 </div>
-                <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                <h4 className="font-semibold text-base text-gray-900 dark:text-gray-100">
                   Геометрический смысл производной
                 </h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
                   Угловой коэффициент касательной и мгновенная скорость изменения величин.
                 </p>
               </div>
-              <button className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
+              <button className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
                 <Play className="w-4 h-4" />
               </button>
             </div>
