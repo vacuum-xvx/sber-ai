@@ -80,6 +80,23 @@ export function createBackendClient(env, fetcher = fetch) {
   function accountRequest(action, options) {
     return request(`/internal/telegram/accounts/${action}`, { ...options, internal: true });
   }
+  function sessionApi(basePath, internal = false) {
+    return {
+      start: () => request(basePath, { method: "POST", internal }),
+      get: (id) => request(`${basePath}/${encodeURIComponent(id)}`, { internal }),
+      history: (id, cursor) => {
+        const params = new URLSearchParams({ limit: "100" });
+        if (cursor !== null) params.set("cursor", cursor);
+        return request(`${basePath}/${encodeURIComponent(id)}/messages?${params}`, { internal });
+      },
+      post: (id, text, revision, { chatId, updateId }) => request(`${basePath}/${encodeURIComponent(id)}/messages`, {
+        method: "POST",
+        revision,
+        internal,
+        data: { message: text, client_message_id: messageId(chatId, updateId) },
+      }),
+    };
+  }
 
   return {
     store: {
@@ -98,19 +115,7 @@ export function createBackendClient(env, fetcher = fetch) {
       code: (sessionToken) => accountRequest("code", { method: "POST", sessionToken }),
       logout: (sessionToken) => accountRequest("logout", { method: "POST", sessionToken }),
     },
-    sessions: {
-      start: () => request("/api/sessions", { method: "POST" }),
-      get: (id) => request(`/api/sessions/${encodeURIComponent(id)}`),
-      history: (id, cursor) => {
-        const params = new URLSearchParams({ limit: "100" });
-        if (cursor !== null) params.set("cursor", cursor);
-        return request(`/api/sessions/${encodeURIComponent(id)}/messages?${params}`);
-      },
-      post: (id, text, revision, { chatId, updateId }) => request(`/api/sessions/${encodeURIComponent(id)}/messages`, {
-        method: "POST",
-        revision,
-        data: { message: text, client_message_id: messageId(chatId, updateId) },
-      }),
-    },
+    sessions: sessionApi("/api/sessions"),
+    linkedSessions: (chatId) => sessionApi(`/internal/telegram/learning/${chatKey(chatId)}/sessions`, true),
   };
 }

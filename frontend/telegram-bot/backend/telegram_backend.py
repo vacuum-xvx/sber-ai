@@ -3,6 +3,7 @@
 import hmac
 import json
 import os
+import re
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
@@ -18,6 +19,7 @@ from app.domains.binary_search import BinarySearchDomain
 from app.main import create_app
 from app.orchestration import TurnRunner
 from app.security import QuestionFirewall
+from main_accounts import consume_main_link, create_main_link_tables, main_link_routes
 from web_accounts import account_routes, create_account_tables, lock_chat, resolve_owner
 
 
@@ -49,6 +51,9 @@ def create_shared_app():
     key = os.environ["TELEGRAM_BACKEND_KEY"]
     if len(key) < 32:
         raise ValueError("TELEGRAM_BACKEND_KEY must contain at least 32 characters")
+    bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "").strip() or "SBER_tutorbot"
+    if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", bot_username):
+        raise ValueError("Invalid TELEGRAM_BOT_USERNAME")
     engine = application.state.container.engine
     original_lifespan = application.router.lifespan_context
 
@@ -76,6 +81,7 @@ def create_shared_app():
                     )
                 """))
                 await create_account_tables(db)
+                await create_main_link_tables(db)
             yield
 
     def require_token(authorization: Annotated[str | None, Header()] = None):
@@ -94,6 +100,9 @@ def create_shared_app():
     @router.get("/{chat_key}")
     async def read(chat_key: chat_id_type, update_id: Annotated[int, Query(ge=0)]):
         async with engine.connect() as db:
+            linked = bool(await db.scalar(text("""
+                SELECT 1 FROM ifi_main_telegram_links WHERE chat_key = :chat
+            """), {"chat": chat_key}))
             owner_key = await resolve_owner(db, chat_key)
             row = (await db.execute(text("""
                 SELECT c.revision, c.state, t.reply, t.progress_id
@@ -103,9 +112,10 @@ def create_shared_app():
                 WHERE c.chat_key = :chat_key
             """), {"chat_key": owner_key, "update_id": update_id})).mappings().one_or_none()
         if row is None:
-            return {"revision": 0, "state": None, "receipt": None}
+            return {"revision": 0, "state": None, "receipt": None, "native_linked": linked}
         receipt = None if row.reply is None else {"reply": row.reply, "progress_id": row.progress_id}
-        return {"revision": row.revision, "state": row.state, "receipt": receipt}
+        return {"revision": row.revision, "state": row.state, "receipt": receipt,
+                "native_linked": linked}
 
     @router.get("/{chat_key}/history")
     async def history(chat_key: chat_id_type):
@@ -160,7 +170,8 @@ def create_shared_app():
 
     application.router.lifespan_context = lifespan
     application.include_router(router)
-    application.include_router(account_routes(engine, require_token))
+    application.include_router(account_routes(engine, require_token, consume_main_link))
+    application.include_router(main_link_routes(engine, settings, require_token, bot_username))
     return application
 
 

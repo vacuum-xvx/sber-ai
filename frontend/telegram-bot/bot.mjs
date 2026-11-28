@@ -45,7 +45,7 @@ async function main() {
       console.error("Не удалось обновить меню команд Telegram.");
     });
     await pollTelegram(call, {
-      turn: createBackendTutor(backend.sessions, tutor),
+      turn: createBackendTutor(backend.sessions, tutor, backend.linkedSessions),
       store: backend.store,
       subjectMenu: true,
       concurrency: 4,

@@ -1,6 +1,7 @@
 const complete = "✅ Разбор завершён. Чтобы открыть следующую задачу, нажми «Новая задача».";
 
 function describeTask({ task }) {
+  if (task.topic_id && task.topic_id !== "task-binary-search") return task.statement;
   return [task.statement, `Массив: [${task.array.join(", ")}]`, `Цель: ${task.target}`].join("\n");
 }
 
@@ -22,7 +23,7 @@ async function lastQuestion(api, snapshot) {
   return question;
 }
 
-export function createBackendTutor(api, localTurn) {
+export function createBackendTutor(guestApi, localTurn, linkedSessions) {
   return async (session, input, event) => {
     const text = input.trim();
     const [command, subject] = text.split(/[@\s]+/u);
@@ -36,9 +37,10 @@ export function createBackendTutor(api, localTurn) {
       return localTurn(session?.sharedId ? undefined : session, input);
     }
     if (command === "/practice") {
-      const snapshot = await api.start();
+      const owned = Boolean(event?.nativeLinked && linkedSessions);
+      const snapshot = await (owned ? linkedSessions(event.chatId) : guestApi).start();
       return {
-        session: { subject: "cs", sharedId: snapshot.session_id },
+        session: { subject: "cs", sharedId: snapshot.session_id, ...(owned ? { owned } : {}) },
         text: `${describeTask(snapshot)}\n\n${snapshot.first_message.reply}`,
       };
     }
@@ -62,6 +64,7 @@ export function createBackendTutor(api, localTurn) {
       return result;
     }
 
+    const api = session.owned ? linkedSessions(event.chatId) : guestApi;
     const snapshot = await api.get(session.sharedId);
     if (snapshot.status === "completed") return { session: { ...session, completed: true }, text: complete };
     if (command === "/progress") return { session, text: progressText(snapshot) };

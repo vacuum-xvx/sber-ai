@@ -12,6 +12,7 @@ import { LibraryView } from './components/LibraryView';
 import { DisciplineView } from './components/DisciplineView';
 import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
 import { SettingsModal } from './components/SettingsModal';
+import type { TelegramLesson } from './components/TelegramAccount';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<TabType>(() => {
@@ -29,6 +30,7 @@ export const App: React.FC = () => {
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
   const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
+  const [resumeVersion, setResumeVersion] = useState(0);
 
   useEffect(() => {
     sessionStorage.removeItem('aporia.login-return-subject');
@@ -117,6 +119,20 @@ export const App: React.FC = () => {
     }));
   };
 
+  const resumeTelegram = (lesson: TelegramLesson) => {
+    const topic = lesson.topic_id ?? 'task-binary-search';
+    const task = tasksCatalog.find((item) => item.id === topic);
+    if (!task) return;
+    const key = topic === 'task-binary-search' ? 'aporia_session_id' : `aporia_session_id:${topic}`;
+    localStorage.setItem(key, lesson.session_id);
+    setSelectedTask(task);
+    setActiveSession(null);
+    setNewSessionCommand(null);
+    setResumeVersion((version) => version + 1);
+    setCurrentTab('session');
+    setIsSettingsOpen(false);
+  };
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#F8FAF9] dark:bg-[#0C1014] text-[#12161A] dark:text-[#E6EDF3] font-sans">
       {isMenuOpen && (
@@ -188,7 +204,7 @@ export const App: React.FC = () => {
         {/* Keep ChatSession mounted so live Socratic session & scroll state persist across tabs */}
         <div className={currentTab === 'session' ? 'flex-1 flex flex-col min-h-0' : 'hidden'}>
           <ChatSession
-            key={topicId}
+            key={`${topicId}:${resumeVersion}`}
             topicId={topicId}
             onSessionChange={setActiveSession}
             newSessionCommand={newSessionCommand}
@@ -235,6 +251,8 @@ export const App: React.FC = () => {
         user={user}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
+        activeSessionId={activeSession?.session_id}
+        onResumeTelegram={resumeTelegram}
       />
     </div>
   );

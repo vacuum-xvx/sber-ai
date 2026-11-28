@@ -656,6 +656,31 @@ test("общий адаптер восстанавливает последни�
   assert.deepEqual((await restored(initial.session, "/continue")).session, solved.session);
 });
 
+test("привязанный бот создаёт и продолжает сессию аккаунта через общий API", async () => {
+  const event = { chatId: 10, updateId: 12, nativeLinked: true };
+  const snapshot = {
+    session_id: "owned-session",
+    task: { statement: "Найди предел", topic_id: "task-limit" },
+    first_message: { reply: "Что получишь при подстановке?" },
+    progress: { completed: 1, total: 2 },
+    status: "active",
+  };
+  const linkedApi = {
+    start: async () => snapshot,
+    get: async (id) => { assert.equal(id, snapshot.session_id); return snapshot; },
+    history: async () => ({ messages: [], next_cursor: null }),
+  };
+  const tutor = createBackendTutor({}, () => assert.fail("Локальный разбор"), (id) => {
+    assert.equal(id, event.chatId);
+    return linkedApi;
+  });
+  const created = await tutor(undefined, "/practice", event);
+  assert.equal(created.session.owned, true);
+  const resumed = await tutor(created.session, "/continue", event);
+  assert.match(resumed.text, /Найди предел[\s\S]+подстановке/u);
+  assert.doesNotMatch(resumed.text, /Массив/u);
+});
+
 test("после перезапуска бот доставляет сохранённый ответ и удаляет прежнюю фразу и реплику ученика", async () => {
   const stop = new Error("Конец имитации");
   const calls = [];

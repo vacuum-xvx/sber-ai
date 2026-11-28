@@ -235,7 +235,9 @@ async function prepareTurn(call, options, event, updateId, prepared) {
       return { text: context.receipt.reply, session: context.state };
     }
 
-    const run = () => turn(context.state ?? undefined, input, { chatId, updateId });
+    const run = () => turn(context.state ?? undefined, input, {
+      chatId, updateId, ...(context.native_linked ? { nativeLinked: true } : {}),
+    });
     const showThought = subjectMenu && !callbackId && input.trim() && !input.trimStart().startsWith("/");
     let result;
     if (showThought) {
