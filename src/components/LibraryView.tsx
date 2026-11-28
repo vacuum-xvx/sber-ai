@@ -339,10 +339,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
                 {/* Bottom Row: Warm Amber/Yellow Progress Bar + Pace Subtext */}
                 <div className="space-y-2 pt-4">
-                  {/* Progress Line in Warm Yellow/Gold (as in reference!) */}
+                  {/* Progress Line in Sber Green (as requested: не желтым а зеленым) */}
                   <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
                     <div
-                      className="h-full bg-amber-400 rounded-full transition-all duration-500"
+                      className="h-full bg-[#21A038] rounded-full transition-all duration-500"
                       style={{ width: `${course.progressPercent}%` }}
                     />
                   </div>

@@ -160,7 +160,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
             384 выполненных задания за последний год
           </span>
-          <div className="flex items-center gap-1.5 text-xs font-extrabold bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 text-white px-3.5 py-1 rounded-full shadow-md shadow-orange-500/30 border border-amber-300/60 animate-pulse">
+          <div className="flex items-center gap-1.5 text-xs font-bold bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-white px-3.5 py-1 rounded-full shadow-sm shadow-amber-500/25 border border-amber-300/50">
             <SolarIcon name="flame-bold" className="w-3.5 h-3.5 text-white" />
             <span>14 дней стрик</span>
           </div>
