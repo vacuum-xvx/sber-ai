@@ -10,7 +10,7 @@ interface DisciplineViewProps {
 }
 
 export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSelectTab }) => {
-  // Newton's second law interactive simulation state
+  // Newton's second law simulation state (Static calculations, zero distracting animations)
   const [mass, setMass] = useState(5); // kg
   const [force, setForce] = useState(25); // N
   const acceleration = (force / mass).toFixed(2); // m/s^2
@@ -18,21 +18,18 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
   const titles = {
     math: {
       name: 'Математика',
-      code: 'Σ',
+      icon: <span className="font-mono text-base font-bold text-[#21A038]">Σ</span>,
       subtitle: 'Математический анализ, линейная алгебра и теория вероятностей',
-      color: 'purple',
     },
     physics: {
       name: 'Физика',
-      code: '⚛',
+      icon: <SolarIcon name="atom-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Классическая механика, термодинамика и электродинамика',
-      color: 'blue',
     },
     cs: {
       name: 'Информатика',
-      code: '</>',
+      icon: <SolarIcon name="code-circle-bold" className="w-5 h-5 text-[#21A038]" />,
       subtitle: 'Алгоритмы, структуры данных, асимптотика и системный дизайн',
-      color: 'emerald',
     },
   };
 
@@ -40,10 +37,10 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
 
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Header */}
+      {/* Header — clean Sber green icon badge */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-display font-bold text-lg">
-          {current.code}
+        <div className="w-10 h-10 rounded-2xl bg-[#EAF7EE] dark:bg-[#183124] flex items-center justify-center">
+          {current.icon}
         </div>
         <div>
           <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white">
@@ -55,19 +52,19 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
         </div>
       </div>
 
-      {/* Interactive Simulator Section for Physics (Clean Math Typography, No raw LaTeX) */}
+      {/* Physics Simulator Section — Static Clean Calculations (NO animations) */}
       {discipline === 'physics' && (
         <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
             <div className="flex items-center gap-2">
-              <SolarIcon name="tuning-4-bold" className="w-4 h-4 text-blue-500" />
+              <SolarIcon name="tuning-4-bold" className="w-4 h-4 text-[#21A038]" />
               <h3 className="font-semibold text-sm text-gray-900 dark:text-white">
-                Интерактивный симулятор: Второй закон Ньютона (F = m · a)
+                Интерактивный расчет: Второй закон Ньютона (F = m · a)
               </h3>
-              <HelpTip text="Ускорение прямо пропорционально равнодействующей силе и обратно пропорционально массе тела." />
+              <HelpTip text="Ускорение тела прямо пропорционально силе и обратно пропорционально массе." />
             </div>
-            <span className="text-xs text-[#21A038] font-semibold bg-[#EAF7EE] dark:bg-[#153422] px-2.5 py-1 rounded-full">
-              Интерактивная физика
+            <span className="text-xs text-[#21A038] font-semibold bg-[#EAF7EE] dark:bg-[#153422] px-2.5 py-1 rounded-full border border-[#21A038]/20">
+              Механика
             </span>
           </div>
 
@@ -78,9 +75,9 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
                 <div className="flex justify-between text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                   <span className="flex items-center gap-1">
                     <span>Сила тяги (F):</span>
-                    <HelpTip text="Сила, приложенная к телу, измеряется в Ньютонах (Н)." />
+                    <HelpTip text="Сила, приложенная к объекту, в Ньютонах (Н)." />
                   </span>
-                  <span className="font-mono text-blue-600 font-bold">{force} Н</span>
+                  <span className="font-mono text-[#21A038] font-bold">{force} Н</span>
                 </div>
                 <input
                   type="range"
@@ -96,7 +93,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
                 <div className="flex justify-between text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
                   <span className="flex items-center gap-1">
                     <span>Масса объекта (m):</span>
-                    <HelpTip text="Мера инертности тела, измеряется в килограммах (кг)." />
+                    <HelpTip text="Инертная масса тела в килограммах (кг)." />
                   </span>
                   <span className="font-mono text-purple-600 font-bold">{mass} кг</span>
                 </div>
@@ -111,28 +108,20 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({ discipline, onSe
               </div>
 
               <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 text-xs text-gray-600 dark:text-gray-300 leading-relaxed border border-gray-100 dark:border-gray-800">
-                <strong>Вывод:</strong> При увеличении силы ускорение возрастает прямо пропорционально, а при увеличении массы — уменьшается обратно пропорционально.
+                <strong>Вывод:</strong> При силе {force} Н и массе {mass} кг ускорение объекта составит ровно {acceleration} м/с².
               </div>
             </div>
 
-            {/* Visualizer Box */}
-            <div className="p-5 rounded-2xl bg-[#F8FAF9] dark:bg-[#0C1014] border border-gray-200 dark:border-gray-800 flex flex-col items-center justify-center text-center">
-              <span className="text-xs text-gray-400 font-mono mb-1">
-                Расчетное ускорение объекта
+            {/* Static Result Display (Clean static metrics, NO moving cart animation) */}
+            <div className="p-6 rounded-2xl bg-[#F8FAF9] dark:bg-[#0C1014] border border-gray-200 dark:border-gray-800 flex flex-col items-center justify-center text-center space-y-2">
+              <span className="text-xs text-gray-400 font-medium">
+                Расчетное ускорение (a = F / m)
               </span>
-              <div className="text-4xl font-display font-bold text-[#21A038] mb-2 font-mono">
+              <div className="text-4xl sm:text-5xl font-display font-bold text-[#21A038] font-mono">
                 {acceleration} м/с²
               </div>
-              <div className="w-full h-8 bg-gray-200 dark:bg-gray-800 rounded-lg relative overflow-hidden flex items-center px-2">
-                {/* Moving Cart */}
-                <div
-                  className="w-8 h-6 rounded-md bg-[#21A038] flex items-center justify-center text-[10px] text-white font-bold transition-all duration-300 shadow-xs"
-                  style={{
-                    marginLeft: `${Math.min(Number(acceleration) * 6, 85)}%`,
-                  }}
-                >
-                  m
-                </div>
+              <div className="text-xs text-gray-500 font-mono bg-white dark:bg-gray-800 px-3 py-1 rounded-full border border-gray-200 dark:border-gray-700">
+                {force} Н ÷ {mass} кг = {acceleration} м/с²
               </div>
             </div>
           </div>

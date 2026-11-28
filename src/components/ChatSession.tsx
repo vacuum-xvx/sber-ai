@@ -4,6 +4,7 @@ import { Message } from '../types';
 import { initialMessages } from '../mockData';
 import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { SolarIcon } from './SolarIcon';
+import { IfiAvatar } from './IfiAvatar';
 
 interface ChatSessionProps {
   onStepComplete?: () => void;
@@ -116,16 +117,8 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                     isTutor ? 'flex-row' : 'flex-row-reverse'
                   }`}
                 >
-                  {/* Official Ifi Mascot Avatar Head — Enlarged to 44px (w-11 h-11) */}
-                  {isTutor && (
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden flex-shrink-0 shadow-sm ring-2 ring-[#21A038]/30 bg-white dark:bg-[#161B22] transition-transform hover:scale-105">
-                      <img
-                        src="/assets/ifi-avatar.png"
-                        alt="Маскот ИФИ"
-                        className="w-full h-full object-cover scale-110"
-                      />
-                    </div>
-                  )}
+                  {/* Interactive Ifi Mascot Avatar (Clicks wiggle ears and blush!) */}
+                  {isTutor && <IfiAvatar size="md" />}
 
                   {/* Message Bubble matching reference screenshot */}
                   <div
@@ -149,7 +142,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                 {/* Timestamp and status — aligned cleanly under bubble */}
                 <div
                   className={`mt-1 flex items-center gap-1 text-[11px] text-gray-400 ${
-                    isTutor ? 'pl-13 sm:pl-14 justify-start' : 'pr-1 justify-end'
+                    isTutor ? 'pl-14 justify-start' : 'pr-1 justify-end'
                   }`}
                 >
                   <span>{msg.timestamp}</span>
@@ -161,16 +154,10 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
             );
           })}
 
-          {/* Typing indicator with enlarged Ifi mascot avatar */}
+          {/* Typing indicator with interactive Ifi mascot avatar */}
           {isTyping && (
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-[#21A038]/30 bg-white dark:bg-[#161B22] shadow-xs">
-                <img
-                  src="/assets/ifi-avatar.png"
-                  alt="Маскот ИФИ"
-                  className="w-full h-full object-cover scale-110 animate-pulse"
-                />
-              </div>
+              <IfiAvatar size="md" />
               <div className="p-3 bg-white dark:bg-[#161B22] rounded-2xl rounded-tl-sm border border-gray-100 dark:border-[#262C36] shadow-xs flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full bg-[#21A038] animate-bounce" style={{ animationDelay: '0ms' }} />
                 <div className="w-2 h-2 rounded-full bg-[#21A038] animate-bounce" style={{ animationDelay: '150ms' }} />
@@ -183,16 +170,16 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
         </div>
       </div>
 
-      {/* Bottom Area: Both Chips AND Input strictly aligned within max-w-4xl */}
+      {/* Bottom Area: Both Chips AND Input strictly aligned within max-w-4xl without any scrollbar */}
       <div className="p-4 sm:p-6 pt-1">
         <div className="max-w-4xl mx-auto space-y-2.5">
-          {/* Quick Prompts Chips — Aligned pixel-perfect with input card! */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {/* Quick Prompts Chips — Flex-wrap without horizontal scrollbars, always fits */}
+          <div className="flex flex-wrap items-center gap-2">
             {promptChips.map((chip, i) => (
               <button
                 key={i}
                 onClick={() => handleSend(chip.text)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 hover:border-[#21A038] hover:text-[#21A038] dark:hover:border-[#21A038] whitespace-nowrap transition-all shadow-2xs cursor-pointer active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#161B22] border border-gray-200 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 hover:border-[#21A038] hover:text-[#21A038] dark:hover:border-[#21A038] transition-all shadow-2xs cursor-pointer active:scale-95"
               >
                 {chip.icon}
                 <span>{chip.text}</span>

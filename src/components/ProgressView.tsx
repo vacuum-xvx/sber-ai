@@ -1,17 +1,8 @@
 import React, { useState } from 'react';
-import { 
-  BarChart2, 
-  CheckCircle2, 
-  Clock, 
-  Flame, 
-  Sparkles, 
-  Layers, 
-  Code2, 
-  Atom, 
-  Compass, 
-  ChevronRight 
-} from 'lucide-react';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { UserProfile, TabType } from '../types';
+import { SolarIcon } from './SolarIcon';
+import { HelpTip } from './ui/HelpTip';
 
 interface ProgressViewProps {
   user: UserProfile;
@@ -21,9 +12,23 @@ interface ProgressViewProps {
 export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab }) => {
   const [selectedDiscipline, setSelectedDiscipline] = useState<'cs' | 'math' | 'physics'>('cs');
 
-  // Heatmap generation
-  const weeks = 16;
+  // Full Year GitHub-style Activity Heatmap (52 weeks x 7 days)
+  const totalWeeks = 52;
   const daysPerWeek = 7;
+  const months = [
+    { name: 'Дек', week: 0 },
+    { name: 'Янв', week: 4 },
+    { name: 'Фев', week: 9 },
+    { name: 'Мар', week: 13 },
+    { name: 'Апр', week: 17 },
+    { name: 'Май', week: 22 },
+    { name: 'Июн', week: 26 },
+    { name: 'Июл', week: 30 },
+    { name: 'Авг', week: 35 },
+    { name: 'Сен', week: 39 },
+    { name: 'Окт', week: 43 },
+    { name: 'Ноя', week: 48 },
+  ];
 
   const skillsData = {
     cs: [
@@ -59,16 +64,14 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
 
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Top Header */}
+      {/* Top Header — Clean, no verbose subtitle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <BarChart2 className="w-6 h-6 text-[#21A038]" />
-            <span>Мой прогресс и дерево навыков</span>
+        <div className="flex items-center gap-2.5">
+          <SolarIcon name="chart-square-bold" className="w-6 h-6 text-[#21A038]" />
+          <h2 className="text-xl sm:text-2xl font-display font-bold text-gray-900 dark:text-white">
+            Мой прогресс и дерево навыков
           </h2>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Комплексная оценка уровня владения концептами и динамика обучения
-          </p>
+          <HelpTip text="Отображает структуру освоения тем и уровень понимания концептов." />
         </div>
 
         {/* Discipline Filter Tabs */}
@@ -106,41 +109,94 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         </div>
       </div>
 
-      {/* Activity Heatmap Grid */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-3">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-            <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-            <span>Календарь активности (14 дней подряд)</span>
+      {/* GitHub-style Full Year Activity Calendar (52 weeks, horizontally scrollable) */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
+        {/* Calendar Header with Solar Fire Icon */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-2">
+            <SolarIcon name="fire-bold" className="w-5 h-5 text-amber-500" />
+            <h3 className="font-semibold text-sm text-gray-900 dark:text-white">
+              Календарь активности: 384 задачи за последний год
+            </h3>
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#21A038] font-bold border border-[#21A038]/20">
+              14 дней стрик
+            </span>
+          </div>
+          <span className="text-xs text-gray-400 font-medium">
+            Листай вправо для просмотра всей истории →
           </span>
-          <span className="text-gray-400 text-[11px]">Меньше активности → Больше</span>
         </div>
 
-        {/* Heatmap Matrix */}
-        <div className="overflow-x-auto pb-1">
-          <div className="flex gap-1.5">
-            {Array.from({ length: weeks }).map((_, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-1.5">
-                {Array.from({ length: daysPerWeek }).map((_, dIdx) => {
-                  // Simulate realistic heat activity
-                  const intensity = (wIdx * 7 + dIdx) % 5;
-                  const colors = [
-                    'bg-gray-100 dark:bg-gray-800',
-                    'bg-[#C7EDD2] dark:bg-[#153422]',
-                    'bg-[#8FE0A5] dark:bg-[#19562e]',
-                    'bg-[#4DD076] dark:bg-[#1b7e3b]',
-                    'bg-[#21A038] dark:bg-[#21A038]',
-                  ];
-                  return (
-                    <div
-                      key={dIdx}
-                      className={`w-3.5 h-3.5 rounded-xs ${colors[intensity]} transition-colors`}
-                      title={`День ${wIdx * 7 + dIdx + 1}: ${intensity * 2} решенных задач`}
-                    />
-                  );
-                })}
+        {/* Full 52-Week Scrollable Heatmap with Month Headers and Day-of-week labels */}
+        <div className="overflow-x-auto pb-3 pt-1">
+          <div className="inline-block min-w-[780px]">
+            {/* Months Row */}
+            <div className="flex text-[10px] text-gray-400 font-medium mb-1 pl-6">
+              {months.map((m, idx) => (
+                <div key={idx} style={{ width: `${(totalWeeks / 12) * 14.5}px` }}>
+                  {m.name}
+                </div>
+              ))}
+            </div>
+
+            {/* Grid with Day-of-week labels (Пн, Ср, Пт) */}
+            <div className="flex items-start gap-2">
+              <div className="flex flex-col justify-between text-[9px] text-gray-400 font-medium h-[88px] pr-1 select-none">
+                <span>Пн</span>
+                <span>Ср</span>
+                <span>Пт</span>
               </div>
-            ))}
+
+              {/* 52 Columns of 7 Days */}
+              <div className="flex gap-[3px]">
+                {Array.from({ length: totalWeeks }).map((_, wIdx) => (
+                  <div key={wIdx} className="flex flex-col gap-[3px]">
+                    {Array.from({ length: daysPerWeek }).map((_, dIdx) => {
+                      // Generate realistic distribution with higher density in recent weeks
+                      const dayNumber = wIdx * 7 + dIdx;
+                      let intensity = 0;
+                      if (wIdx > 46) {
+                        intensity = (dayNumber % 3) + 2; // Active recently
+                      } else if (wIdx > 35) {
+                        intensity = dayNumber % 4;
+                      } else {
+                        intensity = dayNumber % 5 === 0 ? 3 : dayNumber % 3 === 0 ? 1 : 0;
+                      }
+
+                      const colors = [
+                        'bg-gray-100 dark:bg-gray-800/80',
+                        'bg-[#C7EDD2] dark:bg-[#153422]',
+                        'bg-[#8FE0A5] dark:bg-[#19562e]',
+                        'bg-[#4DD076] dark:bg-[#1b7e3b]',
+                        'bg-[#21A038] dark:bg-[#21A038]',
+                      ];
+
+                      return (
+                        <div
+                          key={dIdx}
+                          className={`w-[11px] h-[11px] rounded-[2.5px] ${colors[intensity]} hover:ring-1 hover:ring-black/40 dark:hover:ring-white transition-all cursor-pointer`}
+                          title={`Неделя ${wIdx + 1}, день ${dIdx + 1}: ${intensity * 3} решенных задач`}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Heatmap Footer Legend */}
+            <div className="mt-3 flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-gray-50 dark:border-gray-800">
+              <span>Данные синхронизированы со Сбер ID</span>
+              <div className="flex items-center gap-1.5">
+                <span>Меньше</span>
+                <div className="w-2.5 h-2.5 rounded-xs bg-gray-100 dark:bg-gray-800" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[#C7EDD2] dark:bg-[#153422]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[#8FE0A5] dark:bg-[#19562e]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[#4DD076] dark:bg-[#1b7e3b]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[#21A038]" />
+                <span>Больше</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -149,10 +205,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Skill Tree Nodes */}
         <div className="lg:col-span-2 space-y-3">
-          <h3 className="font-display font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#21A038]" />
-            <span>Дерево тем и освоенные концепты</span>
-          </h3>
+          <div className="flex items-center gap-2">
+            <SolarIcon name="layers-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
+            <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
+              Дерево тем и освоенные концепты
+            </h3>
+            <HelpTip text="Кликни по активной теме, чтобы перейти сразу к интерактивному уроку." />
+          </div>
 
           <div className="space-y-2.5">
             {skillsData[selectedDiscipline].map((skill, index) => {
@@ -211,10 +270,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
 
         {/* Right Col: Tutor Insights */}
         <div className="space-y-4">
-          <h3 className="font-display font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#21A038]" />
-            <span>Анализ GigaChat Тьютора</span>
-          </h3>
+          <div className="flex items-center gap-2">
+            <SolarIcon name="stars-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
+            <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
+              Анализ GigaChat Тьютора
+            </h3>
+            <HelpTip text="Автоматический анализ усвоения материала и рекомендации по ликвидации пробелов." />
+          </div>
 
           <div className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4 text-xs leading-relaxed">
             <div className="p-3 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#12461D] dark:text-[#8FE0A5]">

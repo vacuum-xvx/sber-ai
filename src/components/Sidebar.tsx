@@ -33,7 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="w-64 flex-shrink-0 h-screen bg-white dark:bg-[#12161D] border-r border-gray-100 dark:border-[#262C36] flex flex-col justify-between select-none">
       {/* Top Section */}
       <div className="p-4 flex flex-col flex-1 overflow-y-auto">
-        {/* Brand Header with Official Sber SVG Logo */}
+        {/* Brand Header with Official Sber SVG Logo (Without AI badge) */}
         <div className="flex items-center gap-2.5 px-2 py-1 mb-4">
           <img
             src="/assets/sber.svg"
@@ -42,9 +42,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           />
           <span className="font-display font-bold text-lg tracking-tight text-gray-900 dark:text-white">
             Сбер.Тьютор
-          </span>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded-full bg-[#EAF7EE] dark:bg-[#153422] text-[#21A038] ml-auto">
-            AI
           </span>
         </div>
 
