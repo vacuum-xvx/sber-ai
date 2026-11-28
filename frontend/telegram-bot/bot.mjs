@@ -1,5 +1,7 @@
 import { createInterface } from "node:readline";
+import { createGigaChatProvider, GigaChatError } from "./gigachat.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
+import { createSocraticTutor } from "./socratic-tutor.mjs";
 import { createTelegramApi, pollTelegram } from "./telegram.mjs";
 
 async function runConsole() {
@@ -14,14 +16,18 @@ async function runConsole() {
 }
 
 async function main() {
-  const [mode, ...extraArgs] = process.argv.slice(2);
-  if (extraArgs.length || (mode && mode !== "--telegram")) {
-    throw new Error("Запуск: node frontend/telegram-bot/bot.mjs [--telegram]");
+  const [mode, option, ...extraArgs] = process.argv.slice(2);
+  if (extraArgs.length || (mode && mode !== "--telegram") || (option && option !== "--mock")) {
+    throw new Error("Запуск: node frontend/telegram-bot/bot.mjs [--telegram [--mock]]");
   }
   if (mode === "--telegram") {
     const call = createTelegramApi(process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "");
-    console.log("Запуск Telegram-бота в режиме мока.");
-    await pollTelegram(call);
+    const mock = option === "--mock";
+    const turn = mock ? mockTurn : createSocraticTutor(createGigaChatProvider(process.env), (error) => {
+      console.error(error instanceof GigaChatError ? error.message : "Ошибка классификации GigaChat.");
+    });
+    console.log(mock ? "Запуск Telegram-бота в режиме мока." : "Запуск Telegram-бота с GigaChat.");
+    await pollTelegram(call, { turn });
     return;
   }
   await runConsole();

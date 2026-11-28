@@ -40,9 +40,10 @@ export function createTelegramApi(token) {
   };
 }
 
-export async function pollTelegram(call, { retry = delay } = {}) {
+export async function pollTelegram(call, { retry = delay, turn = mockTurn } = {}) {
   const sessions = new Map();
   let offset = 0;
+  let prepared;
 
   while (true) {
     try {
@@ -51,11 +52,15 @@ export async function pollTelegram(call, { retry = delay } = {}) {
         const message = update.message;
         if (message?.chat.type === "private") {
           const chatId = message.chat.id;
-          const turn = mockTurn(sessions.get(chatId), message.text ?? "");
+          if (prepared?.updateId !== update.update_id) {
+            const result = await turn(sessions.get(chatId), message.text ?? "");
+            prepared = { updateId: update.update_id, result };
+          }
+          const result = prepared.result;
           try {
-            await call("sendMessage", { chat_id: chatId, text: turn.text });
-            if (turn.session) {
-              sessions.set(chatId, turn.session);
+            await call("sendMessage", { chat_id: chatId, text: result.text });
+            if (result.session) {
+              sessions.set(chatId, result.session);
             } else {
               sessions.delete(chatId);
             }
@@ -65,6 +70,7 @@ export async function pollTelegram(call, { retry = delay } = {}) {
             }
             console.error(`Telegram отклонил ответ (${error.status}).`);
           }
+          prepared = undefined;
         }
         offset = update.update_id + 1;
       }
