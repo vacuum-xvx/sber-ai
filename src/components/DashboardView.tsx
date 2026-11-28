@@ -17,30 +17,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014]">
-      {/* Welcome Hero Banner with Beautiful Sber Flow Mesh Background */}
+      {/* Welcome Hero Banner with Sber Light Gradient Background */}
       <div 
-        className="relative overflow-hidden rounded-3xl text-white p-6 sm:p-8 shadow-xl border border-white/10"
+        className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-sm border border-emerald-100/60 dark:border-white/10 transition-all"
         style={{
-          backgroundImage: `linear-gradient(135deg, rgba(12, 16, 20, 0.88) 0%, rgba(12, 16, 20, 0.72) 55%, rgba(21, 160, 56, 0.28) 100%), url('/assets/flow-mesh-005.jpg')`,
+          backgroundImage: `url('/assets/sber-light-gradient.jpg')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}
       >
         <div className="relative z-10 max-w-2xl">
-          {/* Badge with Solar Star Icon (no generic emoji) */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md text-xs font-semibold text-emerald-300 mb-4 border border-emerald-500/30">
+          {/* Badge with Solar Star Icon */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/85 dark:bg-black/60 backdrop-blur-md text-xs font-bold text-[#12461D] dark:text-emerald-300 mb-4 border border-white/80 dark:border-white/10 shadow-xs">
             <SolarIcon name="stars-minimalistic-bold" className="w-3.5 h-3.5 text-[#21A038]" />
             <span>Умный тьютор на базе GigaChat Edu</span>
           </div>
 
-          {/* Heading without emojis */}
-          <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight mb-2">
+          {/* Heading with high contrast */}
+          <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-gray-900 mb-2">
             Привет, {user.name}!
           </h2>
 
           {/* Subtitle */}
-          <p className="text-gray-200 text-sm leading-relaxed mb-6">
-            Ты завершил 4 шага на этой неделе. Рекомендуем продолжить разбор алгоритма <strong className="text-white font-semibold">«Бинарный поиск»</strong> — осталось всего 3 шага до закрепления темы!
+          <p className="text-gray-800 text-sm leading-relaxed mb-6 font-medium max-w-xl">
+            Ты завершил 4 шага на этой неделе. Рекомендуем продолжить разбор алгоритма <strong className="text-gray-950 font-bold">«Бинарный поиск»</strong> — осталось всего 3 шага до закрепления темы!
           </p>
 
           {/* Buttons */}
@@ -55,10 +55,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <button
               onClick={onOpenNewSession}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-sm transition-all backdrop-blur-sm cursor-pointer border border-white/15"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/90 hover:bg-white text-gray-800 font-medium text-sm transition-all shadow-xs border border-gray-200/80 cursor-pointer"
             >
               <span>Выбрать другую тему</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 text-gray-600" />
             </button>
           </div>
         </div>
@@ -156,7 +156,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Main Grid: Recommended by AI + Discipline Progress (Balanced Heights) */}
+      {/* Main Grid: Recommended by AI + Discipline Progress (Balanced Heights, All White Cards) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {/* Left Column: Recommendations (2 cols) */}
         <div className="lg:col-span-2 flex flex-col justify-between space-y-4">

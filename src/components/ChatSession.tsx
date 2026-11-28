@@ -14,6 +14,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [celebrateTutor, setCelebrateTutor] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -46,10 +47,14 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
     // Dynamic Socratic tutor response simulation
     setTimeout(() => {
       let replyText = '';
+      let isBreakthrough = false;
       const lower = text.toLowerCase();
 
-      if (lower.includes('правой') || lower.includes('больше') || lower.includes('17 > 12')) {
+      if (lower.includes('правой') || lower.includes('больше') || lower.includes('17 > 12') || lower.includes('понял') || lower.includes('разобрался')) {
         replyText = 'В точку! Так как массив отсортирован и 17 > 12, число гарантированно находится справа от середины. Мы смело отсекаем левую половину [2, 5, 8, 12] и устанавливаем left = mid + 1. Посмотри на визуализацию выше: нажми кнопку «>»!';
+        isBreakthrough = true;
+        setCelebrateTutor(true);
+        setTimeout(() => setCelebrateTutor(false), 2000);
       } else if (lower.includes('код') || lower.includes('готовый')) {
         replyText = 'Понимаю желание быстрее получить код! Но когда ты сам дойдешь до логики сдвига границ left и right, реализация на Python займет ровно 5 строк. Сравни 17 с 12 на интерактивной схеме выше — куда смещаемся?';
       } else if (lower.includes('сложност') || lower.includes('o(log n)')) {
@@ -65,6 +70,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
         sender: 'tutor',
         text: replyText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isUnderstandingBreakthrough: isBreakthrough,
       };
 
       setIsTyping(false);
@@ -106,6 +112,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
         <div className="max-w-4xl mx-auto space-y-4">
           {messages.map((msg, index) => {
             const isTutor = msg.sender === 'tutor';
+            const isLatest = index === messages.length - 1;
 
             return (
               <div
@@ -117,8 +124,13 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                     isTutor ? 'flex-row' : 'flex-row-reverse'
                   }`}
                 >
-                  {/* Interactive Ifi Mascot Avatar (Clicks wiggle ears and blush!) */}
-                  {isTutor && <IfiAvatar size="md" />}
+                  {/* Interactive Ifi Mascot Avatar (wiggles ears and blushes on click or on understanding!) */}
+                  {isTutor && (
+                    <IfiAvatar
+                      size="md"
+                      isHappyTrigger={isLatest && celebrateTutor}
+                    />
+                  )}
 
                   {/* Message Bubble matching reference screenshot */}
                   <div
@@ -134,6 +146,22 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                     {msg.hasVisualization && (
                       <div className="mt-2">
                         <BinarySearchVisualizer />
+                      </div>
+                    )}
+
+                    {/* Dedicated Ifi Joy Celebration Block when user solves or understands the step */}
+                    {msg.isUnderstandingBreakthrough && (
+                      <div className="mt-3 p-3 rounded-2xl bg-[#EAF7EE] dark:bg-[#153422] border border-[#21A038]/30 flex items-center gap-3 animate-in fade-in zoom-in-95 duration-200">
+                        <IfiAvatar size="md" isHappyTrigger={true} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#12461D] dark:text-[#8FE0A5]">
+                            <SolarIcon name="stars-minimalistic-bold" className="w-3.5 h-3.5 text-[#21A038]" />
+                            <span>ИФИ радуется твоему ходу мысли!</span>
+                          </div>
+                          <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">
+                            Ты самостоятельно определил, в какой половине искать элемент. Это основа логарифмического поиска!
+                          </p>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -170,7 +198,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
         </div>
       </div>
 
-      {/* Bottom Area: Both Chips AND Input strictly aligned within max-w-4xl without any scrollbar */}
+      {/* Bottom Area: Both Chips AND Input strictly aligned within max-w-4xl without scrollbar */}
       <div className="p-4 sm:p-6 pt-1">
         <div className="max-w-4xl mx-auto space-y-2.5">
           {/* Quick Prompts Chips — Flex-wrap without horizontal scrollbars, always fits */}

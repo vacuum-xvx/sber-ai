@@ -15,7 +15,7 @@ export interface Message {
   read?: boolean;
   hasVisualization?: boolean;
   codeSnippet?: string;
-  xpAwarded?: number;
+  isUnderstandingBreakthrough?: boolean;
 }
 
 export interface TaskItem {
