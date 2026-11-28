@@ -201,31 +201,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
             </div>
 
-            {/* Recommendation 2 with Light Beam Background */}
+            {/* Recommendation 2 (Clean White Card matching 1 and 3) */}
             <div
               onClick={() => onSelectTab('discipline_physics')}
-              className="min-h-[96px] relative overflow-hidden p-4 rounded-2xl border border-blue-500/20 hover:border-blue-500 transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4 text-white"
-              style={{
-                backgroundImage: `linear-gradient(135deg, rgba(16, 24, 40, 0.92) 0%, rgba(12, 16, 20, 0.82) 100%), url('/assets/light-beam-005.jpg')`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
+              className="min-h-[96px] p-4 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] hover:border-[#21A038] transition-all shadow-2xs hover:shadow-sm cursor-pointer flex items-center justify-between gap-4"
             >
-              <div className="space-y-1 relative z-10">
+              <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-600">
                     Физика
                   </span>
-                  <span className="text-xs text-gray-300 font-medium">20 мин</span>
+                  <span className="text-xs text-gray-400 font-medium">20 мин</span>
                 </div>
-                <h4 className="font-semibold text-sm text-white">
+                <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100">
                   Сила упругости и закон Гука
                 </h4>
-                <p className="text-xs text-gray-300 line-clamp-1">
+                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
                   Интерактивный симулятор деформации пружины и нахождение коэффициента жесткости k.
                 </p>
               </div>
-              <button className="p-2.5 rounded-xl bg-white/10 text-white hover:bg-blue-500 transition-colors flex-shrink-0 relative z-10">
+              <button className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-[#21A038] hover:text-white transition-colors flex-shrink-0">
                 <Play className="w-4 h-4" />
               </button>
             </div>
