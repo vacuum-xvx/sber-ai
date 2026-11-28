@@ -6,8 +6,8 @@ from typing import Any, cast
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
-from app.core.auth import AuthProviders
 from app.contracts.protocols import Domain, Evaluator, SocraticFirewall, TurnRunner
+from app.core.auth import AuthProviders
 from app.core.errors import ServiceUnavailableAppError
 from app.storage.auth import AuthRepository
 from app.storage.database import create_engine, create_session_factory
