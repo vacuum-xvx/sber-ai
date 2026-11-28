@@ -1,5 +1,6 @@
+import { CourseProgram } from './CourseProgram';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
-import { BookOpen, MessageCircle, Plus } from 'lucide-react';
+import { Folder, MessageCircle, Plus } from 'lucide-react';
 import { ApiError, generateClientMessageId } from '../api';
 import {
   Course, CourseTopic, Subject, TopicDialogue, TopicSummary, learningApi, materialAccept,
@@ -7,23 +8,10 @@ import {
 
 const card = 'space-y-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-[#262C36] dark:bg-[#161B22] sm:p-5';
 const field = 'w-full rounded-xl border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-600';
-const primary = 'inline-flex items-center gap-2 rounded-xl bg-[#147C2B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#116823] disabled:opacity-50';
-const secondary = 'inline-flex items-center gap-2 rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium hover:border-[#21A038] disabled:opacity-50 dark:border-gray-600';
+const primary = 'inline-flex items-center gap-2 rounded-xl bg-[#21A038] hover:bg-[#1a852e] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-all disabled:opacity-50 cursor-pointer';
+const secondary = 'inline-flex items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#161B22] px-3.5 py-2 text-sm font-medium hover:border-[#21A038] text-gray-700 dark:text-gray-200 transition-all disabled:opacity-50 cursor-pointer';
 const label = 'block space-y-1 text-sm font-medium';
 const heading = 'text-base font-bold';
-
-function LoginLinks() {
-  function rememberSubject(event: React.MouseEvent<HTMLAnchorElement>) {
-    const subject = event.currentTarget.closest<HTMLElement>('[data-learning-subject]')?.dataset.learningSubject;
-    if (subject) sessionStorage.setItem('aporia.login-return-subject', subject);
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      <a className={secondary} href="/api/auth/sber/start" onClick={rememberSubject}>Войти через Сбер ID</a>
-      <a className={secondary} href="/api/auth/telegram/start" onClick={rememberSubject}>Войти через Telegram</a>
-    </div>
-  );
-}
 
 function RequestError({ error }: { error: unknown }) {
   if (!error) return null;
@@ -32,7 +20,6 @@ function RequestError({ error }: { error: unknown }) {
       <p role="alert" className="text-sm text-red-700 dark:text-red-300">
         {error instanceof Error ? error.message : 'Не удалось выполнить запрос. Попробуй ещё раз.'}
       </p>
-      {error instanceof ApiError && error.status === 401 && <LoginLinks />}
     </div>
   );
 }
@@ -58,7 +45,7 @@ function CourseEditor({ initial, onSaved, onReload, onTopic, onClose }: {
   initial: Course;
   onSaved: (course: Course) => void;
   onReload: () => Promise<Course | undefined>;
-  onTopic: (topic: CourseTopic, title: string) => void;
+  onTopic: (topic: CourseTopic) => Promise<void>;
   onClose: () => void;
 }) {
   const [course, setCourse] = useState(initial);
@@ -68,6 +55,7 @@ function CourseEditor({ initial, onSaved, onReload, onTopic, onClose }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [status, setStatus] = useState('');
+  const [pendingTopic, setPendingTopic] = useState<number | null>(null);
   const [conflict, setConflict] = useState(false);
 
   async function run(operation: () => Promise<void>) {
@@ -100,67 +88,59 @@ function CourseEditor({ initial, onSaved, onReload, onTopic, onClose }: {
   }
 
   return (
-    <section className={card} aria-label={course.title}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={heading}>{course.title}</h3>
-        <button type="button" className={secondary} onClick={onClose}>Закрыть курс</button>
-      </div>
-      <fieldset disabled={busy} className="space-y-4">
-        <label className={label}>
-          <span>Цель курса <span className="font-normal">(необязательно)</span></span>
-          <input className={field} value={goal} maxLength={1000} onChange={(event) => setGoal(event.target.value)} />
-        </label>
-        <FileInput onChange={setFile} />
-        <button type="button" className={secondary} onClick={() => void run(async () => {
-          const draft = await learningApi.draftPlan(course, goal, file);
-          setText(draft.topics.join('\n'));
-          setStatus('Черновик готов. Проверь темы и сохрани план.');
-        })}>
-          {file ? 'Составить план по материалу' : 'Попросить ИИ предложить план'}
-        </button>
-        <form className="space-y-2" onSubmit={save}>
+    <CourseProgram title={course.title} topics={course.topics} onBack={onClose}
+      pendingTopic={pendingTopic}
+      onTopic={(index) => void run(async () => {
+        setPendingTopic(index);
+        try {
+          await onTopic({ course_id: course.id, index, revision: course.revision });
+        } finally {
+          setPendingTopic(null);
+        }
+      })}>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium">Редактировать план</summary>
+        <fieldset disabled={busy} className="mt-3 space-y-4">
           <label className={label}>
-            <span>План курса</span>
-            <textarea
-              className={field}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="По одной теме на строку"
-              rows={5}
-              maxLength={3999}
-            />
+            <span>Цель курса <span className="font-normal">(необязательно)</span></span>
+            <input className={field} value={goal} maxLength={1000} onChange={(event) => setGoal(event.target.value)} />
           </label>
-          <button className={primary} disabled={conflict}>Сохранить план</button>
-          {conflict && (
-            <button type="button" className={secondary} onClick={() => void run(async () => {
-              const latest = await onReload();
-              if (!latest) return;
-              setCourse(latest);
-              setConflict(false);
-              setStatus('Актуальный план загружен. Твой черновик остался в редакторе.');
-            })}>Загрузить актуальный план</button>
-          )}
-        </form>
-        {course.topics.length > 0 && (
-          <div>
-            <h4 className="mb-1 text-sm font-semibold">Темы сохранённого плана</h4>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              {course.topics.map((title, index) => (
-                <li key={index}>
-                  <button
-                    type="button"
-                    className="text-left underline decoration-green-600 underline-offset-4"
-                    onClick={() => onTopic({ course_id: course.id, index, revision: course.revision }, title)}
-                  >{title}</button>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-      </fieldset>
+          <FileInput onChange={setFile} />
+          <button type="button" className={secondary} onClick={() => void run(async () => {
+            const draft = await learningApi.draftPlan(course, goal, file);
+            setText(draft.topics.join('\n'));
+            setStatus('Черновик готов. Проверь темы и сохрани план.');
+          })}>
+            {file ? 'Составить план по материалу' : 'Попросить ИИ предложить план'}
+          </button>
+          <form className="space-y-2" onSubmit={save}>
+            <label className={label}>
+              <span>План курса</span>
+              <textarea
+                className={field}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="По одной теме на строку"
+                rows={5}
+                maxLength={3999}
+              />
+            </label>
+            <button className={primary} disabled={conflict}>Сохранить план</button>
+            {conflict && (
+              <button type="button" className={secondary} onClick={() => void run(async () => {
+                const latest = await onReload();
+                if (!latest) return;
+                setCourse(latest);
+                setConflict(false);
+                setStatus('Актуальный план загружен. Твой черновик остался в редакторе.');
+              })}>Загрузить актуальный план</button>
+            )}
+          </form>
+        </fieldset>
+      </details>
       <p role="status" className="text-sm">{busy ? 'Загрузка…' : status}</p>
       <RequestError error={error} />
-    </section>
+    </CourseProgram>
   );
 }
 
@@ -304,7 +284,7 @@ type Panel =
   | { type: 'create' }
   | { type: 'course'; course: Course }
   | { type: 'start'; topic: { link: CourseTopic; title: string } | null }
-  | { type: 'chat'; dialogue: TopicDialogue }
+  | { type: 'chat'; dialogue: TopicDialogue; course?: Course }
   | null;
 
 export function PersonalLearning({ subject }: { subject: Subject }) {
@@ -314,6 +294,7 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
   const [attempt, setAttempt] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
   const [title, setTitle] = useState('');
+  const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -324,22 +305,22 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
     const { signal } = controller;
     void (async () => {
       try {
-        await learningApi.account(signal);
-        const [saved, dialogues] = await Promise.all([
+        const [account, saved, dialogues] = await Promise.all([
+          learningApi.account(signal).catch((cause) => {
+            if (cause instanceof ApiError && cause.status === 401) return null;
+            throw cause;
+          }),
           learningApi.courses(subject, signal),
           learningApi.dialogues(subject, signal),
         ]);
         if (signal.aborted) return;
         setCourses(saved);
         setHistory(dialogues);
-        setAuth('account');
+        setAuth(account ? 'account' : 'guest');
       } catch (cause) {
         if (signal.aborted) return;
-        if (cause instanceof ApiError && cause.status === 401) setAuth('guest');
-        else {
-          setError(cause);
-          setAuth('failed');
-        }
+        setError(cause);
+        setAuth('failed');
       }
     })();
     return () => controller.abort();
@@ -362,6 +343,38 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
     setPanel(next);
   }
 
+  if (panel?.type === 'course') {
+    const course = courses.find(({ id }) => id === panel.course.id) ?? panel.course;
+    return (
+      <CourseEditor
+        key={course.id}
+        initial={course}
+        onSaved={(updated) => setCourses((previous) => previous.map((item) => item.id === updated.id ? updated : item))}
+        onReload={async () => {
+          const latest = await learningApi.courses(subject);
+          setCourses(latest);
+          return latest.find(({ id }) => id === course.id);
+        }}
+        onTopic={async (link) => {
+          const storageKey = `aporia.course-topic:${link.course_id}:${link.revision}:${link.index}`;
+          const requestId = localStorage.getItem(storageKey) ?? generateClientMessageId();
+          localStorage.setItem(storageKey, requestId);
+          const dialogue = await learningApi.start(subject, '', null, link, requestId);
+          setHistory((previous) => [dialogue, ...previous.filter(({ id }) => id !== dialogue.id)]);
+          launch({ type: 'chat', dialogue, course });
+        }}
+        onClose={() => launch(null)}
+      />
+    );
+  }
+  if (panel?.type === 'chat') {
+    const course = panel.course;
+    return (
+      <TopicChat key={panel.dialogue.id} initial={panel.dialogue}
+        onClose={() => launch(course ? { type: 'course', course } : null)} />
+    );
+  }
+
   return (
     <section className="space-y-4" aria-label="Личное обучение" data-learning-subject={subject}>
       <div className="flex flex-wrap items-center gap-2">
@@ -369,7 +382,7 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
           type="button"
           className={primary}
           disabled={auth === 'loading' || auth === 'failed' || busy}
-          onClick={() => launch({ type: 'create' })}
+          onClick={() => { setFile(null); launch({ type: 'create' }); }}
         ><Plus size={17} aria-hidden="true" />Добавить свой курс</button>
         <button
           type="button"
@@ -382,55 +395,38 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
             await learningApi.logout();
             setCourses([]);
             setHistory([]);
-            setAuth('guest');
+            setAttempt((value) => value + 1);
           })}>Выйти из аккаунта</button>
         )}
       </div>
 
-      {auth === 'loading' && <p role="status" className="text-sm">Проверяем вход…</p>}
+      {auth === 'loading' && <p role="status" className="text-sm">Загружаем курсы и разборы…</p>}
       {auth === 'failed' && <button type="button" className={secondary} onClick={() => setAttempt(attempt + 1)}>Повторить загрузку</button>}
-      {auth === 'guest' && panel && (
-        <div className={card}>
-          <p className="text-sm">Войди, чтобы сохранять курсы и разборы в аккаунте.</p>
-          <LoginLinks />
-        </div>
-      )}
-
-      {auth === 'account' && (
+      {(auth === 'account' || auth === 'guest') && (
         <>
           {panel?.type === 'create' && (
             <form className={card} onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
-                const course = await learningApi.createCourse(subject, title.trim());
+                const course = await learningApi.createCourse(subject, title.trim(), file);
                 setCourses((previous) => [...previous, course]);
                 setPanel({ type: 'course', course });
                 setTitle('');
+                setFile(null);
               });
             }}>
               <label className={label}>
                 <span>Название курса</span>
                 <input className={field} required maxLength={120} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} />
               </label>
+              <fieldset disabled={busy}>
+                <FileInput onChange={setFile} />
+              </fieldset>
               <div className="flex flex-wrap gap-2">
-                <button className={primary} disabled={busy || !title.trim()}>{busy ? 'Создаём…' : 'Создать курс'}</button>
+                <button className={primary} disabled={busy || !title.trim()}>{busy ? 'Создаём…' : file ? 'Создать курс из файла' : 'Создать курс'}</button>
                 <button type="button" className={secondary} disabled={busy} onClick={() => launch(null)}>Отмена</button>
               </div>
             </form>
-          )}
-          {panel?.type === 'course' && (
-            <CourseEditor
-              key={panel.course.id}
-              initial={panel.course}
-              onSaved={(updated) => setCourses((previous) => previous.map((course) => course.id === updated.id ? updated : course))}
-              onReload={async () => {
-                const latest = await learningApi.courses(subject);
-                setCourses(latest);
-                return latest.find((course) => course.id === panel.course.id);
-              }}
-              onTopic={(link, topicTitle) => launch({ type: 'start', topic: { link, title: topicTitle } })}
-              onClose={() => launch(null)}
-            />
           )}
           {panel?.type === 'start' && (
             <StartTopic
@@ -444,7 +440,6 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
               onClose={() => launch(null)}
             />
           )}
-          {panel?.type === 'chat' && <TopicChat key={panel.dialogue.id} initial={panel.dialogue} onClose={() => launch(null)} />}
           <div className="grid gap-4 md:grid-cols-2">
             <section className={card}>
               <h3 className={heading}>Мои курсы</h3>
@@ -453,7 +448,7 @@ export function PersonalLearning({ subject }: { subject: Subject }) {
                   {courses.map((course) => (
                     <li key={course.id}>
                       <button className={`${secondary} w-full text-left`} type="button" disabled={busy} onClick={() => launch({ type: 'course', course })}>
-                        <BookOpen size={16} className="shrink-0" aria-hidden="true" />{course.title}
+                        <Folder size={16} className="shrink-0" aria-hidden="true" />{course.title}
                       </button>
                     </li>
                   ))}

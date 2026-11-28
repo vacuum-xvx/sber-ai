@@ -1,15 +1,22 @@
 from collections.abc import Iterator
 from hashlib import sha256
+from secrets import token_urlsafe
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.ai.provider import ProviderError
-from app.api.dependencies import authentication_required, get_learning_user
+from app.api.dependencies import (
+    auth_cookie_name,
+    auth_cookie_token,
+    check_auth_origin,
+    get_container,
+    get_current_user,
+)
 from app.contracts.auth import CurrentUserResponse
 from app.contracts.personal_learning import (
     MAX_TURNS,
@@ -26,6 +33,7 @@ from app.contracts.personal_learning import (
     TopicMessage,
     TopicTurn,
 )
+from app.core.container import ServiceContainer
 from app.core.errors import AppError, ServiceUnavailableAppError, ValidationAppError
 from app.core.learning_material import decode_material
 from app.core.personal_learning_ai import PersonalLearningAI
@@ -51,7 +59,8 @@ class LearningBodyLimit:
 
         limit = (
             MAX_UPLOAD_REQUEST_BYTES
-            if path in {"/api/courses/plan-drafts", "/api/topic-dialogues"}
+            if path
+            in {"/api/courses", "/api/courses/plan-drafts", "/api/topic-dialogues"}
             else 64 * 1024
         )
         body = bytearray()
@@ -87,12 +96,36 @@ class LearningBodyLimit:
         await self.app(scope, replay, send)
 
 
-def account(
-    user: Annotated[CurrentUserResponse | None, Depends(get_learning_user)],
+async def learning_owner(
+    request: Request,
+    response: Response,
+    container: Annotated[ServiceContainer, Depends(get_container)],
+    user: Annotated[CurrentUserResponse | None, Depends(get_current_user)],
 ) -> UUID:
-    if user is None:
-        raise authentication_required()
-    return user.user_id
+    settings = container.settings
+    writing = request.method == "POST"
+    response.headers["Cache-Control"] = "private, no-store"
+    if writing:
+        check_auth_origin(request, settings)
+    if user is not None:
+        return user.user_id
+
+    purpose = "learning_guest"
+    token = auth_cookie_token(request, settings, purpose)
+    if token is None and (writing or request.url.path == "/api/courses"):
+        token = token_urlsafe(32)
+        response.set_cookie(
+            auth_cookie_name(settings, purpose),
+            token,
+            max_age=30 * 24 * 3600,
+            httponly=True,
+            secure=settings.auth_public_url.startswith("https:"),
+            samesite="lax",
+        )
+    owner = (
+        await container.auth_repo.guest_owner(token, create=writing) if token else None
+    )
+    return owner if owner is not None else UUID(int=0)
 
 
 def repository(request: Request) -> Iterator[PersonalLearningRepository]:
@@ -121,7 +154,7 @@ def require_ai(ai: PersonalLearningAI | None) -> PersonalLearningAI:
     return ai
 
 
-Owner = Annotated[UUID, Depends(account)]
+Owner = Annotated[UUID, Depends(learning_owner)]
 Repository = Annotated[PersonalLearningRepository, Depends(repository)]
 LearningAI = Annotated[PersonalLearningAI | None, Depends(learning_ai)]
 
@@ -157,8 +190,15 @@ async def list_courses(subject: Subject, owner: Owner, repo: Repository):
 
 
 @router.post("/api/courses", response_model=Course, status_code=201)
-async def create_course(data: CourseCreate, owner: Owner, repo: Repository):
-    return await repo.create_course(owner, data)
+async def create_course(
+    data: CourseCreate, owner: Owner, repo: Repository, ai: LearningAI
+):
+    topics = []
+    if data.material is not None:
+        topics = await require_ai(ai).suggest_plan(
+            data.subject, data.title, "", decode_material(data.material)
+        )
+    return await repo.create_course(owner, data, topics)
 
 
 @router.post("/api/courses/plan-drafts", response_model=PlanDraft)

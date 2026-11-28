@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from app.config import Settings
+from app.contracts.personal_learning import MAX_UPLOAD_REQUEST_BYTES
 from app.core.personal_learning_ai import PersonalLearningAI
 from app.main import create_app
 
@@ -66,10 +67,25 @@ async def test_personal_courses_and_dialogues(test_settings: Settings):
             headers=ORIGIN,
         ) as client,
     ):
-        assert (
-            await client.get(COURSES, params={"subject": "math"})
-        ).status_code == 401
+        assert (await client.get(COURSES, params={"subject": "math"})).json() == []
+        guest_course = await client.post(
+            COURSES,
+            json={
+                "subject": "math",
+                "title": "Мой курс",
+                "material": {
+                    "content_type": "text/plain",
+                    "data": b64encode("Предел функции".encode()).decode(),
+                },
+            },
+        )
+        assert guest_course.status_code == 201
+        assert guest_course.json()["topics"] == ["Окрестности", "Пределы функций"]
+        assert (await client.get(COURSES, params={"subject": "math"})).json() == [
+            guest_course.json()
+        ]
         client.cookies.update(await _account(app, "first"))
+        assert (await client.get(COURSES, params={"subject": "math"})).json() == []
         invalid_origin = await client.post(
             COURSES,
             json={"subject": "math", "title": "Анализ"},
@@ -207,7 +223,7 @@ async def test_bad_material_and_unavailable_provider(test_settings: Settings):
         assert provider.attachments == []
         response = await client.post(
             COURSES,
-            content=b"x" * (64 * 1024 + 1),
+            content=b"x" * (MAX_UPLOAD_REQUEST_BYTES + 1),
             headers={"Content-Type": "application/json"},
         )
         assert response.status_code == 413
