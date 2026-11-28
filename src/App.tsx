@@ -16,6 +16,12 @@ import { NewSessionModal, StartSessionOptions } from './components/NewSessionMod
 import type { TelegramLesson } from './components/TelegramAccount';
 import { SolarIcon } from './components/SolarIcon';
 
+const disciplineBadges: Record<TaskItem['discipline'], React.ReactNode> = {
+  cs: <Code2 className="w-4 h-4 text-[#21A038]" />,
+  math: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span>,
+  physics: <Atom className="w-4 h-4 text-[#21A038]" />,
+};
+
 export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<TabType>('session');
@@ -56,11 +62,6 @@ export const App: React.FC = () => {
   // Derive header title and badge from current tab (Clean context, NO sidebar repetitions!)
   const getHeaderMeta = () => {
     switch (currentTab) {
-      case 'session':
-        return {
-          title: selectedTask?.title ?? 'Бинарный поиск',
-          badge: <Code2 className="w-4 h-4 text-[#21A038]" />,
-        };
       case 'home':
         return { title: 'Обзор обучения', badge: <Home className="w-4 h-4 text-[#21A038]" /> };
       case 'progress':
@@ -68,17 +69,17 @@ export const App: React.FC = () => {
       case 'library':
         return { title: 'Курсы и планы', badge: <Bookmark className="w-4 h-4 text-[#21A038]" /> };
       case 'discipline_math':
-        return { title: 'Высшая математика', badge: <span className="font-mono text-sm font-bold text-[#21A038]">Σ</span> };
+        return { title: 'Высшая математика', badge: disciplineBadges.math };
       case 'discipline_physics':
-        return { title: 'Общая физика', badge: <Atom className="w-4 h-4 text-[#21A038]" /> };
+        return { title: 'Общая физика', badge: disciplineBadges.physics };
       case 'discipline_cs':
-        return { title: 'Алгоритмы и структуры данных', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
+        return { title: 'Алгоритмы и структуры данных', badge: disciplineBadges.cs, totalSteps: 5, currentStep: 2 };
       case 'profile':
         return { title: 'Параметры профиля', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" /> };
-      default:
+      case 'session':
         return {
           title: selectedTask?.title ?? 'Бинарный поиск',
-          badge: <Code2 className="w-4 h-4 text-[#21A038]" />,
+          badge: disciplineBadges[selectedTask?.discipline ?? 'cs'],
         };
     }
   };
@@ -148,6 +149,7 @@ export const App: React.FC = () => {
           badgeNode={headerMeta.badge}
           totalSteps={totalSteps}
           currentStep={currentStep}
+          isSessionActive={activeSession?.status === 'active'}
           concepts={activeSession?.concepts}
           currentConcept={activeSession?.current_concept}
           hintLevel={activeSession?.hint_level ?? 0}
