@@ -15,6 +15,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [celebrateTutor, setCelebrateTutor] = useState(false);
+  const [visualizerStep, setVisualizerStep] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -51,9 +52,16 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
       const lower = text.toLowerCase();
 
       if (lower.includes('правой') || lower.includes('больше') || lower.includes('17 > 12') || lower.includes('понял') || lower.includes('разобрался')) {
-        replyText = 'В точку! Так как массив отсортирован и 17 > 12, число гарантированно находится справа от середины. Мы смело отсекаем левую половину [2, 5, 8, 12] и устанавливаем left = mid + 1. Посмотри на визуализацию выше: нажми кнопку «>»!';
+        replyText = 'В точку! Так как массив отсортирован и 17 > 12, число гарантированно находится справа от середины. Мы отсекаем левую половину [2, 5, 8, 12] и устанавливаем L = mid + 1 = 4. Посмотри, как на схеме выше диапазон сузился до [17, 23, 31]!';
         isBreakthrough = true;
         setCelebrateTutor(true);
+        setVisualizerStep(1); // Advance visualizer to Step 2
+        setTimeout(() => setCelebrateTutor(false), 2000);
+      } else if (lower.includes('23') || lower.includes('меньше') || lower.includes('левее') || lower.includes('r = mid - 1')) {
+        replyText = 'Блестяще! 17 меньше 23, поэтому сдвигаем правую границу: R = mid - 1 = 4. Теперь L = R = 4, и мы нашли число 17 ровно за 3 шага!';
+        isBreakthrough = true;
+        setCelebrateTutor(true);
+        setVisualizerStep(2); // Advance visualizer to Step 3 (found!)
         setTimeout(() => setCelebrateTutor(false), 2000);
       } else if (lower.includes('код') || lower.includes('готовый')) {
         replyText = 'Понимаю желание быстрее получить код! Но когда ты сам дойдешь до логики сдвига границ left и right, реализация на Python займет ровно 5 строк. Сравни 17 с 12 на интерактивной схеме выше — куда смещаемся?';
@@ -145,7 +153,7 @@ export const ChatSession: React.FC<ChatSessionProps> = () => {
                     {/* Interactive Visualizer Widget embedded in chat flow */}
                     {msg.hasVisualization && (
                       <div className="mt-2">
-                        <BinarySearchVisualizer />
+                        <BinarySearchVisualizer externalStep={visualizerStep} />
                       </div>
                     )}
 

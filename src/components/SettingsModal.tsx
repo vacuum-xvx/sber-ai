@@ -23,26 +23,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!isOpen) return null;
 
+  // Meaningful, tailored Solar Icons for Socratic strictness
   const socraticOptions = [
     {
       id: 'soft',
       title: 'Мягкий наставник',
       desc: 'Подробные наводящие фразы и мини-подсказки на каждом шаге',
-      icon: 'smile-circle-bold',
+      icon: 'hand-heart-bold',
       tag: 'Для начинающих',
     },
     {
       id: 'moderate',
       title: 'Умеренная строгость',
       desc: 'Баланс вопросов и подсказок только при повторных затруднениях',
-      icon: 'scale-bold',
+      icon: 'compass-bold',
       tag: 'Рекомендуется',
     },
     {
       id: 'strict',
       title: 'Строгий Сократ',
       desc: 'Только встречные вопросы. Готовые формулы и ответы заблокированы',
-      icon: 'shield-check-bold',
+      icon: 'diploma-verified-bold',
       tag: 'Для олимпиадников',
     },
   ];
@@ -60,7 +61,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Title */}
+        {/* Modal Title — Clean, without verbose subtitle */}
         <div className="mb-6">
           <h3 className="font-display font-bold text-xl sm:text-2xl text-gray-900 dark:text-white">
             Профиль и настройки обучения
@@ -68,7 +69,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="space-y-6">
-          {/* Official Sber ID Linked Card (Image 10) */}
+          {/* Official Sber ID Linked Card */}
           <div className="p-4 sm:p-5 rounded-2xl bg-[#EAF7EE] dark:bg-[#153422] border border-[#21A038]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <img
@@ -99,7 +100,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Interactive Socratic Strictness Selector (Fixes: "не могу сменить уровень сократа") */}
+          {/* Interactive Socratic Strictness Selector with Tailored Solar Icons */}
           <div>
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-2">
@@ -129,7 +130,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <div className={`p-1.5 rounded-lg ${isSelected ? 'bg-[#21A038] text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}>
+                        <div className={`p-2 rounded-xl flex items-center justify-center transition-colors ${
+                          isSelected
+                            ? 'bg-[#21A038] text-white shadow-xs'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                        }`}>
                           <SolarIcon name={opt.icon} className="w-4 h-4" />
                         </div>
                         {isSelected && (

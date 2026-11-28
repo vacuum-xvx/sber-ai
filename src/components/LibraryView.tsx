@@ -2,15 +2,13 @@ import React, { useState } from 'react';
 import { 
   Bookmark, 
   Search, 
-  Filter, 
   Play, 
-  CheckCircle2, 
   Clock, 
-  Sparkles, 
   Plus 
 } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
+import { MathDisplay } from './MathDisplay';
 
 interface LibraryViewProps {
   onSelectTab: (tab: TabType) => void;
@@ -42,9 +40,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTab, onOpenNew
             <Bookmark className="w-6 h-6 text-[#21A038]" />
             <span>Библиотека задач и тем</span>
           </h2>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Коллекция интерактивных занятий с сократическим тьютором GigaChat
-          </p>
         </div>
 
         <button
@@ -145,16 +140,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onSelectTab, onOpenNew
                   {task.description}
                 </p>
 
-                {/* Tags */}
-                <div className="flex flex-wrap gap-1.5 mb-4">
-                  {task.tags.map((tag, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-100 dark:border-gray-700"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
+                {/* Tags with KaTeX LaTeX formula rendering */}
+                <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                  {task.tags.map((tag, idx) => {
+                    const isMath = tag.includes('\\') || tag.includes('=') || tag.includes('log') || tag.includes('int');
+                    return (
+                      <span
+                        key={idx}
+                        className="text-[11px] px-2.5 py-0.5 rounded-md bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-100 dark:border-gray-700 inline-flex items-center"
+                      >
+                        {isMath ? (
+                          <MathDisplay math={tag} inline={true} />
+                        ) : (
+                          `#${tag}`
+                        )}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
 
