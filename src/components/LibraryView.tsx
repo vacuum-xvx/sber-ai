@@ -1,4 +1,4 @@
-import { personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
+import { libraryViewNavigationKey, personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { defaultCourses } from '../courseCatalog';
 import { CourseProgram } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
@@ -19,7 +19,8 @@ interface LibraryViewProps {
   registerBack: (action: (() => void) | null) => void;
   onCoursesChanged: (subject: Subject, courses: Course[]) => void;
   tasks?: TaskItem[];
-  subjectFilter?: TaskItem['discipline'];
+  subjectFilter?: string;
+  onFilterChange: (tag: string) => void;
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
@@ -35,38 +36,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onCoursesChanged,
   tasks = tasksCatalog, 
   subjectFilter,
+  onFilterChange,
   onSelectTask,
   onSelectTab, 
 }) => {
-  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom' | 'certificates'; subject: Subject; search: string; tag: string }>('aporia.library-view.v1');
-  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom' | 'certificates'>(selectedCourse ? 'custom' : savedView?.tab ?? 'all');
-  const [searchQuery, setSearchQuery] = useState(savedView?.search ?? '');
-  const [selectedTag, setSelectedTag] = useState(savedView?.tag ?? 'all');
+  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom' | 'certificates'; subject: Subject; search: string; tag: string }>(libraryViewNavigationKey);
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom' | 'certificates'>(selectedCourse ? 'custom' : subjectFilter && subjectFilter !== savedView?.tag ? 'all' : savedView?.tab ?? 'all');
+  const [searchQuery, setSearchQuery] = useState(subjectFilter && subjectFilter !== savedView?.tag ? '' : savedView?.search ?? '');
+  const selectedTag = subjectFilter ?? savedView?.tag ?? 'all';
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? savedView?.subject ?? 'math');
+  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? (subjectFilter === 'math' || subjectFilter === 'physics' || subjectFilter === 'cs' ? subjectFilter : savedView?.subject) ?? 'math');
   useEffect(() => {
-    if (!selectedCourse) {
-      saveNavigation('aporia.library-view.v1', { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
+    if (!selectedCourse && !initialBuiltInCourseId) {
+      saveNavigation(libraryViewNavigationKey, { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
     }
-  }, [activeTab, subject, searchQuery, selectedTag, selectedCourse]);
-
-  if (subjectFilter) {
-    const subjectTasks = tasks.filter((task) => task.discipline === subjectFilter).flatMap(expandCourseTask);
-    return (
-      <div className="screen-scroll flex-1 min-h-0 overflow-y-auto">
-        <CourseProgram
-          title={subjectTasks[0]?.disciplineName ?? 'Задачи раздела'}
-          description="Все задачи раздела"
-          topics={subjectTasks.map((task) => task.title)}
-          backLabel="К общей библиотеке"
-          onBack={() => onSelectTab('library')}
-          onTopic={(index) => onSelectTask?.(subjectTasks[index])}
-        />
-      </div>
-    );
-  }
+  }, [activeTab, subject, searchQuery, selectedTag, selectedCourse, initialBuiltInCourseId]);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -188,7 +174,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         )}
       </div>
 
-      {activeTab === 'certificates' ? null : activeTab === 'custom' ? (
+      {activeTab === 'certificates' ? (
+        <p className="rounded-2xl border border-gray-200 p-6 text-center text-sm text-gray-600 dark:border-gray-800 dark:text-gray-300">
+          У вас пока нет сертификатов
+        </p>
+      ) : activeTab === 'custom' ? (
         <div className="space-y-4">
           <label className="block text-sm font-medium">
             Предмет
@@ -201,7 +191,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </label>
           <PersonalLearning key={subject} subject={subject}
             initialCourse={selectedCourse?.subject === subject ? selectedCourse : null}
-            onCoursesChanged={onCoursesChanged} registerBack={registerBack} />
+            onCoursesChanged={onCoursesChanged} registerBack={registerBack} onBackToCatalog={onBackToCatalog} />
         </div>
       ) : (<>
       {/* Search Input Bar (matching reference) */}
@@ -231,7 +221,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => setSelectedTag(item.id)}
+              aria-pressed={isSelected}
+              onClick={() => onFilterChange(item.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-blue-600 text-white shadow-xs'

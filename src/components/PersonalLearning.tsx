@@ -293,9 +293,10 @@ type SavedPanel =
   | { type: 'chat'; id: string; courseId?: string }
   | { type: 'create' | 'start' };
 
-export function PersonalLearning({ subject, initialCourse, onCoursesChanged, registerBack }: {
+export function PersonalLearning({ subject, initialCourse, onCoursesChanged, registerBack, onBackToCatalog }: {
   subject: Subject;
   initialCourse: Course | null;
+  onBackToCatalog?: () => void;
   registerBack: (action: (() => void) | null) => void;
   onCoursesChanged: (subject: Subject, courses: Course[]) => void;
 }) {
@@ -417,7 +418,7 @@ export function PersonalLearning({ subject, initialCourse, onCoursesChanged, reg
           setHistory((previous) => [dialogue, ...previous.filter(({ id }) => id !== dialogue.id)]);
           launch({ type: 'chat', dialogue, course });
         }}
-        onClose={() => launch(null)}
+        onClose={() => initialCourse?.id === course.id && onBackToCatalog ? onBackToCatalog() : launch(null)}
       />
     );
   }
