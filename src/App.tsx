@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Home, BarChart2, Bookmark, Code2, Atom } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { Home, BarChart2, Bookmark, Code2, Atom, ArrowLeft } from 'lucide-react';
 import { TabType, TaskItem } from './types';
 import { SessionResponse } from './api';
 import { initialUser, tasksCatalog } from './mockData';
@@ -14,16 +14,47 @@ import { ProfileView } from './components/ProfileView';
 import { LoginView } from './components/LoginView';
 import { NewSessionModal, StartSessionOptions } from './components/NewSessionModal';
 import { learningApi, type Course, type Subject } from './personalLearningApi';
+import { readNavigation, saveNavigation } from './navigationStorage';
 import { SolarIcon } from './components/SolarIcon';
 
+interface Location {
+  tab: TabType;
+  task: TaskItem | null;
+  builtInCourseId: string | null;
+  personalCourse: Course | null;
+}
+
+const NAVIGATION_KEY = 'aporia.navigation.v1';
+const PROFILE_KEY = 'aporia.local-profile.v1';
+const initialLocation: Location = {
+  tab: 'home', task: null, builtInCourseId: null, personalCourse: null,
+};
+
+function readLocalProfile() {
+  try {
+    return localStorage.getItem(PROFILE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
-  const [currentTab, setCurrentTab] = useState<TabType>('session');
-  const [user, setUser] = useState(initialUser);
+  const [profileName, setProfileName] = useState(readLocalProfile);
+  const savedNavigation = useRef(readNavigation<{ location: Location; history: Location[] }>(NAVIGATION_KEY));
+  const [location, setLocation] = useState<Location>(() => savedNavigation.current?.location ?? initialLocation);
+  const [backStack, setBackStack] = useState<Location[]>(() => savedNavigation.current?.history ?? []);
+  const libraryBack = useRef<(() => void) | null>(null);
+  const registerLibraryBack = useCallback((action: (() => void) | null) => {
+    libraryBack.current = action;
+  }, []);
+  const {
+    tab: currentTab, task: selectedTask, builtInCourseId: selectedBuiltInCourseId,
+    personalCourse: selectedCourse,
+  } = location;
+  const user = useMemo(() => ({ ...initialUser, name: profileName ?? initialUser.name }), [profileName]);
   const tasks = tasksCatalog;
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const topicId = selectedTask?.id ?? "task-binary-search";
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
   const [newSessionCommand, setNewSessionCommand] = useState<NewSessionCommand | null>(null);
@@ -38,20 +69,32 @@ export const App: React.FC = () => {
 
   const toggleDarkMode = () => setIsDarkMode((prev) => !prev);
 
+  useEffect(() => {
+    saveNavigation(NAVIGATION_KEY, { location, history: backStack });
+  }, [location, backStack]);
+
   const handleLogin = (name?: string) => {
-    if (name && name.trim()) {
-      setUser((prev) => ({ ...prev, name: name.trim() }));
+    const nextName = name?.trim() || initialUser.name;
+    setProfileName(nextName);
+    try {
+      localStorage.setItem(PROFILE_KEY, nextName);
+    } catch {
+      // The profile remains available until the page is closed.
     }
-    setIsAuthenticated(true);
   };
 
   const handleLogout = () => {
-    setIsAuthenticated(false);
+    setProfileName(null);
+    setLocation(initialLocation);
+    setBackStack([]);
+    try {
+      localStorage.removeItem(PROFILE_KEY);
+    } catch {
+      // The in-memory profile has already been cleared.
+    }
   };
 
   const [personalCourses, setPersonalCourses] = useState<Course[]>([]);
-  const [selectedBuiltInCourseId, setSelectedBuiltInCourseId] = useState<string | null>(null);
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,14 +155,51 @@ export const App: React.FC = () => {
 
   const headerMeta = getHeaderMeta();
 
-  const handleSelectTask = (task: TaskItem) => {
-    if (task.id !== topicId) {
+  function showLocation(next: Location) {
+    if (next.task?.id !== location.task?.id) {
       setActiveSession(null);
       setNewSessionCommand(null);
     }
-    setSelectedTask(task);
-    setCurrentTab('session');
-  };
+    setLocation(next);
+  }
+
+  function navigate(next: Location) {
+    if (
+      next.tab === location.tab && next.task?.id === location.task?.id &&
+      next.builtInCourseId === location.builtInCourseId &&
+      next.personalCourse?.id === location.personalCourse?.id
+    ) return;
+
+    setBackStack((previous) => [...previous.slice(-99), location]);
+    showLocation(next);
+  }
+
+  function selectTab(tab: TabType) {
+    navigate({
+      ...location, tab,
+      ...(tab === 'library' ? { builtInCourseId: null, personalCourse: null } : {}),
+    });
+  }
+
+  function goBack() {
+    if (currentTab === 'library' && libraryBack.current) {
+      libraryBack.current();
+      return;
+    }
+    const previous = backStack[backStack.length - 1];
+    if (previous) {
+      setBackStack((stack) => stack.slice(0, -1));
+      showLocation(previous);
+    } else if (currentTab !== 'home') {
+      showLocation({ ...location, tab: 'home' });
+    }
+  }
+
+  const openBuiltInCourse = (id: string) => navigate({
+    ...location, tab: 'library', builtInCourseId: id, personalCourse: null,
+  });
+
+  const handleSelectTask = (task: TaskItem) => navigate({ ...location, tab: 'session', task });
 
   const handleSelectTaskById = (taskId: string) => {
     const task = tasks.find((item) => item.id === taskId) || tasksCatalog.find((item) => item.id === taskId);
@@ -127,7 +207,7 @@ export const App: React.FC = () => {
   };
 
   const handleStartNewSession = (tab: TabType, options?: StartSessionOptions) => {
-    setCurrentTab(tab);
+    selectTab(tab);
     setNewSessionCommand((prev) => ({
       nonce: (prev?.nonce ?? 0) + 1,
       seed: options?.seed,
@@ -136,7 +216,7 @@ export const App: React.FC = () => {
   };
 
   // If not authenticated, render the clean Login Page with mascot
-  if (!isAuthenticated) {
+  if (!profileName) {
     return <LoginView onLogin={handleLogin} />;
   }
 
@@ -145,26 +225,14 @@ export const App: React.FC = () => {
       {/* Left Sidebar — Last started dialog highlighted in green! */}
       <Sidebar
         currentTab={currentTab}
-        onSelectTab={(tab) => {
-          if (tab === 'library') {
-            setSelectedCourse(null);
-            setSelectedBuiltInCourseId(null);
-          }
-          setCurrentTab(tab);
-        }}
+        onSelectTab={selectTab}
         personalCourses={personalCourses}
-        onSelectBuiltInCourse={(id) => {
-          setSelectedCourse(null);
-          setSelectedBuiltInCourseId(id);
-          setCurrentTab('library');
-        }}
-        onSelectCourse={(course) => {
-          setSelectedBuiltInCourseId(null);
-          setSelectedCourse(course);
-          setCurrentTab('library');
-        }}
+        onSelectBuiltInCourse={openBuiltInCourse}
+        onSelectCourse={(personalCourse) => navigate({
+          ...location, tab: 'library', builtInCourseId: null, personalCourse,
+        })}
         onOpenNewSession={() => setIsNewSessionOpen(true)}
-        onOpenSettings={() => setCurrentTab('profile')}
+        onOpenSettings={() => selectTab('profile')}
         user={user}
         activeSession={activeSession}
         activeTopicId={topicId}
@@ -177,6 +245,14 @@ export const App: React.FC = () => {
         <Header
           title={headerMeta.title}
           badgeNode={headerMeta.badge}
+          navigationToggle={
+            <button type="button" onClick={goBack}
+              disabled={!backStack.length && currentTab === 'home'}
+              aria-label="Назад" title="Назад"
+              className="grid size-8 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-[#EAF7EE] hover:text-[#147C2B] disabled:opacity-35 dark:text-gray-300 dark:hover:bg-[#183124]">
+              <ArrowLeft size={18} aria-hidden="true" />
+            </button>
+          }
           totalSteps={totalSteps}
           currentStep={currentStep}
           concepts={activeSession?.concepts}
@@ -199,32 +275,39 @@ export const App: React.FC = () => {
         {currentTab === 'home' && (
           <DashboardView
             user={user}
-            onSelectTab={setCurrentTab}
+            onSelectTab={selectTab}
             onOpenNewSession={() => setIsNewSessionOpen(true)}
           />
         )}
         {currentTab === 'progress' && (
-          <ProgressView user={user} onSelectTab={setCurrentTab} />
+          <ProgressView user={user} onSelectTab={selectTab} />
         )}
-        {currentTab === 'library' && (
+        <div className={currentTab === 'library' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
           <LibraryView
             key={selectedCourse?.id ?? selectedBuiltInCourseId ?? 'catalog'}
             initialBuiltInCourseId={selectedBuiltInCourseId}
+            onOpenBuiltInCourse={openBuiltInCourse}
+            registerBack={registerLibraryBack}
+            onBackToCatalog={() => {
+              const previous = backStack[backStack.length - 1];
+              if (previous?.tab === 'library' && !previous.builtInCourseId && !previous.personalCourse) goBack();
+              else selectTab('library');
+            }}
             selectedCourse={selectedCourse}
             onCoursesChanged={updatePersonalCourses}
             tasks={tasks}
-            onSelectTab={setCurrentTab}
+            onSelectTab={selectTab}
             onSelectTask={handleSelectTask}
           />
-        )}
+        </div>
         {currentTab === 'discipline_math' && (
-          <DisciplineView discipline="math" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
+          <DisciplineView discipline="math" onSelectTab={selectTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'discipline_physics' && (
-          <DisciplineView discipline="physics" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
+          <DisciplineView discipline="physics" onSelectTab={selectTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'discipline_cs' && (
-          <DisciplineView discipline="cs" onSelectTab={setCurrentTab} onSelectTask={handleSelectTaskById} />
+          <DisciplineView discipline="cs" onSelectTab={selectTab} onSelectTask={handleSelectTaskById} />
         )}
         {currentTab === 'profile' && (
           <ProfileView
