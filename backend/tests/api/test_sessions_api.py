@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from app.api.dependencies import get_domain, get_turn_runner
 from app.config import Settings
 from app.contracts.api import (
     ErrorResponse,
@@ -729,7 +730,28 @@ async def test_service_unavailable_503_and_internal_error_500_sanitized(
             await setup_client.post("/api/sessions")
         ).json()["session_id"]
 
+    app_e2e = create_app(
+        settings=test_settings.model_copy(update={"llm_provider": "mock"})
+    )
+    async with _open_client(app_e2e) as client_e2e:
+        e2e_create = await client_e2e.post("/api/sessions", json={"seed": 7})
+        assert e2e_create.status_code == 201
+        e2e_session = SessionResponse.model_validate(e2e_create.json())
+        e2e_turn = await client_e2e.post(
+            f"/api/sessions/{e2e_session.session_id}/messages",
+            json={
+                "message": "Дай готовый код решения",
+                "client_message_id": str(uuid4()),
+            },
+        )
+        assert e2e_turn.status_code == 200
+        e2e_msg = MessageResponse.model_validate(e2e_turn.json())
+        assert e2e_msg.revision == 1
+        assert e2e_msg.hint_level == 0
+
     app_missing_deps = create_app(settings=test_settings)
+    app_missing_deps.dependency_overrides[get_domain] = lambda: None
+    app_missing_deps.dependency_overrides[get_turn_runner] = lambda: None
     async with _open_client(app_missing_deps) as client_no_deps:
         resp_create = await client_no_deps.post("/api/sessions")
         assert resp_create.status_code == 503
