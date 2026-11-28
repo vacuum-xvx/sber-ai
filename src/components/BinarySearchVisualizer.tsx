@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, RotateCcw, CheckCircle2, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, Info } from 'lucide-react';
 import { SolarIcon } from './SolarIcon';
 
 interface StepState {
@@ -8,6 +8,7 @@ interface StepState {
   right: number;
   mid: number;
   actionText: string;
+  actionDesc: string;
   isFound?: boolean;
 }
 
@@ -20,21 +21,24 @@ const steps: StepState[] = [
     left: 0,
     right: 6,
     mid: 3, // index 3 -> value 12
-    actionText: '17 > 12 → число больше середины, отбрасываем левую часть и сдвигаем границу: L = 4',
+    actionText: '17 > 12',
+    actionDesc: 'число больше середины, отбрасываем левую часть и сдвигаем границу: L = 4',
   },
   {
     stepIndex: 2,
     left: 4, // index 4 -> 17
     right: 6, // index 6 -> 31
     mid: 5, // index 5 -> 23
-    actionText: '17 < 23 → число меньше середины, отбрасываем правую часть и сдвигаем границу: R = 4',
+    actionText: '17 < 23',
+    actionDesc: 'число меньше середины, отбрасываем правую часть и сдвигаем границу: R = 4',
   },
   {
     stepIndex: 3,
     left: 4, // index 4 -> 17
     right: 4, // index 4 -> 17
     mid: 4, // index 4 -> 17
-    actionText: 'arr[4] = 17 совпало с целью. Элемент успешно найден за 3 шага!',
+    actionText: 'arr[4] = 17',
+    actionDesc: 'значение совпало с целью. Элемент успешно найден за 3 шага!',
     isFound: true,
   },
 ];
@@ -125,17 +129,17 @@ export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({ 
         </span>
       </div>
 
-      {/* Array Elements Grid — Clean, ZERO overlap */}
-      <div className="mt-4 pb-12 relative flex justify-center">
-        <div className="flex items-start gap-1.5 sm:gap-2">
+      {/* Array Elements Grid — Clean, Arrow REMOVED, Highlight is 100% Sufficient */}
+      <div className="mt-4 pb-4 flex justify-center">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {arrayData.map((val, idx) => {
             const isMid = idx === current.mid;
             const inRange = idx >= current.left && idx <= current.right;
             const isFound = current.isFound && idx === current.mid;
 
             return (
-              <div key={idx} className="flex flex-col items-center relative">
-                {/* Element Box */}
+              <div key={idx} className="flex flex-col items-center">
+                {/* Element Box — Green highlight identifies the mid/found element! */}
                 <div
                   className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl font-mono text-sm font-semibold transition-all duration-200 border ${
                     isFound
@@ -151,33 +155,27 @@ export const BinarySearchVisualizer: React.FC<BinarySearchVisualizerProps> = ({ 
                 </div>
 
                 {/* Index Number */}
-                <span className="text-[10px] text-gray-400 mt-1 font-mono">
+                <span className={`text-[10px] mt-1 font-mono transition-colors ${
+                  isMid ? 'text-[#21A038] font-bold' : 'text-gray-400'
+                }`}>
                   {idx}
                 </span>
-
-                {/* Arrow and Indicator Pill strictly under this specific mid column! */}
-                {isMid && (
-                  <div className="absolute top-[46px] left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-10 w-max pt-1">
-                    <span className="text-[#21A038] font-bold text-sm leading-none animate-bounce">
-                      ↑
-                    </span>
-                    <span className="mt-1 px-2.5 py-0.5 rounded-full bg-[#EAF7EE] dark:bg-[#153422] text-[#12461D] dark:text-[#8FE0A5] text-[10px] font-bold border border-[#21A038]/30 shadow-xs whitespace-nowrap">
-                      {isFound ? `Найдено: ${val}` : `Середина (${val})`}
-                    </span>
-                  </div>
-                )}
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Clean Single-Sentence Explanation (NO verbose overload) */}
-      <div className="mt-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex items-start gap-2 text-xs text-gray-700 dark:text-gray-300">
-        <Info className="w-3.5 h-3.5 text-[#21A038] mt-0.5 flex-shrink-0" />
-        <span className="leading-relaxed">
-          {current.actionText}
-        </span>
+      {/* Clean Single-Sentence Explanation without awkward arrow */}
+      <div className="mt-1 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+        <Info className="w-3.5 h-3.5 text-[#21A038] flex-shrink-0" />
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="font-bold text-gray-900 dark:text-white font-mono bg-white dark:bg-gray-800 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700">
+            {current.actionText}
+          </span>
+          <span className="text-gray-400 font-medium">—</span>
+          <span>{current.actionDesc}</span>
+        </div>
       </div>
     </div>
   );

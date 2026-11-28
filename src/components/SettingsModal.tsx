@@ -208,7 +208,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <div className="p-3.5 rounded-xl border border-[#21A038]/40 bg-[#EAF7EE]/30 dark:bg-[#183124]/30 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2.5">
-                <SolarIcon name="stars-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
+                <SolarIcon name="cpu-bolt-bold" className="w-4 h-4 text-[#21A038]" />
                 <div>
                   <div className="font-semibold text-gray-900 dark:text-white">
                     GigaChat Edu 3.0 Pro
