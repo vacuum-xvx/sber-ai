@@ -1,8 +1,8 @@
-import { readNavigation, saveNavigation } from '../navigationStorage';
+import { personalLearningNavigationKey, readNavigation, saveNavigation } from '../navigationStorage';
 import { defaultCourses } from '../courseCatalog';
 import { CourseProgram } from './CourseProgram';
 import React, { useEffect, useState } from 'react';
-import { Search, Heart } from 'lucide-react';
+import { Search, Heart, Plus } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
 import { courseTopics } from '../courseTopics';
@@ -11,6 +11,8 @@ import type { Course, Subject } from '../personalLearningApi';
 
 interface LibraryViewProps {
   selectedCourse: Course | null;
+  personalCourses: Course[];
+  onOpenPersonalCourse: (course: Course) => void;
   initialBuiltInCourseId: string | null;
   onOpenBuiltInCourse: (id: string) => void;
   onBackToCatalog: () => void;
@@ -23,6 +25,8 @@ interface LibraryViewProps {
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
   selectedCourse,
+  personalCourses,
+  onOpenPersonalCourse,
   initialBuiltInCourseId,
   onOpenBuiltInCourse,
   onBackToCatalog,
@@ -78,6 +82,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return matchesTab && matchesSearch && matchesTag;
   });
 
+  const displayedPersonalCourses = activeTab === 'all' ? personalCourses.filter((course) =>
+    (selectedTag === 'all' || selectedTag === course.subject) &&
+    course.title.toLocaleLowerCase('ru').includes(searchQuery.trim().toLocaleLowerCase('ru')),
+  ) : [];
+  const disciplines = [
+    { id: 'math', title: 'Математика' },
+    { id: 'physics', title: 'Физика' },
+    { id: 'cs', title: 'Информатика' },
+  ] as const;
+
   const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
@@ -103,8 +117,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 sm:p-8 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
-      {/* Top Main Navigation Tabs inspired by reference (Прохожу, Завершено, Мои курсы) */}
-      <div className="flex items-center justify-between border-b border-gray-200/80 dark:border-gray-800 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200/80 pb-2 dark:border-gray-800">
         <div className="flex items-center flex-wrap gap-x-8 gap-y-2">
           <button
             type="button"
@@ -115,7 +128,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            <span>Внешние курсы</span>
+            <span>Курсы</span>
             {activeTab === 'all' && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#21A038] rounded-full" />
             )}
@@ -152,6 +165,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </button>
         </div>
 
+        {activeTab === 'all' && (
+          <button type="button" onClick={() => {
+            const courseId = selectedCourse?.subject === subject ? selectedCourse.id : undefined;
+            saveNavigation(personalLearningNavigationKey(subject, courseId), { type: 'create' });
+            setActiveTab('custom');
+          }} className="inline-flex items-center gap-2 rounded-xl bg-[#147C2B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#116823]">
+            <Plus size={16} aria-hidden="true" />Добавить курс
+          </button>
+        )}
       </div>
 
       {activeTab === 'custom' ? (
@@ -170,22 +192,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onCoursesChanged={onCoursesChanged} registerBack={registerBack} />
         </div>
       ) : (<>
-      {activeTab === 'all' && selectedTag === 'all' && !searchQuery.trim() && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {([
-              { title: 'Математика', tab: 'discipline_math', description: 'Пределы, производные и интегралы' },
-              { title: 'Физика', tab: 'discipline_physics', description: 'Механика и законы Ньютона' },
-              { title: 'Информатика', tab: 'discipline_cs', description: 'Алгоритмы и структуры данных' },
-            ] as const
-          ).map(({ title, tab, description }) => (
-            <button key={tab} type="button" onClick={() => onSelectTab(tab)}
-              className="flex min-h-[148px] flex-col items-start gap-1 rounded-2xl border border-gray-200/80 bg-white p-5 text-left shadow-2xs transition-all hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
-              <span className="font-display text-sm font-bold text-gray-900 dark:text-white sm:text-[15px]">{title}</span>
-              <span className="text-xs text-gray-500 dark:text-gray-400">{description}</span>
-            </button>
-          ))}
-        </div>
-      )}
       {/* Search Input Bar (matching reference) */}
       <div className="relative w-full">
         <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -229,70 +235,88 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-display font-bold text-gray-900 dark:text-white">
-            {activeTab === 'completed' ? 'Завершённые курсы' : 'Внешние курсы'}
+            {activeTab === 'completed' ? 'Завершённые курсы' : 'Курсы'}
           </h3>
           <span className="text-xs text-gray-400 font-medium">
-            Найдено: {displayedCourses.length}
+            Найдено: {displayedCourses.length + displayedPersonalCourses.length}
           </span>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {displayedCourses.map((course) => {
-            const isFav = !!favorites[course.id];
+        {disciplines.map(({ id, title }) => {
+          const builtIn = displayedCourses.filter((course) => course.discipline === id);
+          const personal = displayedPersonalCourses.filter((course) => course.subject === id);
+          if (!builtIn.length && !personal.length) return null;
 
-            return (
-              <div
-                key={course.id}
-                className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-200/80 dark:border-gray-800 hover:border-[#21A038] dark:hover:border-[#21A038] shadow-2xs transition-all flex flex-col justify-between min-h-[148px]"
-              >
-                {/* Top Row: Title & Favorite Heart */}
-                <div className="flex items-start justify-between gap-3">
-                  <button type="button" className="text-left"
-                    onClick={() => onOpenBuiltInCourse(course.id)}>
-                    <h4 className="font-display font-bold text-sm sm:text-[15px] text-gray-900 dark:text-white leading-snug group-hover:text-[#21A038] transition-colors">
-                      {course.title}
-                    </h4>
-                    <p className="text-xs text-gray-400 mt-1 line-clamp-1">
-                      {course.subtopic}
-                    </p>
-                  </button>
+          return (
+            <section key={id} aria-label={title} className="space-y-3">
+              <h4 className="font-display text-lg font-bold">{title}</h4>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {builtIn.map((course) => {
+                  const isFav = !!favorites[course.id];
 
-                  <button
-                    type="button"
-                    onClick={(e) => toggleFavorite(course.id, e)}
-                    className="p-1 rounded-full text-gray-300 hover:text-rose-500 transition-colors flex-shrink-0 cursor-pointer"
-                    title={isFav ? 'Удалить из избранного' : 'Добавить в избранное'}
-                  >
-                    <Heart
-                      className={`w-4 h-4 transition-transform active:scale-125 ${
-                        isFav ? 'fill-rose-500 text-rose-500' : 'text-gray-300'
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                {/* Bottom Row: Warm Amber/Yellow Progress Bar + Pace Subtext */}
-                <div className="space-y-2 pt-4">
-                  {/* Progress Line in Sber Green (as requested: не желтым а зеленым) */}
-                  <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                  return (
                     <div
-                      className="h-full bg-[#21A038] rounded-full transition-all duration-500"
-                      style={{ width: `${course.progressPercent}%` }}
-                    />
-                  </div>
+                      key={course.id}
+                      className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-200/80 dark:border-gray-800 hover:border-[#21A038] dark:hover:border-[#21A038] shadow-2xs transition-all flex flex-col justify-between min-h-[148px]"
+                    >
+                      {/* Top Row: Title & Favorite Heart */}
+                      <div className="flex items-start justify-between gap-3">
+                        <button type="button" className="text-left"
+                          onClick={() => onOpenBuiltInCourse(course.id)}>
+                          <h5 className="font-display font-bold text-sm sm:text-[15px] text-gray-900 dark:text-white leading-snug group-hover:text-[#21A038] transition-colors">
+                            {course.title}
+                          </h5>
+                          <p className="text-xs text-gray-400 mt-1 line-clamp-1">
+                            {course.subtopic}
+                          </p>
+                        </button>
 
-                  {/* Subtext below progress bar: Pace / Deadline */}
-                  <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                    <span>{course.pace}</span>
-                    <span className="font-mono text-[11px] text-gray-400">
-                      {course.progressPercent}%
-                    </span>
-                  </div>
-                </div>
+                        <button
+                          type="button"
+                          onClick={(e) => toggleFavorite(course.id, e)}
+                          className="p-1 rounded-full text-gray-300 hover:text-rose-500 transition-colors flex-shrink-0 cursor-pointer"
+                          title={isFav ? 'Удалить из избранного' : 'Добавить в избранное'}
+                        >
+                          <Heart
+                            className={`w-4 h-4 transition-transform active:scale-125 ${
+                              isFav ? 'fill-rose-500 text-rose-500' : 'text-gray-300'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Bottom Row: Warm Amber/Yellow Progress Bar + Pace Subtext */}
+                      <div className="space-y-2 pt-4">
+                        {/* Progress Line in Sber Green (as requested: не желтым а зеленым) */}
+                        <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                          <div
+                            className="h-full bg-[#21A038] rounded-full transition-all duration-500"
+                            style={{ width: `${course.progressPercent}%` }}
+                          />
+                        </div>
+
+                        {/* Subtext below progress bar: Pace / Deadline */}
+                        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                          <span>{course.pace}</span>
+                          <span className="font-mono text-[11px] text-gray-400">
+                            {course.progressPercent}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {personal.map((course) => (
+                  <button key={course.id} type="button" onClick={() => onOpenPersonalCourse(course)}
+                    className="flex min-h-[148px] flex-col items-start justify-between rounded-2xl border border-gray-200 bg-white p-5 text-left hover:border-[#21A038] dark:border-gray-800 dark:bg-[#161B22]">
+                    <span className="font-display text-sm font-bold text-gray-900 dark:text-white">{course.title}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Тем в плане: {course.topics.length}</span>
+                  </button>
+                ))}
               </div>
-            );
-          })}
-        </div>
+            </section>
+          );
+        })}
       </div>
       </>)}
     </div>
