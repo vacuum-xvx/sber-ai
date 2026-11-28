@@ -1,6 +1,6 @@
 # Работа с репозиторием
 
-    git clone https://github.com/vacuum-xvx/sber-ai.git
+    git clone --branch develop https://github.com/vacuum-xvx/sber-ai.git
     cd sber-ai
 
 Следуй [Quick Start](README.md#quick-start), прочитай [AGENTS.md](AGENTS.md) и открой свой skill и задачу из [TEAM.md](TEAM.md).
