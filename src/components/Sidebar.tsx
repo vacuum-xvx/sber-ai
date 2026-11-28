@@ -8,7 +8,6 @@ import {
   Atom,
   Play,
   Settings,
-  MessageSquareCode,
   CheckCircle2,
 } from 'lucide-react';
 import { TabType, UserProfile } from '../types';
@@ -103,19 +102,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Библиотека задач</span>
           </button>
 
-          {/* AI Interactive Chat Hub */}
-          <button
-            type="button"
-            onClick={() => onSelectTab('session')}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-              currentTab === 'session'
-                ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
-            }`}
-          >
-            <MessageSquareCode className="w-4 h-4 flex-shrink-0" />
-            <span>Диалог с тьютором</span>
-          </button>
         </nav>
 
         {/* Дисциплины */}
