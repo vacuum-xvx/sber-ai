@@ -1,32 +1,50 @@
+import { readNavigation, saveNavigation } from '../navigationStorage';
 import { defaultCourses } from '../courseCatalog';
 import { CourseProgram } from './CourseProgram';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, Heart } from 'lucide-react';
 import { TaskItem, TabType } from '../types';
 import { tasksCatalog } from '../mockData';
 import { courseTopics } from '../courseTopics';
 import { PersonalLearning } from './PersonalLearning';
-import type { Subject } from '../personalLearningApi';
+import type { Course, Subject } from '../personalLearningApi';
 
 interface LibraryViewProps {
+  selectedCourse: Course | null;
+  initialBuiltInCourseId: string | null;
+  onOpenBuiltInCourse: (id: string) => void;
+  onBackToCatalog: () => void;
+  registerBack: (action: (() => void) | null) => void;
+  onCoursesChanged: (subject: Subject, courses: Course[]) => void;
   tasks?: TaskItem[];
   onSelectTask?: (task: TaskItem) => void;
   onSelectTab: (tab: TabType) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ 
+  selectedCourse,
+  initialBuiltInCourseId,
+  onOpenBuiltInCourse,
+  onBackToCatalog,
+  registerBack,
+  onCoursesChanged,
   tasks = tasksCatalog, 
   onSelectTask,
   onSelectTab, 
 }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTag, setSelectedTag] = useState('all');
+  const savedView = readNavigation<{ tab: 'all' | 'completed' | 'custom'; subject: Subject; search: string; tag: string }>('aporia.library-view.v1');
+  const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'custom'>(selectedCourse ? 'custom' : savedView?.tab ?? 'all');
+  const [searchQuery, setSearchQuery] = useState(savedView?.search ?? '');
+  const [selectedTag, setSelectedTag] = useState(savedView?.tag ?? 'all');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({
     'task-binary-search': true,
   });
-  const [subject, setSubject] = useState<Subject>('math');
-  const [openCourseId, setOpenCourseId] = useState<string | null>(null);
+  const [subject, setSubject] = useState<Subject>(selectedCourse?.subject ?? savedView?.subject ?? 'math');
+  useEffect(() => {
+    if (!selectedCourse) {
+      saveNavigation('aporia.library-view.v1', { tab: activeTab, subject, search: searchQuery, tag: selectedTag });
+    }
+  }, [activeTab, subject, searchQuery, selectedTag, selectedCourse]);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -60,7 +78,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return matchesTab && matchesSearch && matchesTag;
   });
 
-  const openCourse = defaultCourses.find((course) => course.id === openCourseId);
+  const openCourse = defaultCourses.find((course) => course.id === initialBuiltInCourseId);
   if (openCourse) {
     const mainTask = tasks.find((task) => task.id === openCourse.id);
     const extraTasks = mainTask ? (courseTopics[openCourse.id] ?? []).map(({ id, title }) => ({
@@ -76,7 +94,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <CourseProgram
           title={openCourse.title}
           topics={courseTasks.map((task) => task.title)}
-          onBack={() => setOpenCourseId(null)}
+          onBack={onBackToCatalog}
           onTopic={(index) => onSelectTask ? onSelectTask(courseTasks[index]) : onSelectTab('session')}
         />
       </div>
@@ -147,7 +165,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <option value="cs">Информатика</option>
             </select>
           </label>
-          <PersonalLearning key={subject} subject={subject} />
+          <PersonalLearning key={subject} subject={subject}
+            initialCourse={selectedCourse?.subject === subject ? selectedCourse : null}
+            onCoursesChanged={onCoursesChanged} registerBack={registerBack} />
         </div>
       ) : (<>
       {activeTab === 'all' && selectedTag === 'all' && !searchQuery.trim() && (
@@ -228,7 +248,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {/* Top Row: Title & Favorite Heart */}
                 <div className="flex items-start justify-between gap-3">
                   <button type="button" className="text-left"
-                    onClick={() => setOpenCourseId(course.id)}>
+                    onClick={() => onOpenBuiltInCourse(course.id)}>
                     <h4 className="font-display font-bold text-sm sm:text-[15px] text-gray-900 dark:text-white leading-snug group-hover:text-[#21A038] transition-colors">
                       {course.title}
                     </h4>
