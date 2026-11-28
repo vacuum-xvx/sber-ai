@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronRight, ChevronDown } from 'lucide-react';
 import { UserProfile, TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { HelpTip } from './ui/HelpTip';
@@ -11,11 +11,28 @@ interface ProgressViewProps {
 
 export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab }) => {
   const [selectedDiscipline, setSelectedDiscipline] = useState<'cs' | 'math' | 'physics'>('cs');
+  const [selectedYear, setSelectedYear] = useState('2026');
 
-  // Full Year GitHub-style Activity Heatmap (52 weeks x 7 days)
-  const totalWeeks = 52;
+  // Exact 53 Weeks x 7 Days GitHub Contribution Matrix
+  const totalWeeks = 53;
   const daysPerWeek = 7;
-  const months = ['Дек', 'Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя'];
+  const monthLabels = [
+    { name: 'Ноя', col: 0 },
+    { name: 'Дек', col: 4 },
+    { name: 'Янв', col: 8 },
+    { name: 'Фев', col: 13 },
+    { name: 'Мар', col: 17 },
+    { name: 'Апр', col: 21 },
+    { name: 'Май', col: 26 },
+    { name: 'Июн', col: 30 },
+    { name: 'Июл', col: 35 },
+    { name: 'Авг', col: 39 },
+    { name: 'Сен', col: 43 },
+    { name: 'Окт', col: 48 },
+    { name: 'Ноя', col: 52 },
+  ];
+
+  const years = ['2026', '2025', '2024', '2023'];
 
   const skillsData = {
     cs: [
@@ -96,99 +113,130 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
         </div>
       </div>
 
-      {/* GitHub-style Full Year Activity Calendar (Stretched Full Width, No empty space) */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
-        {/* Calendar Header with Solar Fire Icon (Without scroll text) */}
-        <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-gray-800">
-          <div className="flex items-center gap-2">
-            <SolarIcon name="fire-bold" className="w-5 h-5 text-amber-500" />
-            <h3 className="font-semibold text-sm text-gray-900 dark:text-white">
-              Календарь активности: 384 задачи за последний год
-            </h3>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#21A038] font-bold border border-[#21A038]/20">
-              14 дней стрик
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-            <span>Меньше</span>
-            <div className="w-2.5 h-2.5 rounded-xs bg-gray-100 dark:bg-gray-800" />
-            <div className="w-2.5 h-2.5 rounded-xs bg-[#C7EDD2] dark:bg-[#153422]" />
-            <div className="w-2.5 h-2.5 rounded-xs bg-[#8FE0A5] dark:bg-[#19562e]" />
-            <div className="w-2.5 h-2.5 rounded-xs bg-[#4DD076] dark:bg-[#1b7e3b]" />
-            <div className="w-2.5 h-2.5 rounded-xs bg-[#21A038]" />
-            <span>Больше</span>
+      {/* GitHub-style Activity Section (Light Theme matching Sber Design System) */}
+      <div className="space-y-2">
+        {/* Row above card: Contributions title + Settings */}
+        <div className="flex items-center justify-between px-1">
+          <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+            384 выполненных задания за последний год
+          </span>
+          <div className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer">
+            <span>Настройки отображения</span>
+            <ChevronDown className="w-3.5 h-3.5" />
           </div>
         </div>
 
-        {/* Stretched 52-Week Heatmap Container — Fills 100% width smoothly */}
-        <div className="w-full overflow-x-auto pb-1">
-          <div className="w-full min-w-[760px]">
-            {/* Months Row — Evenly spaced across 52 columns */}
-            <div className="flex justify-between text-[10px] text-gray-400 font-medium mb-1.5 pl-6 pr-1">
-              {months.map((m, idx) => (
-                <div key={idx} className="text-left">
-                  {m}
+        {/* Main Grid: Card on left + Year selector column on right */}
+        <div className="flex flex-col lg:flex-row items-start gap-4">
+          {/* GitHub-style Card Box */}
+          <div className="flex-1 w-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#161B22] p-4 sm:p-5 shadow-xs">
+            <div className="overflow-x-auto pb-1">
+              <div className="min-w-[690px]">
+                {/* Month labels row */}
+                <div className="flex text-[10px] text-gray-400 font-sans mb-1 pl-7">
+                  {monthLabels.map((m, idx) => (
+                    <div key={idx} style={{ width: `${(100 / 13)}%` }} className="text-left">
+                      {m.name}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            {/* Grid with Day-of-week labels (Пн, Ср, Пт) and Stretched 52 Columns */}
-            <div className="flex items-start gap-2 w-full">
-              <div className="flex flex-col justify-between text-[9px] text-gray-400 font-medium h-[88px] pr-1 select-none flex-shrink-0">
-                <span>Пн</span>
-                <span>Ср</span>
-                <span>Пт</span>
-              </div>
-
-              {/* 52 Columns evenly distributed across 100% width */}
-              <div className="flex justify-between gap-[2px] sm:gap-[3px] flex-1">
-                {Array.from({ length: totalWeeks }).map((_, wIdx) => (
-                  <div key={wIdx} className="flex flex-col gap-[3px] flex-1">
-                    {Array.from({ length: daysPerWeek }).map((_, dIdx) => {
-                      const dayNumber = wIdx * 7 + dIdx;
-                      let intensity = 0;
-                      if (wIdx > 46) {
-                        intensity = (dayNumber % 3) + 2;
-                      } else if (wIdx > 35) {
-                        intensity = dayNumber % 4;
-                      } else {
-                        intensity = dayNumber % 5 === 0 ? 3 : dayNumber % 3 === 0 ? 1 : 0;
-                      }
-
-                      const colors = [
-                        'bg-gray-100 dark:bg-gray-800/80',
-                        'bg-[#C7EDD2] dark:bg-[#153422]',
-                        'bg-[#8FE0A5] dark:bg-[#19562e]',
-                        'bg-[#4DD076] dark:bg-[#1b7e3b]',
-                        'bg-[#21A038] dark:bg-[#21A038]',
-                      ];
-
-                      return (
-                        <div
-                          key={dIdx}
-                          className={`w-full aspect-square rounded-[2.5px] ${colors[intensity]} hover:ring-1 hover:ring-black/40 dark:hover:ring-white transition-all cursor-pointer`}
-                          title={`Неделя ${wIdx + 1}, день ${dIdx + 1}: ${intensity * 3} решенных задач`}
-                        />
-                      );
-                    })}
+                {/* Grid with Day-of-week labels */}
+                <div className="flex items-start gap-2">
+                  <div className="flex flex-col justify-between text-[9px] text-gray-400 font-sans h-[82px] pr-1 select-none flex-shrink-0">
+                    <span>Пн</span>
+                    <span>Ср</span>
+                    <span>Пт</span>
                   </div>
-                ))}
+
+                  {/* 53 Columns of 7 Squares with Authentic GitHub Spacing */}
+                  <div className="flex gap-[3px]">
+                    {Array.from({ length: totalWeeks }).map((_, wIdx) => (
+                      <div key={wIdx} className="flex flex-col gap-[3px]">
+                        {Array.from({ length: daysPerWeek }).map((_, dIdx) => {
+                          const dayNumber = wIdx * 7 + dIdx;
+                          let intensity = 0;
+                          if (wIdx > 46) {
+                            intensity = (dayNumber % 3) + 2;
+                          } else if (wIdx > 34) {
+                            intensity = dayNumber % 4;
+                          } else {
+                            intensity = dayNumber % 5 === 0 ? 3 : dayNumber % 3 === 0 ? 1 : 0;
+                          }
+
+                          // Authentic Sber Green / GitHub Light Theme Scale
+                          const colors = [
+                            'bg-[#EBEDF0] dark:bg-gray-800',
+                            'bg-[#C7EDD2] dark:bg-[#153422]',
+                            'bg-[#8FE0A5] dark:bg-[#19562e]',
+                            'bg-[#4DD076] dark:bg-[#1b7e3b]',
+                            'bg-[#21A038] dark:bg-[#21A038]',
+                          ];
+
+                          return (
+                            <div
+                              key={dIdx}
+                              className={`w-[10px] h-[10px] rounded-[2px] ${colors[intensity]} hover:ring-1 hover:ring-black/50 dark:hover:ring-white transition-all cursor-pointer`}
+                              title={`Неделя ${wIdx + 1}, день ${dIdx + 1}: ${intensity * 3} выполненных заданий`}
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Footer inside card: Link on left, Less/More on right */}
+                <div className="mt-4 flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100 dark:border-gray-800">
+                  <a
+                    href="#count"
+                    onClick={(e) => e.preventDefault()}
+                    className="text-[#21A038] hover:underline text-[11px] font-medium"
+                  >
+                    Как рассчитывается прогресс обучения
+                  </a>
+
+                  <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
+                    <span>Меньше</span>
+                    <div className="w-[10px] h-[10px] rounded-[2px] bg-[#EBEDF0] dark:bg-gray-800" />
+                    <div className="w-[10px] h-[10px] rounded-[2px] bg-[#C7EDD2] dark:bg-[#153422]" />
+                    <div className="w-[10px] h-[10px] rounded-[2px] bg-[#8FE0A5] dark:bg-[#19562e]" />
+                    <div className="w-[10px] h-[10px] rounded-[2px] bg-[#4DD076] dark:bg-[#1b7e3b]" />
+                    <div className="w-[10px] h-[10px] rounded-[2px] bg-[#21A038]" />
+                    <span>Больше</span>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
 
-            {/* Bottom Footer note */}
-            <div className="mt-3 text-[11px] text-gray-400 pt-2 border-t border-gray-50 dark:border-gray-800">
-              Данные синхронизированы со Сбер ID
-            </div>
+          {/* Right Column: Year Pills (Just like GitHub!) */}
+          <div className="flex lg:flex-col gap-1 w-full lg:w-24 flex-shrink-0">
+            {years.map((year) => {
+              const isSelected = selectedYear === year;
+              return (
+                <button
+                  key={year}
+                  type="button"
+                  onClick={() => setSelectedYear(year)}
+                  className={`w-full py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
+                    isSelected
+                      ? 'bg-[#21A038] text-white shadow-xs'
+                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900'
+                  }`}
+                >
+                  {year}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* Skill Tree & Topic Mastery (Balanced Height Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+      {/* Skill Tree & Topic Mastery Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left 2 Cols: Skill Tree Nodes */}
-        <div className="lg:col-span-2 space-y-3 flex flex-col justify-between">
+        <div className="lg:col-span-2 space-y-3">
           <div className="flex items-center gap-2">
             <SolarIcon name="layers-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
             <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
@@ -197,7 +245,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
             <HelpTip text="Кликни по активной теме, чтобы перейти сразу к интерактивному уроку." />
           </div>
 
-          <div className="space-y-2.5 flex-1">
+          <div className="space-y-2.5">
             {skillsData[selectedDiscipline].map((skill, index) => {
               const isCompleted = skill.status === 'completed';
               const isInProgress = skill.status === 'in_progress';
@@ -252,8 +300,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
           </div>
         </div>
 
-        {/* Right Col: Tutor Insights */}
-        <div className="flex flex-col justify-between space-y-3">
+        {/* Right Col: Tutor Insights — Button pulled up tight to the last card! */}
+        <div className="space-y-3">
           <div className="flex items-center gap-2">
             <SolarIcon name="stars-minimalistic-bold" className="w-4 h-4 text-[#21A038]" />
             <h3 className="font-display font-bold text-base text-gray-900 dark:text-white">
@@ -262,7 +310,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
             <HelpTip text="Автоматический анализ усвоения материала и рекомендации по ликвидации пробелов." />
           </div>
 
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs flex-1 flex flex-col justify-between space-y-4 text-xs leading-relaxed">
+          <div className="p-5 rounded-2xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4 text-xs leading-relaxed">
             <div className="space-y-3">
               <div className="p-3 rounded-xl bg-[#EAF7EE] dark:bg-[#153422] text-[#12461D] dark:text-[#8FE0A5]">
                 <strong className="block font-semibold mb-1">Сильные стороны:</strong>
@@ -275,11 +323,12 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ user, onSelectTab })
               </div>
             </div>
 
-            <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
-              <span className="text-gray-400 block mb-2 font-medium">След. рекомендованная тема:</span>
+            {/* Pulled up right below the cards stack without huge gap */}
+            <div className="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
+              <span className="text-gray-400 block font-medium">След. рекомендованная тема:</span>
               <button
                 onClick={() => onSelectTab('session')}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#21A038] text-white font-medium hover:bg-[#1b852e] transition-all cursor-pointer shadow-xs"
+                className="w-full py-2.5 px-3 rounded-xl bg-[#21A038] text-white font-semibold hover:bg-[#1b852e] transition-all cursor-pointer shadow-xs active:scale-[0.98]"
               >
                 Завершить «Бинарный поиск»
               </button>

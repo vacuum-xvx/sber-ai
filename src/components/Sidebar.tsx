@@ -204,11 +204,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="font-semibold text-xs text-gray-900 dark:text-gray-100 truncate">
                 {user.name}
               </div>
-              <div className="text-[11px] text-gray-400 truncate flex items-center gap-1">
+              <div className="text-[11px] text-gray-400 truncate flex items-center gap-1.5">
                 <span>{user.role}</span>
                 <span className="w-1 h-1 rounded-full bg-[#21A038]" />
-                <span className="text-[#21A038] font-medium flex items-center">
-                  <Sparkles className="w-2.5 h-2.5 mr-0.5" /> {user.sberSpasiboBonus}
+                <span className="text-[#21A038] font-semibold text-[11px]">
+                  {user.sberSpasiboBonus} XP
                 </span>
               </div>
             </div>

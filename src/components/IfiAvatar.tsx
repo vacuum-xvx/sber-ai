@@ -84,18 +84,18 @@ export const IfiAvatar: React.FC<IfiAvatarProps> = ({
           }`}
         />
 
-        {/* Cute Blushing Cheeks Overlay — Strictly Positioned Right Under the Eyes */}
+        {/* Cute Blushing Cheeks Overlay — Strictly Positioned Right Under the Eyes (Y = 73%) */}
         {isBlushing && (
-          <div className="absolute inset-0 pointer-events-none z-10 transition-opacity duration-300">
-            {/* Left cheek blush — exactly below left eye (y: 56%, x: 30%) */}
+          <div className="absolute inset-0 pointer-events-none z-10">
+            {/* Left cheek blush — exactly below left eye */}
             <div 
-              className="absolute w-3 h-1.5 rounded-full bg-rose-400/85 blur-[0.8px] animate-pulse"
-              style={{ top: '56%', left: '26%', transform: 'rotate(-6deg)' }}
+              className="absolute w-3.5 h-2 rounded-full bg-rose-400/85 blur-[1px] animate-pulse"
+              style={{ top: '73%', left: '26%' }}
             />
-            {/* Right cheek blush — exactly below right eye (y: 56%, x: 70%) */}
+            {/* Right cheek blush — exactly below right eye */}
             <div 
-              className="absolute w-3 h-1.5 rounded-full bg-rose-400/85 blur-[0.8px] animate-pulse"
-              style={{ top: '56%', right: '26%', transform: 'rotate(6deg)' }}
+              className="absolute w-3.5 h-2 rounded-full bg-rose-400/85 blur-[1px] animate-pulse"
+              style={{ top: '73%', right: '26%' }}
             />
           </div>
         )}

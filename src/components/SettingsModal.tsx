@@ -65,9 +65,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <h3 className="font-display font-bold text-xl sm:text-2xl text-gray-900 dark:text-white">
             Профиль и настройки обучения
           </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Управление параметрами ИИ-тьютора, авторизацией и оформлением
-          </p>
         </div>
 
         <div className="space-y-6">
@@ -158,13 +155,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Theme Selector with Solar Icons */}
+          {/* Theme Selector with Solar Icons (Светлая и Тёмная темы) */}
           <div>
             <div className="flex items-center gap-2 mb-2.5">
               <label className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider">
                 Тема оформления интерфейса
               </label>
-              <HelpTip text="Поддерживается светлая тема Сбера и темная экосистемная тема Nova Dark." />
+              <HelpTip text="Поддерживаются официальные темы оформления Сбера: светлая и тёмная." />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -191,7 +188,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }`}
               >
                 <SolarIcon name="moon-bold" className="w-4 h-4 text-emerald-400" />
-                <span>Nova Dark</span>
+                <span>Тёмная тема</span>
               </button>
             </div>
           </div>
