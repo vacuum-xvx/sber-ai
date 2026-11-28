@@ -194,13 +194,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         {/* Section 3: Theme Switcher (Светлая и Тёмная темы) */}
         <div className="p-6 rounded-3xl bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
+          <div className="border-b border-gray-100 dark:border-gray-800 pb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
               Тема оформления
             </h3>
-            <span className="text-xs text-gray-400">
-              {isDarkMode ? 'Тёмная тема активна' : 'Светлая тема активна'}
-            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     gigachat_scope: str | None = None
     gigachat_model: str | None = None
     gigachat_base_url: str | None = None
+    gigachat_ca_file: str = ""
     gigachat_timeout_seconds: PositiveFloat = 10
     auth_required: bool = False
     auth_public_url: str = "http://localhost:8000"

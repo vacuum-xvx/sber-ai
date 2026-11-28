@@ -50,7 +50,7 @@ Frontend — http://localhost:3000. Backend — http://localhost:8000. Liveness 
 | --- | --- |
 | Приложение | APP_ENV, BACKEND_CORS_ORIGINS (через запятую) |
 | PostgreSQL | POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, DATABASE_URL |
-| AI | LLM_PROVIDER, GIGACHAT_CREDENTIALS, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_BASE_URL, GIGACHAT_TIMEOUT_SECONDS |
+| AI | LLM_PROVIDER, GIGACHAT_CREDENTIALS, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_BASE_URL, GIGACHAT_CA_FILE, GIGACHAT_TIMEOUT_SECONDS |
 | Frontend | NEXT_PUBLIC_API_URL — публичный URL backend, фиксируется при сборке frontend |
 
 .env.example содержит локальные значения. При смене параметров PostgreSQL обнови DATABASE_URL. Для запуска backend на хосте используй хост и порт своей базы. Параметры GigaChat зарезервированы для Sprint 1, bootstrap запускается с пустыми credentials.
@@ -80,6 +80,14 @@ services:
 ```
 
 При настройке обратного прокси исключи query string callback-маршрутов из access log. Контракт входа и учебных маршрутов описан в [docs/contracts.md](docs/contracts.md).
+
+### Свои курсы и разборы тем
+
+Примени миграции и настрой хотя бы один провайдер входа. Если интерфейс проксирует `/api/`, используй его публичный origin в `AUTH_PUBLIC_URL`, чтобы cookie входа были доступны интерфейсу. Курсы и разборы требуют входа даже при открытом гостевом доступе к библиотеке задач.
+
+Для генерации включи `LLM_PROVIDER=gigachat` и передай `GIGACHAT_CREDENTIALS`. По умолчанию GigaChat-2 обрабатывает текст и документы, а GigaChat-2-Max обрабатывает изображения. Если переопределяешь `GIGACHAT_MODEL`, выбери модель с поддержкой изображений. Укажи путь к доверенному PEM в `GIGACHAT_CA_FILE`, если сертификата нет в системном хранилище. В Compose подключи PEM в backend через том только для чтения и укажи путь внутри контейнера. [Сертификаты для GigaChat](https://developers.sber.ru/docs/ru/gigachat/certificates)
+
+Для работы с интерфейсом предметов на хосте запусти `npm ci` и `npm run dev` из корня. Vite перенаправляет `/api/` на `BACKEND_URL` или `http://localhost:8000`.
 
 ## Frontend Development
 

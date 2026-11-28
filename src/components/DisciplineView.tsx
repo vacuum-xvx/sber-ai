@@ -3,6 +3,7 @@ import { Play, CheckCircle2, Layers } from 'lucide-react';
 import { TabType } from '../types';
 import { SolarIcon } from './SolarIcon';
 import { FileDropZone } from './FileDropZone';
+import { PersonalLearning } from './PersonalLearning';
 
 interface DisciplineViewProps {
   discipline: 'math' | 'physics' | 'cs';
@@ -59,10 +60,6 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
 
   return (
     <div className="flex-1 overflow-y-auto h-[calc(100vh-4rem)] p-6 space-y-6 bg-[#F8FAF9] dark:bg-[#0C1014] select-none">
-      {/* 
-        NO duplicate title header! The top Header bar already shows the discipline badge & name.
-      */}
-
       {/* Interactive File Drop Section (Загрузка сторонних файлов и учебного плана) */}
       <div className="space-y-2">
         <FileDropZone
@@ -138,6 +135,9 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
           </div>
         </div>
       ) : null}
+
+      {/* Personal Learning Integration from team */}
+      <PersonalLearning key={discipline} subject={discipline} />
 
       {/* Featured Topics Section */}
       <div className="space-y-3">

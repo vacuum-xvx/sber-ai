@@ -102,9 +102,9 @@ export const App: React.FC = () => {
       case 'discipline_physics':
         return { title: 'Общая физика', badge: <Atom className="w-4 h-4 text-[#21A038]" /> };
       case 'discipline_cs':
-        return { title: 'Алгоритмы и структуры данных', badge: <Code2 className="w-4 h-4 text-[#21A038]" /> };
+        return { title: 'Алгоритмы и структуры данных', badge: <Code2 className="w-4 h-4 text-[#21A038]" />, totalSteps: 5, currentStep: 2 };
       case 'profile':
-        return { title: 'Параметры аккаунта', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" /> };
+        return { title: 'Параметры профиля', badge: <SolarIcon name="user-circle-bold" className="w-4 h-4 text-[#21A038]" /> };
       default:
         return {
           title: selectedTask?.title ?? 'Бинарный поиск',
@@ -145,7 +145,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#F8FAF9] dark:bg-[#0C1014] text-[#12161A] dark:text-[#E6EDF3] font-sans">
-      {/* Left Sidebar */}
+      {/* Left Sidebar — Last started dialog highlighted in green! */}
       <Sidebar
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
