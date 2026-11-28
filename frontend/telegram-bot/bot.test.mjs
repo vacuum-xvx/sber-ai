@@ -6,7 +6,7 @@ import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider } from "./gigachat.mjs";
 import { mockTurn } from "./mock-tutor.mjs";
 import { createSocraticTutor } from "./socratic-tutor.mjs";
-import { createTelegramApi, pollTelegram, registerTelegramCommands } from "./telegram.mjs";
+import { createTelegramApi, pollTelegram, readMiniAppUrl, registerTelegramCommands } from "./telegram.mjs";
 
 const assessment = (decision) => JSON.stringify({ decision });
 const backKeyboard = { keyboard: [["↩ Назад"]], one_time_keyboard: true, resize_keyboard: true };
@@ -221,6 +221,51 @@ test("Telegram регистрирует навигацию в меню личн�
   assert.deepEqual(commands.map(({ command }) => command), ["back", "continue", "reset", "hint"]);
   assert.deepEqual(commands[0], back);
   assert.equal(writes, 1);
+});
+
+test("Telegram регистрирует HTTPS Mini App в меню и не переустанавливает тот же адрес", async () => {
+  assert.equal(readMiniAppUrl(" "), undefined);
+  assert.throws(() => readMiniAppUrl("http://workspace.example/"), /HTTPS/u);
+  assert.throws(() => readMiniAppUrl("https://user@workspace.example/"), /HTTPS/u);
+  const url = readMiniAppUrl("  https://workspace.example/tutor  ");
+  const updates = [];
+  let commands = [];
+  let menu = { type: "commands" };
+  const call = async (method, params) => {
+    if (method === "getMyCommands") return commands;
+    if (method === "getChatMenuButton") return menu;
+    updates.push(method);
+    if (method === "setMyCommands") commands = params.commands;
+    else if (method === "setChatMenuButton") menu = params.menu_button;
+    else assert.fail(method);
+  };
+  await registerTelegramCommands(call, url);
+  await registerTelegramCommands(call, url);
+  assert.deepEqual(updates, ["setMyCommands", "setChatMenuButton"]);
+  assert.deepEqual(commands.map(({ command }) => command), ["app", "back", "continue", "reset"]);
+  assert.deepEqual(menu, { type: "web_app", text: "Открыть ИФИ", web_app: { url: "https://workspace.example/tutor" } });
+});
+
+test("команда /app открывает сайт внутри Telegram без хода в учебном разборе", async () => {
+  const stop = new Error("Конец имитации");
+  const url = "https://workspace.example/tutor";
+  const calls = [];
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      if (params.offset) throw stop;
+      return [{ update_id: 1, message: { chat: { id: 10, type: "private" }, message_id: 20, text: "/app@SBER_tutorbot" } }];
+    }
+    calls.push([method, params]);
+  }, {
+    subjectMenu: true,
+    miniAppUrl: url,
+    store: { read: () => assert.fail("Запуск приложения не должен читать разбор") },
+    turn: () => assert.fail("Запуск приложения не должен передаваться тьютору"),
+  }), (error) => error === stop);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage"]);
+  assert.deepEqual(calls[0][1].reply_markup, {
+    inline_keyboard: [[{ text: "Открыть ИФИ", web_app: { url } }]],
+  });
 });
 
 test("Telegram подтверждает кнопки, удаляет их сообщения и убирает временную фразу без дублирования ответа", async (t) => {

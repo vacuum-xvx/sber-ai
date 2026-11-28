@@ -52,6 +52,18 @@ node --env-file=.env --env-file=.env.telegram-runtime frontend/telegram-bot/bot.
 node --env-file=.env frontend/telegram-bot/bot.mjs --telegram --mock
 ```
 
+## Mini App
+
+Укажи адрес уже размещённого сайта в локальном `.env.telegram-runtime` или в окружении запущенного бота.
+
+```dotenv
+TELEGRAM_MINI_APP_URL=https://workspace.example/
+```
+
+После перезапуска бот установит кнопку «Открыть ИФИ» в меню личного чата. Команда `/app` также отправит кнопку запуска. Telegram открывает сайт внутри приложения. Для сайта, который использует этот веб-шлюз, укажи его публичный домен в `TELEGRAM_WEB_ORIGIN` в окружении **веб-сервера**. В Mini App вход осуществляется тем же аккаунтом сайта, к которому привязан бот. [Telegram Mini Apps](https://core.telegram.org/bots/webapps#launching-mini-apps-from-the-menu-button)
+
+Чтобы настроить только кнопку меню через BotFather, используй `/setmenubutton` и оставь `TELEGRAM_MINI_APP_URL` пустым. При пустом значении бот сохраняет настройки кнопки меню Telegram. Для возврата к меню команд очисти переменную, сбрось кнопку через `/setmenubutton` и перезапусти бота.
+
 ## Вход на сайт и привязка Telegram
 
 Сайт работает из Next.js в `frontend/`. Используй тот же локальный ключ общего бэкенда. Пример запуска после подготовки FastAPI:

@@ -41,18 +41,39 @@ export function createTelegramApi(token) {
   };
 }
 
-export async function registerTelegramCommands(call) {
+export function readMiniAppUrl(value) {
+  const input = value?.trim();
+  if (!input) return undefined;
+  const url = URL.canParse(input) ? new URL(input) : null;
+  if (url?.protocol !== "https:" || url.username || url.password) {
+    throw new Error("TELEGRAM_MINI_APP_URL должен быть HTTPS-адресом сайта без логина и пароля.");
+  }
+  return url.href;
+}
+
+const openMiniApp = "Открыть ИФИ";
+
+export async function registerTelegramCommands(call, miniAppUrl) {
   const scope = { type: "all_private_chats" };
   const navigation = [
+    ...(miniAppUrl ? [{ command: "app", description: openMiniApp }] : []),
     { command: "back", description: "Назад к выбору предмета" },
     { command: "continue", description: "Продолжить текущую задачу" },
     { command: "reset", description: "Новая задача" },
   ];
   const commands = await call("getMyCommands", { scope });
-  if (navigation.every(({ command, description }, index) =>
-    commands[index]?.command === command && commands[index].description === description)) return;
-  const otherCommands = commands.filter(({ command }) => !navigation.some((item) => item.command === command));
-  await call("setMyCommands", { scope, commands: [...navigation, ...otherCommands] });
+  const otherCommands = commands.filter(({ command, description }) =>
+    !navigation.some((item) => item.command === command) && !(command === "app" && description === openMiniApp));
+  if (!navigation.every(({ command, description }, index) =>
+    commands[index]?.command === command && commands[index].description === description)) {
+    await call("setMyCommands", { scope, commands: [...navigation, ...otherCommands] });
+  }
+  if (miniAppUrl) {
+    const current = await call("getChatMenuButton");
+    if (current.type !== "web_app" || current.text !== openMiniApp || current.web_app?.url !== miniAppUrl) {
+      await call("setChatMenuButton", { menu_button: { type: "web_app", text: openMiniApp, web_app: { url: miniAppUrl } } });
+    }
+  }
 }
 
 const newTaskButton = "↻ Новая задача";
@@ -242,14 +263,23 @@ async function prepareTurn(call, options, event, updateId, prepared) {
 
 async function processUpdate(call, options, event, updateId, prepared) {
   const { chatId, input, callbackId, incomingMessageId } = event;
+  const trimmedInput = input.trim();
   try {
     if (callbackId && !prepared.acknowledged) {
       await acknowledge(call, callbackId);
       prepared.acknowledged = true;
     }
+    if (options.subjectMenu && /^\/app(?:@\w+)?$/iu.test(trimmedInput)) {
+      const url = options.miniAppUrl;
+      await deliver(call, prepared, {
+        chat_id: chatId,
+        text: url ? "Войди в свой аккаунт, чтобы продолжить разбор." : "Мини-приложение пока не подключено.",
+        ...(url ? { reply_markup: { inline_keyboard: [[{ text: openMiniApp, web_app: { url } }]] } } : {}),
+      });
+      return;
+    }
     prepared.result ??= await prepareTurn(call, options, event, updateId, prepared);
     const { session, keepKeyboard, text } = prepared.result;
-    const trimmedInput = input.trim();
     const savedAnswer = options.subjectMenu && options.store && !keepKeyboard && trimmedInput &&
       !trimmedInput.startsWith("/") && (session?.sharedId || (session?.task && session.task !== trimmedInput.slice(0, 4000)));
     const answerId = savedAnswer ? incomingMessageId : undefined;
@@ -352,10 +382,10 @@ async function pollConcurrent(call, options) {
 
 export async function pollTelegram(call, {
   retry = delay, turn = mockTurn, subjectMenu = false, store, thoughtAfter = 250,
-  concurrency = 1, busyPollMs = 500,
+  concurrency = 1, busyPollMs = 500, miniAppUrl,
 } = {}) {
   const allowedUpdates = subjectMenu ? ["message", "callback_query"] : ["message"];
-  const options = { retry, turn, subjectMenu, store, thoughtAfter, concurrency, busyPollMs, allowedUpdates, sessions: new Map() };
+  const options = { retry, turn, subjectMenu, store, thoughtAfter, concurrency, busyPollMs, miniAppUrl, allowedUpdates, sessions: new Map() };
   if (concurrency > 1) return pollConcurrent(call, options);
 
   let offset = 0;
