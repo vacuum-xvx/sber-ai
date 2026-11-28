@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { ChevronDown, CheckCircle2, Circle } from 'lucide-react';
 import { PublicConcept } from '../api';
+import { BrandClock } from './BrandClock';
 import { SolarIcon } from './SolarIcon';
+
+const CATALOG_STEPS = ['Решение задачи', 'Применение навыка в новой задаче'];
 
 interface HeaderProps {
   title: string;
@@ -9,6 +12,7 @@ interface HeaderProps {
   badgeNode?: React.ReactNode;
   totalSteps?: number;
   currentStep?: number;
+  isSessionActive: boolean;
   concepts?: PublicConcept[];
   currentConcept?: string | null;
   hintLevel?: number;
@@ -22,6 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   badgeNode,
   totalSteps = 7,
   currentStep = 0,
+  isSessionActive,
   concepts,
   currentConcept,
   hintLevel = 0,
@@ -30,14 +35,15 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [showProgressMenu, setShowProgressMenu] = useState(false);
 
+  const isCatalogSession = totalSteps === CATALOG_STEPS.length;
   const normalizedConcepts: PublicConcept[] =
-    concepts && concepts.length > 0
+    !isCatalogSession && concepts && concepts.length > 0
       ? [...concepts].sort((a, b) => a.slot - b.slot)
       : Array.from({ length: totalSteps }, (_, idx) => ({
           slot: idx + 1,
           concept_id: null,
-          label: `Навык ${idx + 1}`,
-          status: 'unknown',
+          label: isCatalogSession ? CATALOG_STEPS[idx] : `Навык ${idx + 1}`,
+          status: isCatalogSession && idx < currentStep ? 'verified' : 'unknown',
         }));
 
   const safePercent =
@@ -46,23 +52,25 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="h-16 shrink-0 border-b border-gray-100 dark:border-[#262C36] bg-white dark:bg-[#12161D] px-3 sm:px-6 flex items-center justify-between relative select-none">
       {/* Left: Badge + Lesson Title */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         {navigationToggle}
-        <div className="w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] flex items-center justify-center font-mono font-bold text-sm flex-shrink-0">
+        <div className="hidden min-[360px]:flex w-8 h-8 rounded-lg bg-[#EAF7EE] dark:bg-[#183124] text-[#21A038] items-center justify-center font-mono font-bold text-sm flex-shrink-0">
           {badgeNode || '</>'}
         </div>
-        <h1 className="font-display font-bold text-lg sm:text-xl text-gray-900 dark:text-gray-100 truncate">
+        <h1 className="font-display font-bold text-base sm:text-xl text-gray-900 dark:text-gray-100 truncate">
           {title}
         </h1>
       </div>
 
       {/* Right: Progress Segmented Bar & Controls */}
-      <div className="flex items-center gap-4 sm:gap-5">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         <div className="relative">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setShowProgressMenu(!showProgressMenu)}
+              aria-label="Прогресс занятия"
+              aria-expanded={showProgressMenu}
               className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-[#21A038] transition-colors cursor-pointer"
             >
               <span className="hidden md:inline">Прогресс занятия</span>
@@ -73,7 +81,6 @@ export const Header: React.FC<HeaderProps> = ({
               />
             </button>
 
-            {/* Segmented capsules (7 skills) */}
             <div className="hidden sm:flex items-center gap-1">
               {Array.from({ length: totalSteps }).map((_, index) => {
                 const isCompleted = index < currentStep;
@@ -90,34 +97,36 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
-            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
+            <span className="sr-only min-[360px]:not-sr-only text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
               {currentStep} из {totalSteps} шагов
+            </span>
+            <span aria-hidden="true" className="min-[360px]:hidden text-xs text-gray-500 dark:text-gray-400 font-medium tabular-nums">
+              {currentStep}/{totalSteps}
             </span>
           </div>
 
-          {/* Live 7-Concept Breakdown Dropdown */}
           {showProgressMenu && (
             <div className="absolute right-0 top-10 w-80 bg-white dark:bg-[#161B22] border border-gray-100 dark:border-[#262C36] rounded-2xl shadow-xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-gray-800 mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                  Карта навыков сессии
+                  {isCatalogSession ? 'Этапы занятия' : 'Карта навыков сессии'}
                 </span>
                 <span className="text-xs font-semibold text-[#21A038]">
-                  {safePercent}% освоено
+                  {safePercent}% {isCatalogSession ? 'выполнено' : 'освоено'}
                 </span>
               </div>
 
               <div className="space-y-2">
                 {normalizedConcepts.map((item) => {
                   const isVerified = item.status === 'verified';
-                  const isCurrent =
-                    currentConcept !== null &&
-                    currentConcept !== undefined &&
-                    item.concept_id === currentConcept;
+                  const isCurrent = isCatalogSession
+                    ? isSessionActive && item.slot === currentStep + 1
+                    : currentConcept != null && item.concept_id === currentConcept;
 
                   return (
                     <div
                       key={item.slot}
+                      aria-current={isCurrent && !isVerified ? 'step' : undefined}
                       className={`flex items-start gap-2.5 p-2 rounded-xl text-xs transition-colors ${
                         isVerified
                           ? 'bg-[#EAF7EE] dark:bg-[#183124] text-[#12461D] dark:text-[#8FE0A5] font-semibold'
@@ -134,9 +143,12 @@ export const Header: React.FC<HeaderProps> = ({
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="truncate">
+                        <div>
                           {item.slot}. {item.label}
                         </div>
+                        {isCatalogSession && isVerified && (
+                          <span className="text-[10px] text-[#21A038]">Подтверждено</span>
+                        )}
                         {isCurrent && !isVerified && (
                           <span className="inline-block mt-0.5 text-[10px] uppercase font-bold text-[#21A038]">
                             Текущий фокус
@@ -149,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[11px] text-gray-400">
-                <span>Уровень подсказки: H{hintLevel}</span>
+                {!isCatalogSession && <span>Уровень подсказки: H{hintLevel}</span>}
                 <span className="text-[#21A038] font-medium">
                   {currentStep} из {totalSteps}
                 </span>
@@ -157,6 +169,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        <BrandClock />
 
         {/* Dark/Light mode switcher */}
         <button

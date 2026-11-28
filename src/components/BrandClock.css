@@ -1,0 +1,87 @@
+.brand-clock {
+  --clock-border: #c7ddcd;
+  --clock-ink: #12461d;
+  --clock-tick: #72947c;
+  display: grid;
+  flex: none;
+  place-items: stretch;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--clock-border);
+  border-radius: 50%;
+}
+
+.dark .brand-clock {
+  --clock-border: #3e5d47;
+  --clock-ink: #eaf7ee;
+  --clock-tick: #9ab3a1;
+}
+
+.brand-clock__dial {
+  position: relative;
+}
+
+.brand-clock__mark,
+.brand-clock__sweep,
+.brand-clock__hand {
+  position: absolute;
+  inset: 0;
+}
+
+.brand-clock__mark::before,
+.brand-clock__hand::before {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 10px;
+  content: '';
+}
+
+.brand-clock__mark::before {
+  top: 11%;
+  width: 1px;
+  height: 8%;
+  background: var(--clock-tick);
+}
+
+.brand-clock__hand::before {
+  bottom: 48%;
+  width: 2px;
+  height: 31%;
+  background: var(--clock-ink);
+}
+
+.brand-clock__hand--hour::before {
+  height: 22%;
+  width: 2px;
+}
+
+.brand-clock__pin {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 3px;
+  height: 3px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--clock-ink);
+}
+
+@media (max-width: 639px) {
+  .brand-clock {
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-clock__sweep {
+    animation: brand-clock-sweep 950ms cubic-bezier(.22, .7, .3, 1);
+  }
+
+  .brand-clock__sweep--minute { animation-duration: 1050ms; }
+}
+
+@keyframes brand-clock-sweep {
+  from { transform: rotate(-1turn); }
+  to { transform: rotate(0turn); }
+}

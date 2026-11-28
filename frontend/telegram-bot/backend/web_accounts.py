@@ -21,6 +21,11 @@ def password_hash(password: str, salt: bytes) -> bytes:
 
 
 async def resolve_owner(db, chat_key: str) -> str:
+    user_id = await db.scalar(text("""
+        SELECT user_id FROM ifi_main_telegram_links WHERE chat_key = :chat
+    """), {"chat": chat_key})
+    if user_id:
+        return digest(f"main:{user_id}")
     return (await db.execute(text("""
         SELECT owner_key FROM aporia_telegram_links WHERE chat_key = :chat
     """), {"chat": chat_key})).scalar_one_or_none() or chat_key
@@ -93,7 +98,7 @@ async def merge_chat(db, chat: str, owner: str) -> None:
     """), params)
 
 
-def account_routes(engine, require_token):
+def account_routes(engine, require_token, consume_main_link):
     router = APIRouter(
         prefix="/internal/telegram/accounts",
         dependencies=[Depends(require_token)],
@@ -186,6 +191,12 @@ def account_routes(engine, require_token):
         hashed = digest(payload.code)
         async with engine.begin() as db:
             await lock_chat(db, chat)
+            if await consume_main_link(db, chat, hashed):
+                return {"ok": True}
+            if await db.scalar(text("""
+                SELECT 1 FROM ifi_main_telegram_links WHERE chat_key = :chat
+            """), {"chat": chat}):
+                raise HTTPException(409)
             code = (await db.execute(text("""
                 SELECT owner_key, used_by FROM aporia_telegram_codes
                 WHERE code_hash = :hash AND expires_at > now() FOR UPDATE
