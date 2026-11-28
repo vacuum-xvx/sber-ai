@@ -16,6 +16,7 @@ export interface Message {
   hasVisualization?: boolean;
   codeSnippet?: string;
   isUnderstandingBreakthrough?: boolean;
+  securityRedirected?: boolean;
 }
 
 export interface TaskItem {

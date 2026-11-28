@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     gigachat_scope: str | None = None
     gigachat_model: str | None = None
     gigachat_base_url: str | None = None
+    gigachat_ca_file: str | None = None
     gigachat_timeout_seconds: PositiveFloat = 10
 
     @property

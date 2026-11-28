@@ -2,8 +2,10 @@ import asyncio
 import http.client
 import json
 import math
+import re
 import ssl
 import time
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
@@ -13,11 +15,13 @@ from app.contracts.evaluation import Evaluation
 
 from .provider import ProviderError
 
-DEFAULT_BASE_URL = "https://api.giga.chat"
+DEFAULT_BASE_URL = "https://gigachat.devices.sberbank.ru/api/v1"
 DEFAULT_SCOPE = "GIGACHAT_API_PERS"
 DEFAULT_MODEL = "GigaChat"
 
 _OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
+_DEFAULT_CA_BUNDLE = Path(__file__).with_name("russian_trusted_ca.crt")
+_MARKDOWN_JSON_FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 _EVALUATION_SCHEMA = Evaluation.model_json_schema()
 _MAX_RESPONSE_BYTES = 64 * 1024
 _REFRESH_MARGIN_SECONDS = 30
@@ -62,6 +66,8 @@ class GigaChatProvider:
         self._ssl_context = ssl.create_default_context()
         if ca_file is not None:
             self._ssl_context.load_verify_locations(cafile=ca_file)
+        elif _DEFAULT_CA_BUNDLE.is_file():
+            self._ssl_context.load_verify_locations(cafile=str(_DEFAULT_CA_BUNDLE))
         self._credentials = credentials
         self._scope = scope
         self._model = model
@@ -118,7 +124,9 @@ class GigaChatProvider:
                 or not message["content"].strip()
             ):
                 raise ValueError
-            return message["content"]
+            content = message["content"]
+            fenced = _MARKDOWN_JSON_FENCE.search(content)
+            return fenced.group(1) if fenced else content
         except _RejectedAccessToken:
             if self._token == token:
                 self._token = None

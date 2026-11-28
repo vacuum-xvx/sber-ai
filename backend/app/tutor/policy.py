@@ -137,7 +137,10 @@ def advance(
         and recent_ids.issuperset(evidence.evidence_ids)
         and evidence.concept_id == proposed.current_concept
     )
-    attempt = evaluation.intent == EvaluationIntent.LEARNING_ATTEMPT
+    attempt = evaluation.intent in (
+        EvaluationIntent.LEARNING_ATTEMPT,
+        EvaluationIntent.AMBIGUOUS,
+    )
     correct = attempt and grounded and evidence.verdict == DomainVerdict.CORRECT
     proposed.attempts_on_concept += 1
     if proposed.phase in ASSESSMENTS:
