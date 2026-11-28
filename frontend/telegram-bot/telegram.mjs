@@ -74,7 +74,8 @@ export async function registerTelegramCommands(call, miniAppUrl) {
   if (miniAppUrl) {
     const current = await call("getChatMenuButton");
     if (current.type !== "web_app" || current.text !== openMiniApp || current.web_app?.url !== miniAppUrl) {
-      await call("setChatMenuButton", { menu_button: { type: "web_app", text: openMiniApp, web_app: { url: miniAppUrl } } });
+      const menu = { type: "web_app", text: openMiniApp, web_app: { url: miniAppUrl } };
+      await call("setChatMenuButton", { menu_button: JSON.stringify(menu) });
     }
   }
 }

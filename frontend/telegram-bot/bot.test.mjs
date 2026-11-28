@@ -237,7 +237,7 @@ test("Telegram регистрирует HTTPS Mini App в меню и не пе�
     if (method === "getChatMenuButton") return menu;
     updates.push(method);
     if (method === "setMyCommands") commands = params.commands;
-    else if (method === "setChatMenuButton") menu = params.menu_button;
+    else if (method === "setChatMenuButton") menu = JSON.parse(params.menu_button);
     else assert.fail(method);
   };
   await registerTelegramCommands(call, url);
