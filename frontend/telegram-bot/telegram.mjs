@@ -70,11 +70,15 @@ function readUpdate(update, subjectMenu) {
   }
   const text = message.text ?? "";
   const subject = subjectMenu && Object.keys(subjects).find((id) => subjects[id].label === text.trim());
-  const input = subject ? `/subject ${subject}` : subjectMenu && text === newTaskButton ? "/reset" : text;
+  const reset = subjectMenu && text === newTaskButton;
+  const linkCode = subjectMenu ? /^\/start(?:@\w+)?\s+link_([A-Za-z0-9_-]{32})$/u.exec(text.trim())?.[1] : undefined;
+  const input = linkCode ? "/continue" : subject ? `/subject ${subject}` : reset ? "/reset" : text;
   return {
     chatId: message.chat.id,
     input,
-    studentText: text,
+    studentText: linkCode ? "" : text,
+    linkCode,
+    eraseId: subject || reset || linkCode ? message.message_id : undefined,
     incomingMessageId: message.message_id,
   };
 }
@@ -87,19 +91,45 @@ async function acknowledge(call, callbackId) {
   }
 }
 
-async function deliver(call, prepared, response, subjectMenu) {
+async function deliver(call, prepared, response, subjectMenu, eraseId) {
   if (!prepared.delivered) {
     const refreshKeyboard = subjectMenu && prepared.progressId == null;
     await call("sendMessage", refreshKeyboard ? { ...response, reply_markup: subjectKeyboard } : response);
     prepared.delivered = true;
   }
-  if (prepared.progressId != null) {
+  for (const messageId of new Set([prepared.progressId, eraseId])) {
+    if (messageId == null) continue;
     try {
-      await call("deleteMessage", { chat_id: response.chat_id, message_id: prepared.progressId });
+      await call("deleteMessage", { chat_id: response.chat_id, message_id: messageId });
     } catch (error) {
       if (error.status !== 400 && error.status !== 403) throw error;
     }
   }
+}
+
+async function workWithThought(call, prepared, run, event, updateId, waitMs) {
+  const work = Promise.resolve().then(run).then(
+    (result) => ({ result }),
+    (error) => ({ error, failed: true }),
+  );
+  let timer;
+  const threshold = new Promise((resolve) => { timer = setTimeout(resolve, waitMs, null); });
+  const ready = await Promise.race([work, threshold]);
+  clearTimeout(timer);
+  if (ready) return ready;
+  try {
+    const progress = await call("sendMessage", {
+      chat_id: event.chatId,
+      text: thoughts[updateId % thoughts.length],
+      ...(event.incomingMessageId === undefined ? {} : {
+        reply_parameters: { message_id: event.incomingMessageId, allow_sending_without_reply: true },
+      }),
+    });
+    prepared.progressId = progress?.message_id;
+  } catch {
+    // The teaching result still needs to be delivered if the temporary message failed.
+  }
+  return work;
 }
 
 function backendUnavailable() {
@@ -117,7 +147,7 @@ async function saveTurn(store, event, updateId, context, result, progressId) {
   }
 }
 
-export async function pollTelegram(call, { retry = delay, turn = mockTurn, subjectMenu = false, store } = {}) {
+export async function pollTelegram(call, { retry = delay, turn = mockTurn, subjectMenu = false, store, thoughtAfter = 400 } = {}) {
   const sessions = new Map();
   let offset = 0;
   let prepared;
@@ -141,8 +171,20 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
             }
             if (!prepared.result) {
               let context;
+              if (event.linkCode) {
+                try {
+                  await store.link(chatId, event.linkCode);
+                } catch (error) {
+                  const text = error.status === 409
+                    ? "Этот чат или аккаунт уже привязан."
+                    : error.status === 410 ? "Ссылка истекла. Создай новую в аккаунте Aporia." : "Привязка сейчас недоступна. Попробуй ещё раз.";
+                  prepared.result = { text };
+                }
+              }
               try {
-                context = store ? await store.read(chatId, updateId) : { state: sessions.get(chatId) };
+                if (!prepared.result) {
+                  context = store ? await store.read(chatId, updateId) : { state: sessions.get(chatId) };
+                }
               } catch {
                 console.error("Не удалось прочитать сессию Telegram из бэкенда.");
                 prepared.result = backendUnavailable();
@@ -151,19 +193,18 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
                 prepared.progressId = context.receipt.progress_id;
                 prepared.result = { text: context.receipt.reply };
               }
-              if (!prepared.result && subjectMenu && !callbackId && input.trim() && !input.trimStart().startsWith("/")) {
-                const progress = await call("sendMessage", {
-                  chat_id: chatId,
-                  text: thoughts[updateId % thoughts.length],
-                  ...(incomingMessageId === undefined ? {} : {
-                    reply_parameters: { message_id: incomingMessageId, allow_sending_without_reply: true },
-                  }),
-                });
-                prepared.progressId = progress?.message_id;
-              }
               if (!prepared.result) {
                 try {
-                  prepared.result = await turn(context.state ?? undefined, input, { chatId, updateId });
+                  const run = () => turn(context.state ?? undefined, input, { chatId, updateId });
+                  const showThought = subjectMenu && !callbackId && input.trim() && !input.trimStart().startsWith("/");
+                  if (showThought) {
+                    const outcome = await workWithThought(call, prepared, run, event, updateId, thoughtAfter);
+                    if (outcome.failed) throw outcome.error;
+                    prepared.result = outcome.result;
+                  } else {
+                    prepared.result = await run();
+                  }
+                  if (event.linkCode) prepared.result.text = `🔗 Аккаунт Aporia привязан.\n\n${prepared.result.text}`;
                   if (store) {
                     const receipt = await saveTurn(store, event, updateId, context, prepared.result, prepared.progressId);
                     prepared.result = { text: receipt.reply };
@@ -182,11 +223,11 @@ export async function pollTelegram(call, { retry = delay, turn = mockTurn, subje
             const response = {
               chat_id: chatId,
               text: result.text,
-              ...(prepared.progressId == null || incomingMessageId === undefined ? {} : {
+              ...(incomingMessageId === undefined || event.eraseId != null || input.trimStart().startsWith("/") ? {} : {
                 reply_parameters: { message_id: incomingMessageId, allow_sending_without_reply: true },
               }),
             };
-            await deliver(call, prepared, response, subjectMenu);
+            await deliver(call, prepared, response, subjectMenu, event.eraseId);
             if (!store && result.session) {
               sessions.set(chatId, result.session);
             } else if (!store) {

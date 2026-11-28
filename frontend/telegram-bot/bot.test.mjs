@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { createBackendClient } from "./backend-client.mjs";
 import { createBackendTutor } from "./backend-tutor.mjs";
 import { createGigaChatProvider } from "./gigachat.mjs";
@@ -198,7 +199,7 @@ test("смена предмета сбрасывает задачу и вклю�
   assert.equal(step.session.subject, "physics");
 });
 
-test("Telegram отправляет ответ и удаляет только свою временную фразу без дублирования ответа", async (t) => {
+test("Telegram подтверждает кнопки, удаляет их сообщения и убирает временную фразу без дублирования ответа", async (t) => {
   t.mock.method(console, "error", () => {});
   const methods = [];
   const privateChat = { id: 10, type: "private" };
@@ -218,36 +219,88 @@ test("Telegram отправляет ответ и удаляет только с
     }
     methods.push([method, params]);
     if (method === "sendMessage") return { message_id: 90 + methods.length };
-    if (method === "deleteMessage" && ++deletions === 1) {
+    if (method === "deleteMessage" && params.message_id > 90 && ++deletions === 1) {
       throw Object.assign(new Error("Временная ошибка"), { status: 503 });
     }
   };
   const tutor = createSocraticTutor(async () => assessment("step focus"));
   await assert.rejects(pollTelegram(call, {
     subjectMenu: true,
+    thoughtAfter: 0,
     retry: async () => {},
-    turn: (session, text) => {
-      if (text.startsWith("Что за")) assert.match(methods.at(-1)[1].text, /^💭/u);
+    turn: async (session, text) => {
+      if (text.startsWith("Что за")) {
+        await wait(20);
+        assert.match(methods.at(-1)[1].text, /^💭/u);
+      }
       return tutor(session, text);
     },
   }), (error) => error === stop);
 
   assert.deepEqual(methods.map(([method]) => method), [
-    "sendMessage", "sendMessage", "sendMessage", "sendMessage", "deleteMessage", "deleteMessage", "sendMessage",
+    "sendMessage", "sendMessage", "deleteMessage", "sendMessage", "sendMessage", "deleteMessage", "deleteMessage", "sendMessage", "deleteMessage",
   ]);
   assert.deepEqual(methods[0][1].reply_markup.keyboard.flat(), [
     "📐 Математика", "⚙️ Физика", "💻 Информатика", "↻ Новая задача",
   ]);
   assert.equal(methods[0][1].reply_markup.is_persistent, true);
   assert.match(methods[1][1].text, /Математика/u);
-  assert.equal(methods[2][1].reply_parameters.message_id, 42);
-  assert.equal(methods[2][1].reply_markup, undefined);
-  assert.equal(methods[3][1].reply_markup, undefined);
+  assert.deepEqual(methods[2][1], { chat_id: 10, message_id: 41 });
   assert.equal(methods[3][1].reply_parameters.message_id, 42);
-  assert.match(methods[3][1].text, /теореме Пифагора/u);
-  assert.deepEqual(methods[4][1], { chat_id: 10, message_id: 93 });
-  assert.deepEqual(methods[4][1], methods[5][1]);
-  assert.match(methods[6][1].text, /Выбери предмет/u);
+  assert.equal(methods[4][1].reply_markup, undefined);
+  assert.equal(methods[4][1].reply_parameters.message_id, 42);
+  assert.match(methods[4][1].text, /теореме Пифагора/u);
+  assert.deepEqual(methods[5][1], { chat_id: 10, message_id: 94 });
+  assert.deepEqual(methods[5][1], methods[6][1]);
+  assert.match(methods[7][1].text, /Выбери предмет/u);
+  assert.deepEqual(methods[8][1], { chat_id: 10, message_id: 43 });
+});
+
+test("короткий ход использует один вызов отправки и сохраняет исходную реплику", async () => {
+  const stop = new Error("Конец имитации");
+  const calls = [];
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      if (params.offset) throw stop;
+      return [{ update_id: 1, message: { chat: { id: 10, type: "private" }, message_id: 20, text: "Мой первый шаг" } }];
+    }
+    calls.push([method, params]);
+    return { message_id: 21 };
+  }, { turn: async () => ({ text: "Почему ты выбрал этот шаг?" }), subjectMenu: true }), (error) => error === stop);
+  assert.deepEqual(calls.map(([method]) => method), ["sendMessage"]);
+  assert.equal(calls[0][1].reply_parameters.message_id, 20);
+});
+
+test("привязка Telegram возобновляет общий разбор и не сохраняет секретный код в истории", async () => {
+  const stop = new Error("Конец имитации");
+  const code = "a".repeat(32);
+  const messages = [];
+  const order = [];
+  await assert.rejects(pollTelegram(async (method, params) => {
+    if (method === "getUpdates") {
+      if (params.offset) throw stop;
+      return [{ update_id: 1, message: { chat: { id: 10, type: "private" }, message_id: 20, text: `/start link_${code}` } }];
+    }
+    messages.push([method, params]);
+  }, {
+    subjectMenu: true,
+    store: {
+      link: async (chatId, value) => { assert.deepEqual([chatId, value], [10, code]); order.push("link"); },
+      read: async () => { order.push("read"); return { revision: 2, state: { task: "общая задача" } }; },
+      save: async (_chat, _id, _revision, value, result) => {
+        assert.equal(value, "");
+        return { reply: result.text };
+      },
+    },
+    turn: async (state, input) => {
+      assert.equal(input, "/continue");
+      return { session: state, text: "Продолжим с общего вопроса." };
+    },
+  }), (error) => error === stop);
+  assert.deepEqual(order, ["link", "read"]);
+  assert.match(messages[0][1].text, /Аккаунт Aporia привязан/u);
+  assert.ok(!messages[0][1].text.includes(code));
+  assert.deepEqual(messages[1], ["deleteMessage", { chat_id: 10, message_id: 20 }]);
 });
 
 test("следующий вопрос уточняет часть ответа ученика, отмеченную при оценке", async () => {

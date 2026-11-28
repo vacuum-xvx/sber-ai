@@ -18,6 +18,7 @@ from app.domains.binary_search import BinarySearchDomain
 from app.main import create_app
 from app.orchestration import TurnRunner
 from app.security import QuestionFirewall
+from web_accounts import account_routes, create_account_tables, lock_chat, resolve_owner
 
 
 class GroundedEvaluator:
@@ -26,12 +27,9 @@ class GroundedEvaluator:
         self.domain = domain
 
     async def evaluate_message(self, message, state):
-        evaluation = await self.model.evaluate_message(message, state)
-        if evaluation.intent in (EvaluationIntent.LEARNING_ATTEMPT, EvaluationIntent.ANSWER_EXTRACTION):
-            return evaluation
         evidence = self.domain.validate_attempt(message, state, state.task)
         if evidence.verdict != DomainVerdict.CORRECT or not evidence.evidence_ids:
-            return evaluation
+            return await self.model.evaluate_message(message, state)
         return Evaluation(
             intent=EvaluationIntent.LEARNING_ATTEMPT,
             answer_quality=AnswerQuality.CORRECT,
@@ -77,6 +75,7 @@ def create_shared_app():
                         PRIMARY KEY (chat_key, update_id)
                     )
                 """))
+                await create_account_tables(db)
             yield
 
     def require_token(authorization: Annotated[str | None, Header()] = None):
@@ -95,22 +94,37 @@ def create_shared_app():
     @router.get("/{chat_key}")
     async def read(chat_key: chat_id_type, update_id: Annotated[int, Query(ge=0)]):
         async with engine.connect() as db:
+            owner_key = await resolve_owner(db, chat_key)
             row = (await db.execute(text("""
                 SELECT c.revision, c.state, t.reply, t.progress_id
                 FROM telegram_chats c
                 LEFT JOIN telegram_turns t
                     ON t.chat_key = c.chat_key AND t.update_id = :update_id
                 WHERE c.chat_key = :chat_key
-            """), {"chat_key": chat_key, "update_id": update_id})).mappings().one_or_none()
+            """), {"chat_key": owner_key, "update_id": update_id})).mappings().one_or_none()
         if row is None:
             return {"revision": 0, "state": None, "receipt": None}
         receipt = None if row.reply is None else {"reply": row.reply, "progress_id": row.progress_id}
         return {"revision": row.revision, "state": row.state, "receipt": receipt}
 
+    @router.get("/{chat_key}/history")
+    async def history(chat_key: chat_id_type):
+        async with engine.connect() as db:
+            owner_key = await resolve_owner(db, chat_key)
+            rows = (await db.execute(text("""
+                SELECT update_id, student_text, reply, created_at FROM telegram_turns
+                WHERE chat_key = :chat_key AND student_text <> '' AND
+                    (student_text NOT LIKE '/%' OR student_text = '/practice')
+                ORDER BY created_at DESC, update_id DESC LIMIT 100
+            """), {"chat_key": owner_key})).mappings().all()
+        return {"turns": [dict(row) for row in reversed(rows)]}
+
     @router.put("/{chat_key}/turns/{update_id}")
     async def save(chat_key: chat_id_type, update_id: update_id_type, turn: SavedTurn):
-        params = {"chat_key": chat_key, "update_id": update_id}
         async with engine.begin() as db:
+            await lock_chat(db, chat_key)
+            owner_key = await resolve_owner(db, chat_key)
+            params = {"chat_key": owner_key, "update_id": update_id}
             await db.execute(text("""
                 INSERT INTO telegram_chats (chat_key) VALUES (:chat_key)
                 ON CONFLICT (chat_key) DO NOTHING
@@ -146,6 +160,7 @@ def create_shared_app():
 
     application.router.lifespan_context = lifespan
     application.include_router(router)
+    application.include_router(account_routes(engine, require_token))
     return application
 
 

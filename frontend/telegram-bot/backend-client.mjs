@@ -17,11 +17,12 @@ export function createBackendClient(env, fetcher = fetch) {
     throw new Error("Укажи безопасный адрес TELEGRAM_BACKEND_URL.");
   }
 
-  async function request(path, { method = "GET", data, revision, internal = false } = {}) {
+  async function request(path, { method = "GET", data, revision, internal = false, sessionToken } = {}) {
     const headers = { Accept: "application/json" };
     if (data !== undefined) headers["Content-Type"] = "application/json";
     if (revision !== undefined) headers["If-Match"] = `"${revision}"`;
     if (internal) headers.Authorization = `Bearer ${key}`;
+    if (sessionToken) headers["X-Aporia-Session"] = sessionToken;
     let response;
     try {
       response = await fetcher(new URL(path, base), {
@@ -45,8 +46,8 @@ export function createBackendClient(env, fetcher = fetch) {
     return createHmac("sha256", key).update(value);
   }
 
-  function chatPath(chatId) {
-    return `/internal/telegram/chats/${identifier(`chat:${chatId}`).digest("hex")}`;
+  function chatKey(chatId) {
+    return identifier(`chat:${chatId}`).digest("hex");
   }
 
   function messageId(chatId, updateId) {
@@ -57,20 +58,45 @@ export function createBackendClient(env, fetcher = fetch) {
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
 
+  function ownerPath(ownerKey) {
+    return `/internal/telegram/chats/${encodeURIComponent(ownerKey)}`;
+  }
+  function readOwner(ownerKey, updateId = 0) {
+    return request(`${ownerPath(ownerKey)}?update_id=${updateId}`, { internal: true });
+  }
+  function saveOwner(ownerKey, updateId, revision, input, result, progressId) {
+    return request(`${ownerPath(ownerKey)}/turns/${updateId}`, {
+      method: "PUT",
+      internal: true,
+      data: {
+        revision,
+        state: result.session ?? null,
+        student_text: Array.from(input).slice(0, 4096).join(""),
+        reply: result.text,
+        progress_id: progressId ?? null,
+      },
+    });
+  }
+  function accountRequest(action, options) {
+    return request(`/internal/telegram/accounts/${action}`, { ...options, internal: true });
+  }
+
   return {
     store: {
-      read: (chatId, updateId) => request(`${chatPath(chatId)}?update_id=${updateId}`, { internal: true }),
-      save: (chatId, updateId, revision, input, result, progressId) => request(`${chatPath(chatId)}/turns/${updateId}`, {
-        method: "PUT",
-        internal: true,
-        data: {
-          revision,
-          state: result.session ?? null,
-          student_text: Array.from(input).slice(0, 4096).join(""),
-          reply: result.text,
-          progress_id: progressId ?? null,
-        },
+      read: (chatId, updateId) => readOwner(chatKey(chatId), updateId),
+      save: (chatId, ...turn) => saveOwner(chatKey(chatId), ...turn),
+      link: (chatId, code) => accountRequest("link", {
+        method: "POST", data: { chat_key: chatKey(chatId), code },
       }),
+      readOwner,
+      saveOwner,
+      timeline: (ownerKey) => request(`${ownerPath(ownerKey)}/history`, { internal: true }),
+    },
+    accounts: {
+      signIn: (kind, data) => accountRequest(kind, { method: "POST", data }),
+      me: (sessionToken) => accountRequest("me", { sessionToken }),
+      code: (sessionToken) => accountRequest("code", { method: "POST", sessionToken }),
+      logout: (sessionToken) => accountRequest("logout", { method: "POST", sessionToken }),
     },
     sessions: {
       start: () => request("/api/sessions", { method: "POST" }),
